@@ -23,16 +23,26 @@ public class ProfileController(ApplicationDbContext db) : Controller
     public async Task<IActionResult> Update(ProfileEditViewModel model)
     {
         if (UserId is not int id || id != model.UserId) return Forbid();
-        if (await db.Users.AnyAsync(x => x.Email == model.Email && x.UserId != id)) ModelState.AddModelError("Email", "That email is already in use.");
+        model.Email = (model.Email ?? string.Empty).Trim().ToLowerInvariant();
+        if (await db.Users.AnyAsync(x => x.Email.ToLower() == model.Email && x.UserId != id)) ModelState.AddModelError("Email", "That email is already in use.");
         if (!ModelState.IsValid) return View("Edit", model);
         var user = await db.Users.FindAsync(id);
         if (user is null) return RedirectToAction("Login", "Account");
         // Update only the editable fields — never touch credentials or miles here.
-        user.FirstName = model.FirstName; user.LastName = model.LastName; user.Email = model.Email;
+        user.FirstName = model.FirstName.Trim(); user.LastName = model.LastName.Trim(); user.Email = model.Email;
         user.PhoneNumber = model.PhoneNumber; user.Address = model.Address; user.UpdatedAt = DateTime.UtcNow;
         HttpContext.Session.SetString("UserName", $"{user.FirstName} {user.LastName}");
-        await db.SaveChangesAsync();
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateException)
+        {
+            ModelState.AddModelError("Email", "That email is already in use.");
+            return View("Edit", model);
+        }
         TempData["Message"] = "Profile updated.";
         return RedirectToAction(nameof(Index));
+
     }
 }

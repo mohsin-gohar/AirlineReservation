@@ -39,7 +39,10 @@
             <div class="divider" style="height:1px;background:rgba(255,255,255,.08);margin:12px 0"></div>
             <span class="group">Shortcuts</span>
             <a asp-area="" asp-controller="Home" asp-action="Index"><svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 2 2 12h3v8z"/></svg>View website</a>
-            <a asp-area="" asp-controller="Account" asp-action="Logout"><svg viewBox="0 0 24 24"><path d="M17 8l-1.4 1.4 1.6 1.6H9v2h8.2l-1.6 1.6L17 16l4-4zm-5-6a10 10 0 00-9.5 6.9l1.9.6A8 8 0 1112 20a7.9 7.9 0 01-3.8-1l-1.5 1.3A10 10 0 1012 2z"/></svg>Sign out</a>
+            <form asp-area="" asp-controller="Account" asp-action="Logout" method="post" style="margin:0">
+                <button type="submit" style="background:none;border:0;color:inherit;display:flex;gap:10px;align-items:center;padding:10px 12px;width:100%;text-align:left;font:inherit;cursor:pointer"><svg viewBox="0 0 24 24" style="width:18px;height:18px;fill:currentColor"><path d="M17 8l-1.4 1.4 1.6 1.6H9v2h8.2l-1.6 1.6L17 16l4-4zm-5-6a10 10 0 00-9.5 6.9l1.9.6A8 8 0 1112 20a7.9 7.9 0 01-3.8-1l-1.5 1.3A10 10 0 1012 2z"/></svg>Sign out</button>
+            </form>
+
         </nav>
         <div class="admin-user">
             <span class="avatar-dot">@initials</span>

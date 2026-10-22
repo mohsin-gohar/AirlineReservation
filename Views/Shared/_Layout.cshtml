@@ -79,7 +79,9 @@
                             <span class="avatar-dot">@initials</span>
                             <span><b>@uname</b><small>SkyPulse member</small></span>
                         </a>
-                        <a class="btn btn-light btn-sm" asp-controller="Account" asp-action="Logout">Sign out</a>
+                        <form asp-controller="Account" asp-action="Logout" method="post" style="margin:0">
+                            <button class="btn btn-light btn-sm" type="submit">Sign out</button>
+                        </form>
                     }
                 </div>
             </div>

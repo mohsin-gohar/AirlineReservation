@@ -29,7 +29,7 @@
                 <h3>Account</h3>
                 <div class="kv"><span>Membership</span><b>@(Model?.Role == UserRole.Admin ? "Admin" : Model?.Role == UserRole.Clerk ? "Clerk" : "Registered traveler")</b></div>
                 <div class="kv"><span>Status</span><b><span class="badge-status badge-active">Active</span></b></div>
-                <div class="kv"><span>Preferred card</span><b>@(string.IsNullOrWhiteSpace(Model?.PreferredCreditCard) ? "—" : Model?.PreferredCreditCard)</b></div>
+                <div class="kv"><span>Preferred card</span><b>@(string.IsNullOrWhiteSpace(Model?.PreferredCreditCard) ? "—" : (Model!.PreferredCreditCard!.Length <= 4 ? "****" : "**** " + Model.PreferredCreditCard[^4..]))</b></div>
             </div>
             <div class="aside-card">
                 <h3>Quick actions</h3>

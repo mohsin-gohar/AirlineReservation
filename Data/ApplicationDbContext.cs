@@ -24,6 +24,19 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<SkyMilesTransaction> SkyMilesTransactions => Set<SkyMilesTransaction>();
     public DbSet<NewsletterSubscription> NewsletterSubscriptions => Set<NewsletterSubscription>();
 
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        // SQLite has no native decimal type. Store decimals as REAL there so
+        // aggregate queries (SUM of payments) work in local development and tests;
+        // SQL Server keeps exact decimal(18,2) columns.
+        if (Database.IsSqlite())
+        {
+            configurationBuilder.Properties<decimal>().HaveConversion<double>();
+            configurationBuilder.Properties<TimeSpan>().HaveConversion<long>();
+        }
+    }
+
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<User>().HasIndex(x => x.Email).IsUnique();

@@ -39,7 +39,9 @@ public class PassengerInput
 public class RegisterViewModel
 {
     [Required, EmailAddress] public string Email { get; set; } = string.Empty;
-    [Required, StringLength(100, MinimumLength = 8), DataType(DataType.Password)] public string Password { get; set; } = string.Empty;
+    [Required, StringLength(100, MinimumLength = 8), DataType(DataType.Password),
+     RegularExpression(@"^(?=.*[A-Za-z])(?=.*\d).{8,100}$", ErrorMessage = "Use at least 8 characters including a letter and a number.")]
+    public string Password { get; set; } = string.Empty;
     [Required] public string FirstName { get; set; } = string.Empty;
     [Required] public string LastName { get; set; } = string.Empty;
 }
@@ -62,6 +64,12 @@ public class RescheduleViewModel
     public DateTime CurrentDeparture { get; set; }
     public decimal CurrentTotal { get; set; }
     public List<AirlineReservation.Models.Flight> AlternativeFlights { get; set; } = new();
+}
+
+public class BookingFlowViewModel
+{
+    public BookingRequest Request { get; set; } = new();
+    public Flight Flight { get; set; } = null!;
 }
 
 public class UserWithStats

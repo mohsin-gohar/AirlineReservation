@@ -18,7 +18,7 @@
 <div class="chart-grid">
     <div class="chart-card reveal">
         <h3>Bookings by status</h3>
-        @{ var active = (int)ViewBag.ActiveBookings; var blocked = (int)ViewBag.BlockedHolds; var cancelled = Model.Count(b => b.BookingStatus == BookingStatus.Cancelled); }
+        @{ var active = (int)ViewBag.ActiveBookings; var blocked = (int)ViewBag.BlockedHolds; var cancelled = (int)ViewBag.CancelledBookings; }
         <div class="hbar"><div class="meta"><span>Active</span><span>@active</span></div><div class="track"><div class="fill green" data-width="@(Math.Min(100, active * 10))"></div></div></div>
         <div class="hbar"><div class="meta"><span>Blocked (holds)</span><span>@blocked</span></div><div class="track"><div class="fill amber" data-width="@(Math.Min(100, blocked * 10))"></div></div></div>
         <div class="hbar" style="margin-bottom:0"><div class="meta"><span>Cancelled</span><span>@cancelled</span></div><div class="track"><div class="fill red" data-width="@(Math.Min(100, cancelled * 10))"></div></div></div>

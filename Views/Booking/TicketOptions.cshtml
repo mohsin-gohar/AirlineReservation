@@ -1,4 +1,4 @@
-@model (AirlineReservation.Models.BookingRequest Request, AirlineReservation.Models.Flight Flight)
+@model AirlineReservation.Models.BookingFlowViewModel
 @{
     ViewData["Title"] = "Choose Ticket Option";
     var req = Model.Request;
@@ -62,8 +62,8 @@
                         <input asp-for="Request.NumberOfChildren" type="hidden" />
                         <input asp-for="Request.NumberOfSeniors" type="hidden" />
                         <div class="field">
-                            <label asp-for="Request.CreditCardNumber">Card number</label>
-                            <input asp-for="Request.CreditCardNumber" class="input" inputmode="numeric" autocomplete="cc-number" placeholder="4242 4242 4242 4242" />
+                            <label for="CreditCardNumber">Card number</label>
+                            <input class="input" id="CreditCardNumber" name="creditCardNumber" inputmode="numeric" autocomplete="cc-number" placeholder="4242 4242 4242 4242" pattern="[0-9 \-]{12,19}" maxlength="19" required />
                         </div>
                         <button class="btn btn-primary" type="submit" style="width:100%">Confirm purchase</button>
                         <p class="hint mt-2 mb-0" style="text-align:center">Demo checkout — no real payment is processed.</p>

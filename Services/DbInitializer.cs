@@ -6,34 +6,38 @@ using Microsoft.EntityFrameworkCore;
 namespace AirlineReservation.Services;
 
 /// <summary>
-/// Applies pending EF Core migrations at startup and upgrades the seeded demo
-/// account to a hashed password so the JWT API can authenticate it as well.
-/// Both operations are idempotent and safe to run on every boot.
+/// Runs once at startup: applies the database schema (EF Core migrations for
+/// SQL Server, EnsureCreated for the SQLite dev/test provider) and upgrades the
+/// seeded demo account so its password is stored as a hash. Both operations are
+/// idempotent and safe to run on every boot.
 /// </summary>
-public class DbInitializer(IServiceScopeFactory scopes, ILogger<DbInitializer> logger) : BackgroundService
+public static class DbInitializer
 {
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    public static async Task InitializeAsync(IServiceProvider services, ILogger logger, CancellationToken ct = default)
     {
-        try
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+        if (db.Database.IsSqlite())
         {
-            using var scope = scopes.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            await db.Database.MigrateAsync(stoppingToken);
-            var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<User>>();
-            var demo = await db.Users.FirstOrDefaultAsync(x => x.Email == "demo@example.com", stoppingToken);
-            if (demo is not null && string.IsNullOrEmpty(demo.PasswordHash))
-            {
-                // The HasData seed ships a plain-text demo password; hash it once so both
-                // the MVC session login and the JWT API accept the same credentials.
-                demo.PasswordHash = hasher.HashPassword(demo, demo.Password);
-                demo.Password = string.Empty;
-                await db.SaveChangesAsync(stoppingToken);
-                logger.LogInformation("Demo account password was hashed for secure login.");
-            }
+            await db.Database.EnsureCreatedAsync(ct);
         }
-        catch (Exception e)
+        else
         {
-            logger.LogError(e, "Database initialization failed; the app will start but database-backed pages may error.");
+            await db.Database.MigrateAsync(ct);
+        }
+
+        var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<User>>();
+        var demo = await db.Users.FirstOrDefaultAsync(x => x.Email == "demo@example.com", ct);
+        if (demo is not null && string.IsNullOrEmpty(demo.PasswordHash))
+        {
+            // Legacy databases seeded the demo password in plain text. Hash it once
+            // so both the MVC session login and the JWT API accept the same credentials.
+            demo.PasswordHash = hasher.HashPassword(demo, demo.Password);
+            demo.Password = string.Empty;
+            await db.SaveChangesAsync(ct);
+            logger.LogInformation("Demo account password was hashed for secure login.");
         }
     }
 }
+

@@ -25,20 +25,21 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
         }
         var request = new BookingRequest { FlightId = flightId, NumberOfAdults = Math.Max(1, adults), NumberOfChildren = children, NumberOfSeniors = seniors };
         request.Passengers = Enumerable.Range(0, request.PassengerCount).Select(i => new PassengerInput()).ToList();
-        return View((request, flight));
+        return View(new BookingFlowViewModel { Request = request, Flight = flight });
     }
 
     // Validate passenger details, park the draft in session, continue to Block vs Buy.
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> PassengerDetails(BookingRequest request)
+    public async Task<IActionResult> PassengerDetails([Bind(Prefix = "Request")] BookingRequest request)
     {
         if (UserId is null) return Login();
         var flight = await GetFlightAsync(request.FlightId);
         if (flight is null) return NotFound();
+        if (request.PassengerCount <= 0) ModelState.AddModelError("", "At least one passenger is required.");
         if (flight.Departure <= DateTime.Now) ModelState.AddModelError("", "This flight has already departed.");
         if (flight.Departure <= DateTime.Now.AddDays(14)) TempData["BlockNotice"] = "Departure is within 14 days — ticket blocking is disabled for this flight. Purchase is required.";
         if (request.Passengers.Count > request.PassengerCount) request.Passengers = request.Passengers.Take(request.PassengerCount).ToList();
-        if (!ModelState.IsValid) return View("Create", (request, flight));
+        if (!ModelState.IsValid) return View("Create", new BookingFlowViewModel { Request = request, Flight = flight });
         HttpContext.Session.SetString("BookingDraft", System.Text.Json.JsonSerializer.Serialize(request));
         return RedirectToAction(nameof(TicketOptions));
     }
@@ -54,29 +55,41 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
         if (request is null) return RedirectToAction("Search", "Flight");
         var flight = await GetFlightAsync(request.FlightId);
         if (flight is null) return RedirectToAction("Search", "Flight");
-        return View((request, flight));
+        if (flight.FlightStatus != FlightStatus.Scheduled || flight.Departure <= DateTime.Now)
+        {
+            TempData["Error"] = "That flight is no longer available. Please choose another departure.";
+            return RedirectToAction("Search", "Flight");
+        }
+        return View(new BookingFlowViewModel { Request = request, Flight = flight });
     }
 
-    [HttpPost, ValidateAntiForgeryToken] public async Task<IActionResult> Block() => await Save(true);
-    [HttpPost, ValidateAntiForgeryToken] public async Task<IActionResult> Buy() => await Save(false);
 
-    private async Task<IActionResult> Save(bool block)
+    [HttpPost, ValidateAntiForgeryToken] public async Task<IActionResult> Block(string? creditCardNumber) => await Save(true, creditCardNumber);
+    [HttpPost, ValidateAntiForgeryToken] public async Task<IActionResult> Buy(string? creditCardNumber) => await Save(false, creditCardNumber);
+
+    private async Task<IActionResult> Save(bool block, string? creditCardNumber = null)
     {
         if (UserId is null) return Login();
         var draft = HttpContext.Session.GetString("BookingDraft");
         if (draft is null) { TempData["Error"] = "Your booking session expired. Please search again."; return RedirectToAction("Search", "Flight"); }
         var request = System.Text.Json.JsonSerializer.Deserialize<BookingRequest>(draft);
         if (request is null) return RedirectToAction("Search", "Flight");
+        // Card details are entered on the review step, after the draft was stored.
+        request.CreditCardNumber = creditCardNumber;
         HttpContext.Session.Remove("BookingDraft");
         var result = await reservations.CreateAsync(UserId.Value, request, block);
         if (!result.Success || result.Booking is null)
         {
             TempData["Error"] = result.Message;
+            // Never persist raw card details in the session draft.
+            request.CreditCardNumber = null;
+            HttpContext.Session.SetString("BookingDraft", System.Text.Json.JsonSerializer.Serialize(request));
             return RedirectToAction(nameof(TicketOptions));
         }
         TempData["Message"] = block ? "Your fare has been blocked. Confirm it any time before the hold expires." : "Your e-ticket has been issued. SkyMiles earned!";
         return RedirectToAction(nameof(Status), new { id = result.Booking.BookingId });
     }
+
 
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Confirm(string blockingNumber)
@@ -97,6 +110,7 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
 
     // Booking / ticket status page. Supports deep-link by id, lookup by reference (guests allowed
     // for read-only reference lookups), or latest booking for signed-in members.
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> Status(int? id, string? reference)
     {
         var userId = HttpContext.Session.GetInt32("UserId");
@@ -104,7 +118,7 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
         if (!string.IsNullOrWhiteSpace(reference))
         {
             var r = reference.Trim();
-            var q = db.Bookings.Include(x => x.Flight).ThenInclude(f => f.OriginCity)
+            var q = db.Bookings.AsNoTracking().Include(x => x.Flight).ThenInclude(f => f.OriginCity)
                 .Include(x => x.Flight).ThenInclude(f => f.DestinationCity).Include(x => x.Passengers)
                 .Where(x => x.ConfirmationNumber == r || x.BlockingNumber == r);
             if (userId.HasValue) q = q.Where(x => x.UserId == userId.Value);
@@ -114,18 +128,21 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
         else if (id.HasValue)
         {
             if (!userId.HasValue) return Login();
-            booking = await db.Bookings.Include(x => x.Flight).ThenInclude(f => f.OriginCity)
+            booking = await db.Bookings.AsNoTracking().Include(x => x.Flight).ThenInclude(f => f.OriginCity)
                 .Include(x => x.Flight).ThenInclude(f => f.DestinationCity).Include(x => x.Passengers)
                 .FirstOrDefaultAsync(x => x.BookingId == id.Value && x.UserId == userId.Value);
+            if (booking is null) ModelState.AddModelError("", "That booking could not be found in your account.");
         }
         else if (userId.HasValue)
         {
-            booking = await db.Bookings.Include(x => x.Flight).ThenInclude(f => f.OriginCity)
+            booking = await db.Bookings.AsNoTracking().Include(x => x.Flight).ThenInclude(f => f.OriginCity)
                 .Include(x => x.Flight).ThenInclude(f => f.DestinationCity).Include(x => x.Passengers)
                 .Where(x => x.UserId == userId.Value).OrderByDescending(x => x.BookingDate).FirstOrDefaultAsync();
+            if (booking is null) ModelState.AddModelError("", "You do not have any bookings yet.");
         }
         return View(booking);
     }
+
 
     // Check-in — list active upcoming bookings and check travelers in on the day of departure.
     public async Task<IActionResult> CheckIn()
@@ -161,9 +178,12 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
     {
         if (UserId is null) return Login();
         var result = await reservations.CancelAsync(UserId.Value, id);
-        TempData[result.Success ? "Message" : "Error"] = $"{result.Message} Refund: {result.Refund:C}";
+        TempData[result.Success ? "Message" : "Error"] = result.Success
+            ? $"{result.Message} Refund: {result.Refund:C}"
+            : result.Message;
         return RedirectToAction(nameof(MyBookings));
     }
+
 
     // GET — reschedule options for an active booking.
     public async Task<IActionResult> Reschedule(int id)
@@ -205,35 +225,14 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
     public async Task<IActionResult> Reschedule(int id, int newFlightId)
     {
         if (UserId is null) return Login();
-        var booking = await db.Bookings.Include(x => x.Flight).Include(x => x.Passengers)
-            .FirstOrDefaultAsync(x => x.BookingId == id && x.UserId == UserId && x.BookingStatus == BookingStatus.Active);
-        if (booking is null) { TempData["Error"] = "Active booking not found."; return RedirectToAction(nameof(MyBookings)); }
-        var newFlight = await db.Flights.FindAsync(newFlightId);
-        if (newFlight is null || newFlight.FlightId == booking.FlightId) { TempData["Error"] = "Please choose a different flight."; return RedirectToAction(nameof(Reschedule), new { id }); }
-        if (newFlight.FlightStatus != FlightStatus.Scheduled || newFlight.Departure <= DateTime.Now) { TempData["Error"] = "That flight is not available for rescheduling."; return RedirectToAction(nameof(Reschedule), new { id }); }
-        if (newFlight.EconomySeats < booking.PassengerCount) { TempData["Error"] = "Not enough economy seats on the selected flight."; return RedirectToAction(nameof(Reschedule), new { id }); }
-
-        // Release the old seats and mark the original booking rescheduled.
-        booking.Flight.EconomySeats += booking.PassengerCount;
-        booking.BookingStatus = BookingStatus.Rescheduled;
-        booking.UpdatedAt = DateTime.UtcNow;
-        await db.SaveChangesAsync();
-
-        // Carry the passengers to a fresh record on the new flight.
-        newFlight.EconomySeats -= booking.PassengerCount;
-        var carried = new Booking
+        var result = await reservations.RescheduleAsync(UserId.Value, id, newFlightId);
+        if (!result.Success || result.Booking is null)
         {
-            UserId = booking.UserId, FlightId = newFlight.FlightId, BookingType = booking.BookingType,
-            ConfirmationNumber = booking.BookingType == BookingType.Confirmed ? await reservations.NewConfirmationNumberAsync() : null,
-            BlockingNumber = booking.BookingType == BookingType.Blocked ? await reservations.NewBlockingNumberAsync() : null,
-            NumberOfAdults = booking.NumberOfAdults, NumberOfChildren = booking.NumberOfChildren, NumberOfSeniors = booking.NumberOfSeniors,
-            TotalPrice = newFlight.TicketPrice * booking.PassengerCount, DepartureDate = newFlight.Departure, BookingDate = DateTime.UtcNow
-        };
-        foreach (var p in booking.Passengers) carried.Passengers.Add(new Passenger { FirstName = p.FirstName, LastName = p.LastName, PassengerType = p.PassengerType, PassportNumber = p.PassportNumber });
-        db.Bookings.Add(carried);
-        db.Notifications.Add(new Notification { UserId = booking.UserId, Booking = carried, Type = NotificationType.ScheduleChange, ScheduledSendDate = DateTime.UtcNow });
-        await db.SaveChangesAsync();
-        TempData["Message"] = "Ticket rescheduled. Your new itinerary is confirmed below.";
-        return RedirectToAction(nameof(Status), new { id = carried.BookingId });
+            TempData["Error"] = result.Message;
+            return RedirectToAction(nameof(Reschedule), new { id });
+        }
+        TempData["Message"] = result.Message;
+        return RedirectToAction(nameof(Status), new { id = result.Booking.BookingId });
     }
 }
+

@@ -31,6 +31,8 @@ public class CancellationPolicyController(ApplicationDbContext db) : Controller
             ModelState.AddModelError("MinimumDaysBeforeDeparture", "Minimum days must be 0 or greater.");
         if (rule.MaximumDaysBeforeDeparture.HasValue && rule.MaximumDaysBeforeDeparture < rule.MinimumDaysBeforeDeparture)
             ModelState.AddModelError("MaximumDaysBeforeDeparture", "Maximum days cannot be less than minimum days.");
+        if (await db.CancellationRules.AnyAsync(r => r.MinimumDaysBeforeDeparture == rule.MinimumDaysBeforeDeparture && r.MaximumDaysBeforeDeparture == rule.MaximumDaysBeforeDeparture))
+            ModelState.AddModelError("", "A rule covering the same day range already exists.");
 
         if (!ModelState.IsValid) return View(rule);
 
@@ -59,6 +61,10 @@ public class CancellationPolicyController(ApplicationDbContext db) : Controller
             ModelState.AddModelError("MinimumDaysBeforeDeparture", "Minimum days must be 0 or greater.");
         if (rule.MaximumDaysBeforeDeparture.HasValue && rule.MaximumDaysBeforeDeparture < rule.MinimumDaysBeforeDeparture)
             ModelState.AddModelError("MaximumDaysBeforeDeparture", "Maximum days cannot be less than minimum days.");
+        if (await db.CancellationRules.AnyAsync(r => r.CancellationRuleId != rule.CancellationRuleId
+                && r.MinimumDaysBeforeDeparture == rule.MinimumDaysBeforeDeparture
+                && r.MaximumDaysBeforeDeparture == rule.MaximumDaysBeforeDeparture))
+            ModelState.AddModelError("", "Another rule already covers the same day range.");
 
         if (!ModelState.IsValid) return View(rule);
 

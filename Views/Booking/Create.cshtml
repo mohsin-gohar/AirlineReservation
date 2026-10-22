@@ -1,4 +1,4 @@
-@model (AirlineReservation.Models.BookingRequest Request, AirlineReservation.Models.Flight Flight)
+@model AirlineReservation.Models.BookingFlowViewModel
 @{
     ViewData["Title"] = "Passenger Details";
     var req = Model.Request;
@@ -37,6 +37,7 @@
                             <h3>@type @(i + 1)</h3>
                             <span class="badge-status badge-scheduled type">@type</span>
                         </div>
+                        <input asp-for="Request.Passengers[i].PassengerType" type="hidden" value="@type" />
                         <div class="pax-grid">
                             <div class="field">
                                 <label asp-for="Request.Passengers[i].FirstName">First name</label>

@@ -39,5 +39,13 @@ public class HomeController(ApplicationDbContext db) : Controller
             .Where(x => x.UserId == userId).OrderByDescending(x => x.BookingDate).Take(6).ToListAsync();
         return View((user, bookings));
     }
-    public IActionResult Error() => View(new Models.ErrorViewModel { RequestId = HttpContext.TraceIdentifier });
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public IActionResult Error(int? statusCode = null)
+    {
+        var code = statusCode ?? HttpContext.Response.StatusCode;
+        if (code < 400) code = 500;
+        HttpContext.Response.StatusCode = code;
+        return View(new Models.ErrorViewModel { RequestId = HttpContext.TraceIdentifier, StatusCode = code });
+    }
+
 }

@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using System.Text.Json.Serialization;
 
 namespace AirlineReservation.Models;
 
@@ -17,8 +18,9 @@ public class User
 {
     public int UserId { get; set; }
     [StringLength(50)] public string? LoginId { get; set; }
-    [StringLength(200)] public string? PasswordHash { get; set; }
-    [Required, StringLength(100, MinimumLength = 8), DataType(DataType.Password)] public string Password { get; set; } = string.Empty;
+    // Credentials are never serialized to API clients.
+    [JsonIgnore, StringLength(200)] public string? PasswordHash { get; set; }
+    [JsonIgnore, Required, StringLength(100, MinimumLength = 8), DataType(DataType.Password)] public string Password { get; set; } = string.Empty;
     [Required, StringLength(50)] public string FirstName { get; set; } = string.Empty;
     [Required, StringLength(50)] public string LastName { get; set; } = string.Empty;
     [StringLength(250)] public string? Address { get; set; }
