@@ -71,6 +71,8 @@ if (string.IsNullOrWhiteSpace(jwtKey) || Encoding.UTF8.GetByteCount(jwtKey) < 32
         // Local-only fallback so `dotnet run` works out of the box. Production
         // deployments must supply Jwt:Key (environment variable or secret store).
         jwtKey = "skypulse-development-signing-key-change-me-1234567890";
+        // Keep the token generator reading the same resolved key.
+        builder.Configuration["Jwt:Key"] = jwtKey;
     }
     else
     {
