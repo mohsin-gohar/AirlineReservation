@@ -23,3 +23,6 @@ Thumbs.db
 # Local secrets
 appsettings.Local.json
 secrets.json
+
+# Locally installed SDK (sandbox/CI only)
+.dotnet/

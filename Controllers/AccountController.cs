@@ -35,7 +35,7 @@ public class AccountController(ApplicationDbContext db, IPasswordHasher<User> ha
         }
 
         var user = new User { Email = model.Email, FirstName = model.FirstName.Trim(), LastName = model.LastName.Trim() };
-        user.PasswordHash = hasher.HashPassword(user, model.Password);
+        user.PasswordHash = hasher.HashPassword(user, model.Password!);
         db.Users.Add(user);
         await db.SaveChangesAsync();
         StartSession(user);

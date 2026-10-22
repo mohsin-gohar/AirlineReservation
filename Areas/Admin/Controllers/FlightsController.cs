@@ -109,7 +109,7 @@ public class FlightsController(ApplicationDbContext db) : Controller
         return RedirectToAction(nameof(Index));
     }
 
-    private static void Normalize(Flight flight)
+    private void Normalize(Flight flight)
     {
         flight.FlightNumber = (flight.FlightNumber ?? string.Empty).Trim().ToUpperInvariant();
         if (string.IsNullOrWhiteSpace(flight.Duration))
@@ -117,6 +117,8 @@ public class FlightsController(ApplicationDbContext db) : Controller
             var arrival = flight.ArrivalTime < flight.DepartureTime ? flight.ArrivalTime.Add(TimeSpan.FromDays(1)) : flight.ArrivalTime;
             var span = arrival - flight.DepartureTime;
             flight.Duration = $"{(int)span.TotalHours}h {span.Minutes:00}m";
+            // The value is derived, so drop the "field is required" binding error.
+            ModelState.Remove(nameof(Flight.Duration));
         }
     }
 

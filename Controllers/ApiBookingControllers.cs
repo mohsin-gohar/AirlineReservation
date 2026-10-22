@@ -129,17 +129,17 @@ public class PaymentController(ApplicationDbContext db) : ControllerBase
 {
     /// <summary>Records a charge against a booking using a masked card number.</summary>
     [HttpPost("charge")]
-    public async Task<IActionResult> Charge(int bookingId, decimal amount, string creditCardNumber)
+    public async Task<IActionResult> Charge(PaymentChargeRequest request)
     {
-        if (amount <= 0m) return BadRequest("Charge amount must be greater than zero.");
-        var digits = new string((creditCardNumber ?? string.Empty).Where(char.IsDigit).ToArray());
+        if (!ModelState.IsValid) return ValidationProblem(ModelState);
+        var digits = new string(request.CreditCardNumber.Where(char.IsDigit).ToArray());
         if (digits.Length is < 12 or > 19) return BadRequest("Enter a valid card number.");
-        if (!await db.Bookings.AnyAsync(x => x.BookingId == bookingId)) return NotFound("Booking not found.");
+        if (!await db.Bookings.AnyAsync(x => x.BookingId == request.BookingId)) return NotFound("Booking not found.");
 
         db.Payments.Add(new Payment
         {
-            BookingId = bookingId,
-            Amount = amount,
+            BookingId = request.BookingId,
+            Amount = request.Amount,
             CreditCardNumberMasked = Mask(digits),
             TransactionType = PaymentTransactionType.Charge,
             Status = PaymentStatus.Completed
@@ -150,21 +150,21 @@ public class PaymentController(ApplicationDbContext db) : ControllerBase
 
     /// <summary>Records a refund against a booking.</summary>
     [HttpPost("refund")]
-    public async Task<IActionResult> Refund(int bookingId, decimal amount)
+    public async Task<IActionResult> Refund(PaymentRefundRequest request)
     {
-        if (amount <= 0m) return BadRequest("Refund amount must be greater than zero.");
-        if (!await db.Bookings.AnyAsync(x => x.BookingId == bookingId)) return NotFound("Booking not found.");
+        if (!ModelState.IsValid) return ValidationProblem(ModelState);
+        if (!await db.Bookings.AnyAsync(x => x.BookingId == request.BookingId)) return NotFound("Booking not found.");
 
-        var charged = await db.Payments.Where(x => x.BookingId == bookingId && x.TransactionType == PaymentTransactionType.Charge)
+        var charged = await db.Payments.Where(x => x.BookingId == request.BookingId && x.TransactionType == PaymentTransactionType.Charge)
             .SumAsync(x => (decimal?)x.Amount) ?? 0m;
-        var refunded = await db.Payments.Where(x => x.BookingId == bookingId && x.TransactionType == PaymentTransactionType.Refund)
+        var refunded = await db.Payments.Where(x => x.BookingId == request.BookingId && x.TransactionType == PaymentTransactionType.Refund)
             .SumAsync(x => (decimal?)x.Amount) ?? 0m;
-        if (amount > charged - refunded) return BadRequest("Refund exceeds the amount collected for this booking.");
+        if (request.Amount > charged - refunded) return BadRequest("Refund exceeds the amount collected for this booking.");
 
         db.Payments.Add(new Payment
         {
-            BookingId = bookingId,
-            Amount = amount,
+            BookingId = request.BookingId,
+            Amount = request.Amount,
             CreditCardNumberMasked = "****",
             TransactionType = PaymentTransactionType.Refund,
             Status = PaymentStatus.Completed

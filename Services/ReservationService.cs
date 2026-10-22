@@ -19,7 +19,9 @@ public class ReservationService(ApplicationDbContext db)
         if (!block && !IsValidCard(request.CreditCardNumber)) return (false, "Enter a valid card number to purchase the ticket.", null);
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var flight = await db.Flights.SingleOrDefaultAsync(x => x.FlightId == request.FlightId, ct);
+        var flight = await db.Flights.Include(x => x.OriginAirport).Include(x => x.DestinationAirport)
+            .Include(x => x.OriginCity).Include(x => x.DestinationCity)
+            .SingleOrDefaultAsync(x => x.FlightId == request.FlightId, ct);
         if (flight is null) return (false, "Flight was not found.", null);
         if (flight.FlightStatus != FlightStatus.Scheduled) return (false, $"Flight {flight.FlightNumber} is not open for booking.", null);
         if (flight.Departure <= DateTime.Now) return (false, "This flight has already departed.", null);
@@ -150,7 +152,8 @@ public class ReservationService(ApplicationDbContext db)
         var booking = await db.Bookings.Include(x => x.Flight).Include(x => x.Passengers)
             .SingleOrDefaultAsync(x => x.BookingId == bookingId && x.UserId == userId && x.BookingStatus == BookingStatus.Active, ct);
         if (booking is null) return (false, "Active booking not found.", null);
-        var newFlight = await db.Flights.SingleOrDefaultAsync(x => x.FlightId == newFlightId, ct);
+        var newFlight = await db.Flights.Include(x => x.OriginCity).Include(x => x.DestinationCity)
+            .SingleOrDefaultAsync(x => x.FlightId == newFlightId, ct);
         if (newFlight is null || newFlight.FlightId == booking.FlightId) return (false, "Please choose a different flight.", null);
         if (newFlight.FlightStatus != FlightStatus.Scheduled || newFlight.Departure <= DateTime.Now) return (false, "That flight is not available for rescheduling.", null);
         if (newFlight.OriginCityId != booking.Flight.OriginCityId || newFlight.DestinationCityId != booking.Flight.DestinationCityId)

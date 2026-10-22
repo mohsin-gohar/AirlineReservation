@@ -14,7 +14,12 @@ var builder = WebApplication.CreateBuilder(args);
 // ---------------------------------------------------------------------------
 // MVC + authorization
 // ---------------------------------------------------------------------------
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews(options =>
+{
+    // Navigation properties and other non-posted members are populated from the
+    // database; do not treat non-nullable reference types as implicitly required.
+    options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
+});
 builder.Services.AddAuthorization();
 
 // ---------------------------------------------------------------------------

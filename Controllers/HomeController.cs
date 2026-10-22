@@ -7,8 +7,9 @@ public class HomeController(ApplicationDbContext db) : Controller
 {
     public async Task<IActionResult> Index()
     {
-        ViewBag.Cities = await db.Cities.OrderBy(x => x.CityName).ToListAsync();
-        ViewBag.Featured = await db.Flights.Include(x => x.OriginCity).Include(x => x.DestinationCity)
+        ViewBag.Cities = await db.Cities.AsNoTracking().OrderBy(x => x.CityName).ToListAsync();
+        ViewBag.Featured = await db.Flights.AsNoTracking().Include(x => x.OriginCity).Include(x => x.DestinationCity)
+            .Include(x => x.OriginAirport).Include(x => x.DestinationAirport)
             .Where(x => x.FlightStatus == FlightStatus.Scheduled && x.DepartureDate.Date > DateTime.Today)
             .OrderBy(x => x.TicketPrice).Take(4).ToListAsync();
         return View();
@@ -18,12 +19,12 @@ public class HomeController(ApplicationDbContext db) : Controller
     public IActionResult Privacy() => View();
     public async Task<IActionResult> Destinations()
     {
-        ViewBag.Cities = await db.Cities.Include(x => x.Airports).OrderBy(x => x.CityName).ToListAsync();
+        ViewBag.Cities = await db.Cities.AsNoTracking().Include(x => x.Airports).OrderBy(x => x.CityName).ToListAsync();
         return View();
     }
     public async Task<IActionResult> Offers()
     {
-        var flights = await db.Flights.Include(x => x.OriginCity).Include(x => x.DestinationCity)
+        var flights = await db.Flights.AsNoTracking().Include(x => x.OriginCity).Include(x => x.DestinationCity)
             .Include(x => x.OriginAirport).Include(x => x.DestinationAirport)
             .Where(x => x.FlightStatus == FlightStatus.Scheduled && x.DepartureDate.Date > DateTime.Today)
             .OrderBy(x => x.TicketPrice).ToListAsync();

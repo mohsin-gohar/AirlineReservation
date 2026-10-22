@@ -9,3 +9,6 @@ public record BookingRequestDto([Required] int FlightId, int Adults = 1, int Chi
 public record ProfileUpdateRequest(string? Address, string? PhoneNumber, string? PreferredCreditCardNumber, string? FirstName, string? LastName);
 public record SeatAdjustmentRequest(int EconomySeats, int BusinessSeats);
 public record OverrideStatusRequest(BookingStatus Status);
+public record PaymentChargeRequest([Required] int BookingId, [Range(0.01, 1000000)] decimal Amount, [Required, MinLength(12), MaxLength(30)] string CreditCardNumber);
+public record PaymentRefundRequest([Required] int BookingId, [Range(0.01, 1000000)] decimal Amount);
+

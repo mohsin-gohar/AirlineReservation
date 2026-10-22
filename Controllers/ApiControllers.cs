@@ -31,7 +31,7 @@ public class AuthController(ApplicationDbContext db, IPasswordHasher<User> hashe
         if (await db.Users.AnyAsync(x => x.Email.ToLower() == email)) return Conflict("Email is already registered.");
 
         var user = new User { Email = email, FirstName = request.FirstName.Trim(), LastName = request.LastName.Trim(), Password = string.Empty, Role = UserRole.RegisteredUser };
-        user.PasswordHash = hasher.HashPassword(user, request.Password);
+        user.PasswordHash = hasher.HashPassword(user, request.Password!);
         db.Users.Add(user);
         await db.SaveChangesAsync();
         return Ok(Token(user));

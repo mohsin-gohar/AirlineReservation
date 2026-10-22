@@ -388,7 +388,7 @@ namespace AirlineReservation.Migrations
                             FlightId = 3,
                             ArrivalTime = new TimeSpan(0, 9, 5, 0, 0),
                             BusinessSeats = 12,
-                            DepartureDate = new DateTime(2026, 9, 25, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            DepartureDate = new DateTime(2030, 8, 10, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             DepartureTime = new TimeSpan(0, 7, 30, 0, 0),
                             DestinationAirportId = 3,
                             DestinationCityId = 3,
@@ -405,7 +405,7 @@ namespace AirlineReservation.Migrations
                             FlightId = 4,
                             ArrivalTime = new TimeSpan(0, 19, 40, 0, 0),
                             BusinessSeats = 12,
-                            DepartureDate = new DateTime(2026, 9, 26, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            DepartureDate = new DateTime(2030, 8, 15, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             DepartureTime = new TimeSpan(0, 18, 0, 0, 0),
                             DestinationAirportId = 1,
                             DestinationCityId = 1,
@@ -422,7 +422,7 @@ namespace AirlineReservation.Migrations
                             FlightId = 5,
                             ArrivalTime = new TimeSpan(0, 9, 45, 0, 0),
                             BusinessSeats = 18,
-                            DepartureDate = new DateTime(2026, 10, 2, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            DepartureDate = new DateTime(2030, 9, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             DepartureTime = new TimeSpan(0, 6, 45, 0, 0),
                             DestinationAirportId = 1,
                             DestinationCityId = 1,
@@ -439,7 +439,7 @@ namespace AirlineReservation.Migrations
                             FlightId = 6,
                             ArrivalTime = new TimeSpan(0, 13, 30, 0, 0),
                             BusinessSeats = 18,
-                            DepartureDate = new DateTime(2026, 10, 5, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            DepartureDate = new DateTime(2030, 9, 12, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             DepartureTime = new TimeSpan(0, 10, 15, 0, 0),
                             DestinationAirportId = 4,
                             DestinationCityId = 4,
@@ -635,7 +635,7 @@ namespace AirlineReservation.Migrations
                             FlightScheduleId = 3,
                             AvailableBusinessSeats = 12,
                             AvailableEconomySeats = 140,
-                            DepartureDate = new DateTime(2026, 9, 25, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            DepartureDate = new DateTime(2030, 8, 10, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             FlightId = 3,
                             Status = 0
                         },
@@ -644,7 +644,7 @@ namespace AirlineReservation.Migrations
                             FlightScheduleId = 4,
                             AvailableBusinessSeats = 12,
                             AvailableEconomySeats = 140,
-                            DepartureDate = new DateTime(2026, 9, 26, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            DepartureDate = new DateTime(2030, 8, 15, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             FlightId = 4,
                             Status = 0
                         },
@@ -653,7 +653,7 @@ namespace AirlineReservation.Migrations
                             FlightScheduleId = 5,
                             AvailableBusinessSeats = 18,
                             AvailableEconomySeats = 160,
-                            DepartureDate = new DateTime(2026, 10, 2, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            DepartureDate = new DateTime(2030, 9, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             FlightId = 5,
                             Status = 0
                         },
@@ -662,37 +662,10 @@ namespace AirlineReservation.Migrations
                             FlightScheduleId = 6,
                             AvailableBusinessSeats = 18,
                             AvailableEconomySeats = 160,
-                            DepartureDate = new DateTime(2026, 10, 5, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            DepartureDate = new DateTime(2030, 9, 12, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             FlightId = 6,
                             Status = 0
                         });
-                });
-
-            modelBuilder.Entity("AirlineReservation.Models.NewsletterSubscription", b =>
-                {
-                    b.Property<int>("SubscriptionId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("SubscriptionId"));
-
-                    b.Property<bool>("Active")
-                        .HasColumnType("bit");
-
-                    b.Property<string>("Email")
-                        .IsRequired()
-                        .HasMaxLength(150)
-                        .HasColumnType("nvarchar(150)");
-
-                    b.Property<DateTime>("SubscribedAt")
-                        .HasColumnType("datetime2");
-
-                    b.HasKey("SubscriptionId");
-
-                    b.HasIndex("Email")
-                        .IsUnique();
-
-                    b.ToTable("NewsletterSubscriptions");
                 });
 
             modelBuilder.Entity("AirlineReservation.Models.Itinerary", b =>
@@ -1064,7 +1037,8 @@ namespace AirlineReservation.Migrations
                             Email = "demo@example.com",
                             FirstName = "Demo",
                             LastName = "Traveler",
-                            Password = "ChangeMe123!",
+                            Password = "",
+                            PasswordHash = "AQAAAAIAAYagAAAAEPsCHQWEyJ5gXTGhP+vAw/tKClIuY8SzFVtHZd4l6tAPxctqOUMato2Lkr5VqMIlZw==",
                             Role = 2,
                             SkyMiles = 2500,
                             UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
