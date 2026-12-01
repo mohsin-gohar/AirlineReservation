@@ -32,12 +32,23 @@
     <link rel="stylesheet" href="~/css/extras.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/account.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/aviation.css" asp-append-version="true" />
 </head>
-<body class="@(isHome ? "nav-overlay" : "")" data-toast-message="@TempData["Message"]" data-toast-error="@TempData["Error"]">
+<body data-toast-message="@TempData["Message"]" data-toast-error="@TempData["Error"]">
     <a class="skip-link" href="#main">Skip to content</a>
+    <div class="av-top-strip">
+        <div class="av-top-inner">
+            <span class="av-top-msg">Booking management · Flight information · Customer support</span>
+            <nav aria-label="Site utilities">
+                <a asp-controller="Flight" asp-action="Status">Flight information</a>
+                <a asp-controller="Booking" asp-action="Status">Booking management</a>
+                <a asp-controller="Home" asp-action="Contact">Customer support</a>
+            </nav>
+        </div>
+    </div>
     <header class="site-nav">
         <nav class="page-nav" aria-label="Main navigation">
-            <a class="brand" asp-controller="Home" asp-action="Index" aria-label="SkyPulse Airlines home">
+            <a class="brand" asp-controller="Home" asp-action="Index">
                 <span class="brand-logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21.5 15.5l-8.1-4.7V4.8c0-.9-.6-2.3-1.4-2.3s-1.4 1.4-1.4 2.3v6L2.5 15.5v2.1l8.1-2.5v4.6l-2.2 1.6v1.5l3.6-1 3.6 1v-1.5l-2.2-1.6v-4.6l8.1 2.5v-2.1z"/></svg></span>
                 <span><span class="brand-name">SkyPulse</span><span class="brand-sub">AIRLINES</span></span>
             </a>
@@ -95,10 +106,10 @@
                 <span><span class="brand-name">SkyPulse</span><span class="brand-sub">AIRLINES</span></span>
             </a>
             <p class="footer-desc">Premium travel across 120+ destinations with flexible fare holds, transparent pricing, and human support at every altitude.</p>
-            <div class="footer-trust"><span>IATA MEMBER</span><span>PCI-DSS SECURED</span><span>ISO 27001</span></div>
+            
         </div>
         <div>
-            <h6>Travel</h6>
+            <h5>Travel</h5>
             <a asp-controller="Flight" asp-action="Search">Book a flight</a>
             <a asp-controller="Booking" asp-action="MyBookings">My bookings</a>
             <a asp-controller="Booking" asp-action="CheckIn">Online check-in</a>
@@ -106,14 +117,14 @@
             <a asp-controller="Home" asp-action="Destinations">Destinations</a>
         </div>
         <div>
-            <h6>Company</h6>
+            <h5>Company</h5>
             <a asp-controller="Home" asp-action="About">About SkyPulse</a>
             <a asp-controller="Home" asp-action="Offers">Offers &amp; fares</a>
             <a asp-controller="Home" asp-action="Contact">Contact</a>
             <a asp-controller="Home" asp-action="Privacy">Privacy policy</a>
         </div>
         <div>
-            <h6>24/7 Support</h6>
+            <h5>24/7 Support</h5>
             <a href="tel:+18008923776">+1 (800) 892-ERGO</a>
             <a href="mailto:care@skypulse.example">care&#64;skypulse.example</a>
             <p class="footer-desc" style="margin-top:12px">Our dispatch desk is online around the clock for rebooking, fare holds, and accessibility assistance.</p>

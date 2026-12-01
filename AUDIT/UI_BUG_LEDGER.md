@@ -1,4 +1,4 @@
-# UI Bug Ledger — Phase 12 Audit
+﻿# UI Bug Ledger — Phase 12 Audit
 
 **Date:** 2026-12-01  
 **Status:** Phase 12 implementation in progress; audit findings verified against runtime browser evidence where noted  
@@ -70,3 +70,14 @@ Verification environment: ASP.NET Core Development + EF Core **InMemory** provid
 | CF-003 | **Open** | Test project remains AirlineReservation.Tests outside repo root; 16/16. | — |
 | CF-004 | **Open** | LoggingNotificationDelivery; no real provider. | — |
 | CF-005 | **Partially closed** | Real browser evidence captured (screenshots + Lighthouse + keyboard + DOM + console + network). Not a full E2E suite; no real-device testing. | AUDIT/evidence/*.png, AUDIT/TEST_EVIDENCE_PHASE12.md. |
+
+
+## Phase 12 Premium Aviation Visual Redesign
+
+- **Design system** added wwwroot/css/aviation.css; loaded last public + admin; Premium Editorial Aviation tokens; see AUDIT/AVIATION_DESIGN_SYSTEM.md.
+- **UI-004/016** site.css removed stays. **UI-015** local viation-hero.jpg. 
+- **UI-003/012** improved; residual color-contrast + heading-order remain (UI-012). Lighthouse home **0.95/1/1**, admin **0.95/1/1**. 
+- **UI-010** dev-only demo. **UI-007/C3** preserved. **UI-001/014/A1/A2** preserved. **CF-002 UI-002/006** still open. 
+- **UI-011** unchanged. **UI-013** unchanged. 
+- See PHASE_12_VISUAL_REDESIGN_REPORT.md, UI_REDESIGN_PAGE_MAP.md, UI_VISUAL_REGRESSION_REPORT.md, ACCESSIBILITY_REPORT.md, SCREENSHOT_EVIDENCE.md, evidence/ui-redesign/.
+- Build **0/0**, **16/16**. Not full E2E/real-device. CF-001/002/003/004 open. Not pushed.

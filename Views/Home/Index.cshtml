@@ -3,33 +3,37 @@
     var cities = ViewBag.Cities as List<AirlineReservation.Models.City> ?? new List<AirlineReservation.Models.City>();
     var featured = ViewBag.Featured as List<AirlineReservation.Models.Flight> ?? new List<AirlineReservation.Models.Flight>();
 }
-<section class="hero">
-    <div class="hero-media" data-parallax style="--hero-img:url('https://images.unsplash.com/photo-1436491865332-7a61a109cc05?auto=format&fit=crop&w=2400&q=70')"></div>
+<section class="hero hero-editorial">
     <div class="hero-fallback"></div>
     <div class="hero-overlay"></div>
-    <div class="hero-inner">
-        <span class="eyebrow on-dark reveal">SkyPulse Airlines · Premium global travel</span>
-        <h1 class="reveal">Fly beyond the ordinary.</h1>
-        <p class="hero-sub reveal">Reserve premium cabins across 120+ destinations. Hold any fare free for 14 days, or lock in an instant e-ticket with SkyMiles on every journey.</p>
-        <div class="hero-ctas reveal">
-            <a class="btn btn-light" href="#search">Search flights</a>
-            <a class="btn btn-ghost" asp-controller="Home" asp-action="About">Why SkyPulse</a>
+    <div class="hero-grid">
+        <div class="hero-inner">
+            <span class="eyebrow on-dark reveal">SkyPulse Airlines · Premium global travel</span>
+            <h1 class="reveal">Fly beyond the ordinary.</h1>
+            <p class="hero-sub reveal">Premium booking, real-time availability and clear fares — hold any supported fare for up to 14 days or confirm an e-ticket with SkyMiles.</p>
+            <div class="hero-ctas reveal">
+                <a class="btn btn-light" href="#search">Search flights</a>
+                <a class="btn btn-ghost" asp-controller="Flight" asp-action="Status">Flight status</a>
+            </div>
+            <ul class="hero-supporting reveal" aria-label="Booking highlights">
+                <li>Cabin selection with real seat inventory</li>
+                <li>Secure sandbox booking with no raw card storage</li>
+                <li>Manage, check-in and reschedule online</li>
+            </ul>
         </div>
-        <div class="hero-stats reveal">
-            <div class="hero-stat"><b><span data-count="120" data-suffix="+">0</span></b><small>Destinations</small></div>
-            <div class="hero-stat"><b><span data-count="98.6" data-decimals="1" data-suffix="%">0</span></b><small>On-time departure</small></div>
-            <div class="hero-stat"><b><span data-count="4.9" data-decimals="1">0</span></b><small>Guest rating</small></div>
-            <div class="hero-stat"><b><span data-count="14" data-suffix=" days">0</span></b><small>Free fare hold</small></div>
+        <div class="hero-visual reveal">
+            <img src="/images/aviation-hero.jpg" alt="Premium aircraft on a sunny runway at an international airport" width="1200" height="800" />
+            <div class="hero-float" aria-hidden="true"><b>Real-time</b><small>availability</small></div>
         </div>
     </div>
 </section>
 <div class="search-wrap" id="search">
     <div class="search-widget reveal">
         <div class="search-tabs" role="tablist" aria-label="Trip type">
-            <button type="button" class="search-tab" data-trip-toggle data-trip="roundtrip" data-return-field="ReturnDate" aria-selected="false">
+            <button type="button" class="search-tab" data-trip-toggle data-trip="roundtrip" data-return-field="ReturnDate" role="tab" aria-selected="false">
                 <svg viewBox="0 0 24 24"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>Round trip
             </button>
-            <button type="button" class="search-tab active" data-trip-toggle data-trip="oneway" data-return-field="ReturnDate" aria-selected="true">
+            <button type="button" class="search-tab active" data-trip-toggle data-trip="oneway" data-return-field="ReturnDate" role="tab" aria-selected="true">
                 <svg viewBox="0 0 24 24"><path d="M2 12l20-8-6 8 6 8-20-8z"/></svg>One way
             </button>
         </div>
@@ -62,9 +66,11 @@
                     <div class="pax-field">
                         <select class="input" name="Adults" aria-label="Adults">@for (var i = 1; i <= 6; i++) { <option value="@i" selected="@(i == 1)">@(i) ad</option> }</select>
                         <select class="input" name="Children" aria-label="Children">@for (var i = 0; i <= 4; i++) { <option value="@i" selected="@(i == 0)">@(i) ch</option> }</select>
+                        <select class="input" name="Seniors" aria-label="Seniors">@for (var i = 0; i <= 4; i++) { <option value="@i" selected="@(i == 0)">@(i) sr</option> }</select>
                     </div>
                 </div>
             </div>
+            <div class="field"><label>Cabin class</label><select class="input" name="SeatClassId" aria-label="Cabin class"><option value="1">Economy</option><option value="2">Business</option></select></div>
             <div class="search-actions">
                 <div class="search-perks">
                     <span><svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.6L22 9.3l-5.4 4.8L18.2 21 12 17.3 5.8 21l1.6-6.9L2 9.3l7.1-.7z"/></svg>Best-price promise</span>
