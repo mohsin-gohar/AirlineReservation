@@ -28,9 +28,8 @@ public class AccountController(ApplicationDbContext db, IPasswordHasher<User> ha
     }
     private bool VerifyPassword(User user, string password)
     {
-        if (!string.IsNullOrEmpty(user.PasswordHash)) return hasher.VerifyHashedPassword(user, user.PasswordHash, password) != PasswordVerificationResult.Failed;
-        // Legacy plain-text accounts (seeded demo data) — verified directly.
-        return user.Password == password;
+        if (string.IsNullOrEmpty(user.PasswordHash)) return false;
+        return hasher.VerifyHashedPassword(user, user.PasswordHash, password) != PasswordVerificationResult.Failed;
     }
     private void StartSession(User user)
     {

@@ -105,13 +105,13 @@
     btn.addEventListener("click", function () {
       $$("[data-trip-toggle]").forEach(function (x) { x.classList.remove("active"); x.setAttribute("aria-selected", "false"); });
       btn.classList.add("active"); btn.setAttribute("aria-selected", "true");
-      var ret = document.getElementById(btn.dataset.returnField);
-      if (ret) {
-        ret.disabled = btn.dataset.trip === "oneway";
-        var wrap = ret.closest(".field");
-        if (wrap) wrap.classList.toggle("is-disabled", ret.disabled);
-        if (ret.disabled) ret.value = "";
-      }
+      var trip = btn.dataset.trip;
+      $$("[data-trip-field]").forEach(function (f) {
+        var on = f.getAttribute("data-trip-field") === trip;
+        f.style.display = on ? "" : "none";
+        var input = f.querySelector("input, select");
+        if (input) { input.disabled = !on; if (!on) input.value = ""; }
+      });
     });
   });
 

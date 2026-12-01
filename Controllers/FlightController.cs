@@ -1,37 +1,94 @@
 using AirlineReservation.Data;
 using AirlineReservation.Models;
+using AirlineReservation.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+
 namespace AirlineReservation.Controllers;
-public class FlightController(ApplicationDbContext db) : Controller
+
+public class FlightController(ApplicationDbContext db, FlightSearchService flightSearch) : Controller
 {
-    public async Task<IActionResult> Search() { ViewBag.Cities = await db.Cities.OrderBy(x=>x.CityName).ToListAsync(); return View(new FlightSearchViewModel { DepartureDate=DateTime.Today }); }
+    [HttpGet]
+    public async Task<IActionResult> Search()
+    {
+        var cities = await db.Cities.AsNoTracking().OrderBy(x => x.CityName).ToListAsync();
+        var seatClasses = await db.SeatClasses.AsNoTracking().OrderBy(x => x.Name).ToListAsync();
+        return View(new FlightSearchViewModel { DepartureDate = DateTime.Today, TripType = TripType.OneWay, Adults = 1 });
+    }
+
     [HttpGet]
     public async Task<IActionResult> Results(FlightSearchViewModel model)
     {
-        if (model.DestinationCityId == model.OriginCityId && model.OriginCityId != 0) ModelState.AddModelError("DestinationCityId", "Destination must differ from origin.");
-        if (model.ReturnDate.HasValue && model.ReturnDate.Value.Date < model.DepartureDate.Date) ModelState.AddModelError("ReturnDate", "Return date cannot be earlier than departure date.");
-        if (model.DepartureDate.Date < DateTime.Today) ModelState.AddModelError("DepartureDate", "Departure date cannot be in the past.");
-        if (!ModelState.IsValid)
+        var cities = await db.Cities.AsNoTracking().OrderBy(x => x.CityName).ToListAsync();
+        var seatClasses = await db.SeatClasses.AsNoTracking().OrderBy(x => x.Name).ToListAsync();
+        ViewBag.Cities = cities;
+        ViewBag.SeatClasses = seatClasses;
+
+        if (model.DepartureDate < DateTime.Today) ModelState.AddModelError("DepartureDate", "Departure date cannot be in the past.");
+        if (model.DepartureDate > DateTime.Today.AddDays(FlightSearchService.MaxSearchHorizonDays)) ModelState.AddModelError("DepartureDate", $"Departure date cannot be further than {FlightSearchService.MaxSearchHorizonDays} days ahead.");
+        if (model.TripType == TripType.RoundTrip && !model.ReturnDate.HasValue) ModelState.AddModelError("ReturnDate", "Return date is required for round trips.");
+        if (model.ReturnDate.HasValue && model.ReturnDate.Value.Date < model.DepartureDate.Date) ModelState.AddModelError("ReturnDate", "Return date cannot be earlier than the departure date.");
+        if (model.TripType == TripType.OneWay && model.RangeEndDate.HasValue && model.RangeEndDate.Value.Date < model.DepartureDate.Date) ModelState.AddModelError("RangeEndDate", "The date range end cannot be earlier than the departure date.");
+
+        if (!ModelState.IsValid) return View("Search", model);
+
+        // City resolution: direct id selection wins, otherwise text based lookup with ambiguity handling.
+        var originId = model.OriginCityId;
+        if (originId <= 0)
         {
-            ViewBag.Cities = await db.Cities.OrderBy(x => x.CityName).ToListAsync();
-            return View("Search", model); // Search view is typed to FlightSearchViewModel.
+            var originMatches = await flightSearch.ResolveCitiesAsync(model.OriginText);
+            if (originMatches.Count == 0) { ModelState.AddModelError("OriginText", "No city matched the origin entered. Please check the spelling."); return View("Search", model); }
+            if (originMatches.Count > 1) { ViewBag.OriginSuggestions = originMatches; ModelState.AddModelError("OriginText", "Multiple cities matched the origin. Please select the correct one."); return View("Search", model); }
+            originId = originMatches[0].CityId;
         }
-        var flights = await db.Flights.Include(x=>x.OriginCity).Include(x=>x.DestinationCity).Include(x=>x.OriginAirport).Include(x=>x.DestinationAirport)
-            .Where(x=>x.OriginCityId==model.OriginCityId && x.DestinationCityId==model.DestinationCityId && x.DepartureDate.Date==model.DepartureDate.Date && x.FlightStatus==FlightStatus.Scheduled)
-            .OrderBy(x => x.DepartureTime).ToListAsync();
-        // Real business-class fares (FlightFare -> FlightSchedule) for every returned flight.
-        var bizId = await db.SeatClasses.Where(x => x.Name == "Business").Select(x => x.SeatClassId).FirstOrDefaultAsync();
-        if (bizId <= 0) bizId = 2;
-        ViewBag.BusinessFares = await db.FlightFares.Include(x => x.FlightSchedule).Where(x => x.SeatClassId == bizId).ToListAsync();
-        ViewBag.OriginCity = (await db.Cities.FindAsync(model.OriginCityId))?.CityName;
-        ViewBag.DestinationCity = (await db.Cities.FindAsync(model.DestinationCityId))?.CityName;
-        ViewBag.Search = model;
-        return View(flights);
+
+        var destinationId = model.DestinationCityId;
+        if (destinationId <= 0)
+        {
+            var destinationMatches = await flightSearch.ResolveCitiesAsync(model.DestinationText);
+            if (destinationMatches.Count == 0) { ModelState.AddModelError("DestinationText", "No city matched the destination entered. Please check the spelling."); return View("Search", model); }
+            if (destinationMatches.Count > 1) { ViewBag.DestinationSuggestions = destinationMatches; ModelState.AddModelError("DestinationText", "Multiple cities matched the destination. Please select the correct one."); return View("Search", model); }
+            destinationId = destinationMatches[0].CityId;
+        }
+
+        var origin = await db.Cities.AsNoTracking().FirstOrDefaultAsync(x => x.CityId == originId);
+        var destination = await db.Cities.AsNoTracking().FirstOrDefaultAsync(x => x.CityId == destinationId);
+        var servicedIds = await flightSearch.ServicedCityIdsAsync();
+        if (!servicedIds.Contains(originId)) { ModelState.AddModelError("OriginText", $"The origin city '{origin?.CityName}' is not serviced. Nearest serviced city: {await flightSearch.FindNearestServicedCityAsync(originId)}."); return View("Search", model); }
+        if (!servicedIds.Contains(destinationId)) { ModelState.AddModelError("DestinationText", $"The destination city '{destination?.CityName}' is not serviced. Nearest serviced city: {await flightSearch.FindNearestServicedCityAsync(destinationId)}."); return View("Search", model); }
+
+        var seatClassId = model.SeatClassId > 0 ? model.SeatClassId : FlightSearchService.EconomySeatClassId;
+        var travelers = Math.Max(1, model.TravelerCount);
+        var rangeEnd = model.TripType == TripType.OneWay && model.RangeEndDate.HasValue ? model.RangeEndDate : null;
+
+        var onward = await flightSearch.SearchAsync(originId, destinationId, model.DepartureDate, rangeEnd, seatClassId, travelers, model.Adults, model.Children, model.Seniors);
+        var returnFlights = model.TripType == TripType.RoundTrip && model.ReturnDate.HasValue
+            ? await flightSearch.SearchAsync(destinationId, originId, model.ReturnDate.Value, null, seatClassId, travelers, model.Adults, model.Children, model.Seniors)
+            : new List<Models.FlightItinerary>();
+
+        var results = new FlightSearchResultsViewModel
+        {
+            OriginCityId = originId,
+            DestinationCityId = destinationId,
+            OriginCity = origin?.CityName,
+            DestinationCity = destination?.CityName,
+            DepartureDate = model.DepartureDate,
+            ReturnDate = model.ReturnDate,
+            TripType = model.TripType,
+            Adults = model.Adults,
+            Children = model.Children,
+            Seniors = model.Seniors,
+            SeatClassId = seatClassId,
+            Flights = onward,
+            ReturnFlights = returnFlights,
+            CancellationRules = await flightSearch.GetCancellationRulesAsync()
+        };
+        return View(results);
     }
+
     public async Task<IActionResult> Details(int id)
     {
-        var flight = await db.Flights.Include(x=>x.OriginCity).Include(x=>x.DestinationCity).SingleOrDefaultAsync(x=>x.FlightId==id);
+        var flight = await db.Flights.AsNoTracking().Include(x => x.OriginCity).Include(x => x.DestinationCity).Include(x => x.OriginAirport).Include(x => x.DestinationAirport).SingleOrDefaultAsync(x => x.FlightId == id);
         return flight is null ? NotFound() : View(flight);
     }
 
@@ -47,8 +104,7 @@ public class FlightController(ApplicationDbContext db) : Controller
         if (ModelState.IsValid)
         {
             var date = (model.FlightDate ?? DateTime.Today).Date;
-            flight = await db.Flights.Include(x => x.OriginAirport).Include(x => x.DestinationAirport)
-                .Include(x => x.OriginCity).Include(x => x.DestinationCity)
+            flight = await db.Flights.AsNoTracking().Include(x => x.OriginAirport).Include(x => x.DestinationAirport).Include(x => x.OriginCity).Include(x => x.DestinationCity)
                 .FirstOrDefaultAsync(x => x.FlightNumber == number && x.DepartureDate.Date == date);
             if (flight is null) ModelState.AddModelError("", $"No flight {number} was scheduled for {(model.FlightDate ?? DateTime.Today).ToString("MMMM d, yyyy")}.");
         }

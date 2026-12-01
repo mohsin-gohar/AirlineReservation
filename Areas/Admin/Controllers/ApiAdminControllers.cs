@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 namespace AirlineReservation.Areas.Admin.Controllers;
 
-[ApiController, Area("Admin"), Authorize(Roles="Admin,Clerk"), Route("api/admin/flights")]
+[ApiController, Area("Admin"), Authorize(Policy="AdminClerk"), Route("api/admin/flights")]
 public class AdminFlightController(ApplicationDbContext db) : ControllerBase
 {
     /// <summary>Lists flights with schedules and fares.</summary>
@@ -21,7 +21,7 @@ public class AdminFlightController(ApplicationDbContext db) : ControllerBase
     [HttpPut("{id:int}/seats")] public async Task<IActionResult> Seats(int id,SeatAdjustmentRequest r){var f=await db.Flights.FindAsync(id);if(f==null)return NotFound();f.EconomySeats=r.EconomySeats;f.BusinessSeats=r.BusinessSeats;await db.SaveChangesAsync();return Ok(f);}
 }
 
-[ApiController, Area("Admin"), Authorize(Roles="Admin,Clerk"), Route("api/admin/bookings")]
+[ApiController, Area("Admin"), Authorize(Policy="AdminClerk"), Route("api/admin/bookings")]
 public class AdminBookingController(ApplicationDbContext db) : ControllerBase
 {
     /// <summary>Lists bookings with optional status filtering.</summary>
@@ -32,7 +32,7 @@ public class AdminBookingController(ApplicationDbContext db) : ControllerBase
     [HttpPut("{id:int}/override-status")] public async Task<IActionResult> Override(int id,OverrideStatusRequest request){var b=await db.Bookings.FindAsync(id);if(b==null)return NotFound();b.BookingStatus=request.Status;await db.SaveChangesAsync();return Ok(b);}
 }
 
-[ApiController, Area("Admin"), Authorize(Roles="Admin,Clerk"), Route("api/admin/users")]
+[ApiController, Area("Admin"), Authorize(Policy="AdminClerk"), Route("api/admin/users")]
 public class AdminUserController(ApplicationDbContext db) : ControllerBase
 {
     /// <summary>Lists registered users.</summary>
@@ -41,7 +41,7 @@ public class AdminUserController(ApplicationDbContext db) : ControllerBase
     [HttpGet("{id:int}")] public async Task<IActionResult> Get(int id)=>Ok(await db.Users.Include(x=>x.Bookings).Include(x=>x.SkyMilesTransactions).SingleOrDefaultAsync(x=>x.UserId==id));
 }
 
-[ApiController, Area("Admin"), Authorize(Roles="Admin,Clerk"), Route("api/admin/reports")]
+[ApiController, Area("Admin"), Authorize(Policy="AdminClerk"), Route("api/admin/reports")]
 public class AdminReportsController(ApplicationDbContext db) : ControllerBase
 {
     /// <summary>Returns occupancy by flight.</summary>
@@ -56,7 +56,7 @@ public class AdminReportsController(ApplicationDbContext db) : ControllerBase
     [HttpGet("cancellations")] public async Task<IActionResult> Cancellations()=>Ok(await db.Bookings.Where(x=>x.BookingStatus==BookingStatus.Cancelled).GroupBy(x=>x.BookingDate.Date).Select(g=>new{Date=g.Key,Count=g.Count(),Refund=g.Sum(x=>x.TotalPrice)}).ToListAsync());
 }
 
-[ApiController, Area("Admin"), Authorize(Roles="Admin"), Route("api/admin/cancellation-policies")]
+[ApiController, Area("Admin"), Authorize(Policy="Admin"), Route("api/admin/cancellation-policies")]
 public class AdminCancellationPolicyController(ApplicationDbContext db) : ControllerBase
 {
     /// <summary>Lists cancellation policies.</summary>

@@ -1,0 +1,54 @@
+# PHASE 0 — APTECH REQUIREMENTS MATRIX
+
+**Source of truth:** Aptech Airlines Reservation System assignment documents (extracted from attached `IJIWHxlWfoAhgsuH-AirlinesReservationSystem.zip`)
+
+**Status:** Transcribed from recoverable document text — **verbatim re-verification pending**.
+
+---
+
+## 1. Functional Requirements — Functional Coverage Matrix
+
+| # | Aptech Requirement Area | Requirement Summary | Implemented in Repo | Status |
+|---|---|---|---|---|
+| FR-01 | User Accounts | Guest vs Registered user choice; guest can search but cannot block/buy | `Controllers/AccountController.cs`, `Controllers/BookingController.cs`, `Views/Account/*` | Partial |
+| FR-02 | User Accounts | Registration collects: user id, password, first/last name, address, phone, email, sex, age, preferred credit card no; SkyMiles = 0 | `Controllers/AccountController.cs`, `Models/Entities.cs` | Partial |
+| FR-03 | User Accounts | Registered user may act as guest (search-only) | `Views/Account/Login.cshtml` flow | Partial |
+| FR-04 | Availability | Origin/destination city input; ambiguity handling (multiple same-name cities) | `Controllers/FlightController.cs`, `Views/Flight/Search.cshtml`, `Services/FlightSearchService.cs` | ✅ Implemented |
+| FR-05 | Availability | Nearest serviced city suggestion incl. distance | `Services/FlightSearchService.cs`, `Views/Flight/Search.cshtml` | 🟡 Implemented (distance plumbing in place, UI polish pending) |
+| FR-06 | Availability | Route selection algorithm; intermediate stopovers; multi-leg itinerary | `Services/FlightSearchService.cs`, `Models/Itineraries.cs`, `Views/Flight/_FlightCard.cshtml` | ✅ Implemented |
+| FR-07 | Availability | Class options: business/first/club/smoking/non-smoking via dropdown of all combinations | Booking models / views | 🟡 Partially Implemented (Economy/Business via DB dropdown; full combination matrix pending) |
+| FR-08 | Availability | One-way / round trip; departure date calendar-like (no past / no too-far-future); return date | Booking models / views | ✅ Implemented |
+| FR-09 | Availability | Return date validation (return >= onward) | Booking flow | ✅ Implemented |
+| FR-10 | Availability | Query DB; list flights with flight no, dep time, arr time, duration (TZ change), seats available | `Controllers/FlightController.cs`, `Views/Flight/Results.cshtml` | ✅ Implemented |
+| FR-11 | Availability | Date-range searches; round trip = two tables + checkbox per flight | Flight results view | 🟡 Partially Implemented |
+| FR-12 | Availability | Price = sum across travel party; cancellation policy table (refund % within date ranges) | Booking creation | ✅ Implemented |
+| FR-13 | Reservation | Blocking / reserve / confirm flow | `Controllers/BookingController.cs`, `Services/ReservationService.cs` | Partial |
+| FR-14 | Reservation | Two-week booking-blocking policy | Reservation service / background service | Partial |
+| FR-15 | Reservation | Blocking expiry, seat release, confirmation before expiry | Background service | Partial |
+
+---
+
+## 2. Cross-Cutting Requirements
+
+| # | Requirement | Area | Status |
+|---|---|---|---|
+| CC-01 | Exit option available during any process | UX | Partial |
+| CC-02 | Server-side input validation, no client-only reliance | Validation | Partial |
+| CC-03 | No unavailable flight displayed as bookable | Search | Partial |
+| CC-04 | Complete project report + synopsis + code + documentation | Deliverable | Pending |
+
+---
+
+## 3. Requirement-to-Implementation Mapping Notes
+
+- Guest restrictions (FR-01) are the most safety-critical mapping; acceptance requires: *guests can search but cannot block or buy*.
+- Financial rules (cancellation percentages, dynamic pricing by advance purchase) must map to booking/payment services.
+- Seat inventory rules must map to reservation service + EF Core concurrency.
+
+---
+
+## 4. Verification Status
+
+- [ ] All FR IDs re-verified verbatim against original `.doc` content.
+- [ ] Each FR mapped to concrete controller/service/view file paths.
+- [ ] Acceptance criteria defined per FR.

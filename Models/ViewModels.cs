@@ -5,13 +5,18 @@ namespace AirlineReservation.Models;
 
 public class FlightSearchViewModel
 {
-    [Required] public int OriginCityId { get; set; }
-    [Required] public int DestinationCityId { get; set; }
+    public int OriginCityId { get; set; }
+    public int DestinationCityId { get; set; }
+    [Required, StringLength(100)] public string OriginText { get; set; } = string.Empty;
+    [Required, StringLength(100)] public string DestinationText { get; set; } = string.Empty;
     [Required, DataType(DataType.Date)] public DateTime DepartureDate { get; set; }
     [DataType(DataType.Date)] public DateTime? ReturnDate { get; set; }
+    [NotMapped] public DateTime? RangeEndDate { get; set; }
     [Range(1, 99)] public int Adults { get; set; } = 1;
     [Range(0, 99)] public int Children { get; set; }
     [Range(0, 99)] public int Seniors { get; set; }
+    public int SeatClassId { get; set; } = 1;
+    public TripType TripType { get; set; } = TripType.OneWay;
     [NotMapped] public int TravelerCount => Adults + Children + Seniors;
 }
 

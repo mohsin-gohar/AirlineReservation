@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 namespace AirlineReservation.Controllers;
 
-[ApiController, Authorize(Roles="RegisteredUser,Admin,Clerk"), Route("api/bookings")]
+[ApiController, Authorize(Policy="BookingAccess"), Route("api/bookings")]
 public class ApiBookingController(ApplicationDbContext db, ReservationService service) : ControllerBase
 {
     /// <summary>Blocks a ticket when departure is more than fourteen days away.</summary>
