@@ -104,9 +104,27 @@ public class PaymentController(ApplicationDbContext db, IPaymentGateway payments
     private static string Mask(string value)=>value.Length<4?"****":$"****{value[^4..]}";
 }
 
-[ApiController, Authorize, Route("api/notifications")]
+[ApiController, Authorize(Policy="AdminClerk"), Route("api/notifications")]
 public class NotificationController(ApplicationDbContext db) : ControllerBase
 {
-    /// <summary>Returns pending notifications for administrative processing.</summary>
-    [HttpGet("pending")] public async Task<IActionResult> Pending()=>Ok(await db.Notifications.Where(x=>!x.Sent&&x.ScheduledSendDate<=DateTime.UtcNow).ToListAsync());
+    /// <summary>Returns notifications currently due for delivery (including scheduled retries).</summary>
+    [HttpGet("pending")]
+    public async Task<IActionResult> Pending()
+    {
+        var now = DateTime.UtcNow;
+        return Ok(await db.Notifications.Where(x => !x.Sent && x.ScheduledSendDate <= now && (x.NextRetryAt == null || x.NextRetryAt <= now)).ToListAsync());
+    }
+    /// <summary>Returns notifications whose delivery failed and are awaiting retry or manual action.</summary>
+    [HttpGet("failed")] public async Task<IActionResult> Failed()=>Ok(await db.Notifications.Where(x=>!x.Sent&&x.Attempts>0).ToListAsync());
+    /// <summary>Re-queues a failed notification for immediate delivery.</summary>
+    [HttpPost("{id:int}/retry")]
+    public async Task<IActionResult> Retry(int id)
+    {
+        var n = await db.Notifications.FindAsync(id);
+        if (n is null) return NotFound();
+        if (n.Sent) return BadRequest("Notification was already delivered.");
+        n.Attempts = 0; n.NextRetryAt = DateTime.UtcNow; n.LastError = null;
+        await db.SaveChangesAsync();
+        return Ok(n);
+    }
 }

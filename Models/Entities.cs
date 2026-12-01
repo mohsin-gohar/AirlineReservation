@@ -200,6 +200,9 @@ public class Notification
     public DateTime ScheduledSendDate { get; set; }
     public bool Sent { get; set; }
     public DateTime? SentAt { get; set; }
+    public int Attempts { get; set; }
+    [StringLength(500)] public string? LastError { get; set; }
+    public DateTime? NextRetryAt { get; set; }
     public User User { get; set; } = null!;
     public Booking Booking { get; set; } = null!;
 }

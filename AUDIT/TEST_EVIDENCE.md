@@ -132,3 +132,19 @@
 ### Manual verification still pending
 - Clerk login → Flights/Bookings/Dashboard reachable; Users/Cancellation Policies blocked and hidden.
 - Admin override Active ↔ Cancelled seat inventory transitions in the browser.
+
+---
+
+## PHASE 11 — TEST EVIDENCE
+
+**Phase:** 11 of 16 — Notifications and background processing
+
+| Check | Result |
+|---|---|
+| `dotnet build AirlineReservation/AirlineReservation.csproj --nologo` | **Build succeeded. 0 Warning(s). 0 Error(s).** ✅ (2026-12-01, after Phase 11 notification retry work) |
+| `dotnet test AirlineReservation.Tests/AirlineReservation.Tests.csproj` | **Passed: 15, Failed: 0, Skipped: 0 (Total: 15)** ✅ (2026-12-01) |
+| `dotnet ef migrations add Phase11NotificationRetry` | ✅ Columns added to Notifications |
+
+### Phase 11 regression notes
+- Phases 5–10 gates (15 tests) remain green.
+- No production database touched; migration source-only.
