@@ -4,7 +4,7 @@ using AirlineReservation.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 namespace AirlineReservation.Controllers;
-public class BookingController(ApplicationDbContext db, ReservationService reservations) : Controller
+public class BookingController(ApplicationDbContext db, ReservationService reservations, IPaymentGateway payments) : Controller
 {
     private int? UserId => HttpContext.Session.GetInt32("UserId");
     private IActionResult Login() => RedirectToAction("Login", "Account");
@@ -213,6 +213,23 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
         if (newFlight.FlightStatus != FlightStatus.Scheduled || newFlight.Departure <= DateTime.Now) { TempData["Error"] = "That flight is not available for rescheduling."; return RedirectToAction(nameof(Reschedule), new { id }); }
         if (newFlight.EconomySeats < booking.PassengerCount) { TempData["Error"] = "Not enough economy seats on the selected flight."; return RedirectToAction(nameof(Reschedule), new { id }); }
 
+        // Phase 8 — settle the fare difference through the gateway before moving the booking.
+        var newTotal = newFlight.TicketPrice * booking.PassengerCount;
+        var delta = newTotal - booking.TotalPrice;
+        PaymentResult? adjustment = null;
+        var adjustmentKey = $"resched:{booking.BookingId}:{newFlight.FlightId}";
+        if (delta != 0m && booking.BookingType == BookingType.Confirmed)
+        {
+            adjustment = delta > 0m
+                ? await payments.ChargeAsync(new PaymentRequest(delta, adjustmentKey, "****", PaymentTransactionType.Charge))
+                : await payments.RefundAsync(new PaymentRequest(-delta, adjustmentKey, "****", PaymentTransactionType.Refund));
+            if (!adjustment.Success)
+            {
+                TempData["Error"] = adjustment.FailureReason ?? "Payment adjustment failed; the reschedule was not applied.";
+                return RedirectToAction(nameof(Reschedule), new { id });
+            }
+        }
+
         // Release the old seats and mark the original booking rescheduled.
         booking.Flight.EconomySeats += booking.PassengerCount;
         booking.BookingStatus = BookingStatus.Rescheduled;
@@ -225,11 +242,14 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
             ConfirmationNumber = booking.BookingType == BookingType.Confirmed ? await reservations.NewConfirmationNumberAsync() : null,
             BlockingNumber = booking.BookingType == BookingType.Blocked ? await reservations.NewBlockingNumberAsync() : null,
             NumberOfAdults = booking.NumberOfAdults, NumberOfChildren = booking.NumberOfChildren, NumberOfSeniors = booking.NumberOfSeniors,
-            TotalPrice = newFlight.TicketPrice * booking.PassengerCount, DepartureDate = newFlight.Departure, BookingDate = DateTime.UtcNow
+            TotalPrice = newTotal, DepartureDate = newFlight.Departure, BookingDate = DateTime.UtcNow
         };
         foreach (var p in booking.Passengers) carried.Passengers.Add(new Passenger { FirstName = p.FirstName, LastName = p.LastName, PassengerType = p.PassengerType, PassportNumber = p.PassportNumber });
         db.Bookings.Add(carried);
         db.Notifications.Add(new Notification { UserId = booking.UserId, Booking = carried, Type = NotificationType.ScheduleChange, ScheduledSendDate = DateTime.UtcNow });
+        if (adjustment is not null) db.Payments.Add(new Payment { BookingId = booking.BookingId, Amount = Math.Abs(delta), CreditCardNumberMasked = "****",
+            TransactionType = delta > 0m ? PaymentTransactionType.Charge : PaymentTransactionType.Refund, Status = PaymentStatus.Completed,
+            IdempotencyKey = adjustmentKey, GatewayTransactionId = adjustment.GatewayTransactionId, FailureReason = adjustment.FailureReason });
         try
         {
             // Single save keeps the release-and-rebook seat swap atomic.

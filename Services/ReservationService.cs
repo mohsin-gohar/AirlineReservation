@@ -89,10 +89,17 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
     {
         var booking = await db.Bookings.Include(x => x.Flight).SingleOrDefaultAsync(x => x.BookingId == bookingId && x.UserId == userId, ct);
         if (booking is null || booking.BookingStatus != BookingStatus.Active) return (false, "Active booking not found.", 0);
+        if (booking.Flight.Departure <= DateTime.Now) return (false, "This flight has already departed; the booking can no longer be cancelled.", 0m);
         var days = (booking.Flight.Departure - DateTime.Now).TotalDays;
         var rule = await db.CancellationRules.Where(x => days >= x.MinimumDaysBeforeDeparture && (x.MaximumDaysBeforeDeparture == null || days <= x.MaximumDaysBeforeDeparture)).OrderByDescending(x => x.MinimumDaysBeforeDeparture).FirstOrDefaultAsync(ct);
+        // Refund can never exceed the net amount actually charged for this booking.
+        var charged = await db.Payments.Where(x => x.BookingId == bookingId && x.TransactionType == PaymentTransactionType.Charge && x.Status == PaymentStatus.Completed).SumAsync(x => x.Amount, ct);
+        var previouslyRefunded = await db.Payments.Where(x => x.BookingId == bookingId && x.TransactionType == PaymentTransactionType.Refund && x.Status == PaymentStatus.Completed).SumAsync(x => x.Amount, ct);
+        var netCharged = Math.Max(0m, charged - previouslyRefunded);
         // Blocked tickets were never paid for — nothing to refund.
-        var refund = booking.BookingType == BookingType.Confirmed ? booking.TotalPrice * (rule?.RefundPercentage ?? 0) / 100m : 0m;
+        var refund = booking.BookingType == BookingType.Confirmed
+            ? Math.Min(netCharged, booking.TotalPrice * (rule?.RefundPercentage ?? 0) / 100m)
+            : 0m;
         PaymentResult? refundResult = null;
         var refundKey = $"refund:{booking.BookingId}";
         if (refund > 0m)

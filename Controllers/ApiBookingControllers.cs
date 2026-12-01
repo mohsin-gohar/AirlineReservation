@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AirlineReservation.Controllers;
 
 [ApiController, Authorize(Policy="BookingAccess"), Route("api/bookings")]
-public class ApiBookingController(ApplicationDbContext db, ReservationService service) : ControllerBase
+public class ApiBookingController(ApplicationDbContext db, ReservationService service, IPaymentGateway payments) : ControllerBase
 {
     /// <summary>Blocks a ticket when departure is more than fourteen days away.</summary>
     [HttpPost("block")] public async Task<IActionResult> Block(BookingRequestDto r){var result=await service.CreateAsync(Id,Map(r),true);return result.Success?Ok(result.Booking):BadRequest(result.Message);}
@@ -30,8 +30,43 @@ public class ApiBookingController(ApplicationDbContext db, ReservationService se
     [HttpDelete("{id:int}/cancel")] public async Task<IActionResult> Cancel(int id){var result=await service.CancelAsync(Id,id);return result.Success?Ok(new{result.Refund}):NotFound(result.Message);}
     /// <summary>Returns booking status by booking identifier.</summary>
     [HttpGet("{id:int}/status")] public async Task<IActionResult> Status(int id)=>Ok(await db.Bookings.Include(x=>x.Flight).Include(x=>x.Passengers).SingleOrDefaultAsync(x=>x.BookingId==id&&x.UserId==Id));
-    /// <summary>Reschedules a confirmed booking after checking the replacement flight.</summary>
-    [HttpPut("{id:int}/reschedule")] public async Task<IActionResult> Reschedule(int id,[FromQuery]int newFlightId){var booking=await db.Bookings.Include(x=>x.Flight).SingleOrDefaultAsync(x=>x.BookingId==id&&x.UserId==Id);var flight=await db.Flights.FindAsync(newFlightId);if(booking==null||flight==null)return NotFound();if(booking.BookingType!=BookingType.Confirmed)return BadRequest("Only confirmed bookings can be rescheduled.");if(booking.BookingStatus!=BookingStatus.Active)return BadRequest("Only active bookings can be rescheduled.");if(flight.FlightStatus!=FlightStatus.Scheduled||flight.Departure<=DateTime.Now)return BadRequest("That flight is not available for rescheduling.");var count=booking.NumberOfAdults+booking.NumberOfChildren+booking.NumberOfSeniors;if(flight.EconomySeats<count)return BadRequest("Insufficient seats.");booking.Flight.EconomySeats+=count;flight.EconomySeats-=count;booking.FlightId=flight.FlightId;booking.DepartureDate=flight.Departure;booking.ConfirmationNumber=$"CNF-{Guid.NewGuid():N}"[..20].ToUpperInvariant();booking.TotalPrice=flight.TicketPrice*count;booking.UpdatedAt=DateTime.UtcNow;db.Notifications.Add(new Notification{UserId=booking.UserId,BookingId=booking.BookingId,Type=NotificationType.ScheduleChange,ScheduledSendDate=DateTime.UtcNow});await db.SaveChangesAsync();return Ok(booking);}
+    /// <summary>Reschedules a confirmed booking after checking the replacement flight and settling the fare difference.</summary>
+    [HttpPut("{id:int}/reschedule")]
+    public async Task<IActionResult> Reschedule(int id, [FromQuery] int newFlightId)
+    {
+        var booking = await db.Bookings.Include(x => x.Flight).SingleOrDefaultAsync(x => x.BookingId == id && x.UserId == Id);
+        var flight = await db.Flights.FindAsync(newFlightId);
+        if (booking is null || flight is null) return NotFound();
+        if (booking.BookingType != BookingType.Confirmed) return BadRequest("Only confirmed bookings can be rescheduled.");
+        if (booking.BookingStatus != BookingStatus.Active) return BadRequest("Only active bookings can be rescheduled.");
+        if (flight.FlightStatus != FlightStatus.Scheduled || flight.Departure <= DateTime.Now) return BadRequest("That flight is not available for rescheduling.");
+        var count = booking.PassengerCount;
+        if (flight.EconomySeats < count) return BadRequest("Insufficient seats.");
+        var newTotal = flight.TicketPrice * count;
+        var delta = newTotal - booking.TotalPrice;
+        PaymentResult? adjustment = null;
+        var adjustmentKey = $"resched:{booking.BookingId}:{flight.FlightId}";
+        if (delta != 0m)
+        {
+            adjustment = delta > 0m
+                ? await payments.ChargeAsync(new PaymentRequest(delta, adjustmentKey, "****", PaymentTransactionType.Charge))
+                : await payments.RefundAsync(new PaymentRequest(-delta, adjustmentKey, "****", PaymentTransactionType.Refund));
+            if (!adjustment.Success) return BadRequest(adjustment.FailureReason ?? "Payment adjustment failed.");
+        }
+        booking.Flight.EconomySeats += count;
+        flight.EconomySeats -= count;
+        booking.FlightId = flight.FlightId;
+        booking.DepartureDate = flight.Departure;
+        booking.ConfirmationNumber = $"CNF-{Guid.NewGuid():N}"[..20].ToUpperInvariant();
+        booking.TotalPrice = newTotal;
+        booking.UpdatedAt = DateTime.UtcNow;
+        db.Notifications.Add(new Notification { UserId = booking.UserId, BookingId = booking.BookingId, Type = NotificationType.ScheduleChange, ScheduledSendDate = DateTime.UtcNow });
+        if (adjustment is not null) db.Payments.Add(new Payment { BookingId = booking.BookingId, Amount = Math.Abs(delta), CreditCardNumberMasked = "****",
+            TransactionType = delta > 0m ? PaymentTransactionType.Charge : PaymentTransactionType.Refund, Status = PaymentStatus.Completed,
+            IdempotencyKey = adjustmentKey, GatewayTransactionId = adjustment.GatewayTransactionId, FailureReason = adjustment.FailureReason });
+        await db.SaveChangesAsync();
+        return Ok(booking);
+    }
     private int Id=>int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 }
 

@@ -69,3 +69,26 @@
 ### Phase 7 regression notes
 - Phase 5 (7 tests) and Phase 6 gates remain green alongside the 4 new payment tests.
 - No production database was touched; migration is source-only.
+
+---
+
+## PHASE 8 — TEST EVIDENCE
+
+**Phase:** 8 of 16 — Cancellation and rescheduling
+
+| Check | Result |
+|---|---|
+| `dotnet build AirlineReservation/AirlineReservation.csproj --nologo` | **Build succeeded. 0 Warning(s). 0 Error(s).** ✅ (2026-12-01, after Phase 8 refund/reschedule work) |
+| `dotnet test AirlineReservation.Tests/AirlineReservation.Tests.csproj` | **Passed: 14, Failed: 0, Skipped: 0 (Total: 14)** ✅ (2026-12-01) |
+
+### Phase 8 test results (ReservationServiceTests)
+
+| Test | Result | Notes |
+|---|---|---|
+| CancelAsync_RejectsCancellationAfterDeparture | ✅ PASS | No refund after departure; booking stays active |
+| CancelAsync_CapsRefundAtNetAmountCharged | ✅ PASS | 100% policy capped at 200 actually charged |
+| CancelAsync_AccountsForPriorRefundsWhenBoundingRefund | ✅ PASS | Net-of-refund bound respected (500 charged, 450 refunded → 50) |
+
+### Phase 8 regression notes
+- Phases 5–7 gates (11 tests) remain green alongside the 3 new tests.
+- No EF migration needed — no entity shape change in Phase 8.
