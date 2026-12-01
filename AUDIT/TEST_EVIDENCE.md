@@ -113,3 +113,22 @@
 ### Phase 9 regression notes
 - Phases 5–8 gates (14 tests) remain green alongside the new loyalty test.
 - No EF migration needed — existing User/SkyMilesTransaction columns reused.
+
+---
+
+## PHASE 10 — TEST EVIDENCE
+
+**Phase:** 10 of 16 — Admin and reservation clerk system
+
+| Check | Result |
+|---|---|
+| `dotnet build AirlineReservation/AirlineReservation.csproj --nologo` | **Build succeeded. 0 Warning(s). 0 Error(s).** ✅ (2026-12-01, after Phase 10 admin/clerk work) |
+| `dotnet test AirlineReservation.Tests/AirlineReservation.Tests.csproj` | **Passed: 15, Failed: 0, Skipped: 0 (Total: 15)** ✅ (2026-12-01) |
+
+### Phase 10 regression notes
+- Phases 5–9 gates (15 tests) remain green.
+- Admin area compiles with updated role attributes and role-aware navigation.
+
+### Manual verification still pending
+- Clerk login → Flights/Bookings/Dashboard reachable; Users/Cancellation Policies blocked and hidden.
+- Admin override Active ↔ Cancelled seat inventory transitions in the browser.

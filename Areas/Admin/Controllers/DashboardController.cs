@@ -22,7 +22,7 @@ public class CancellationReportItem
 }
 
 [Area("Admin")]
-[AdminAuthorize]
+[AdminAuthorize(UserRole.Admin, UserRole.Clerk)]
 public class DashboardController(ApplicationDbContext db) : Controller
 {
     public async Task<IActionResult> Index()
@@ -32,7 +32,7 @@ public class DashboardController(ApplicationDbContext db) : Controller
         ViewBag.Users = await db.Users.CountAsync();
         ViewBag.BlockedHolds = await db.Bookings.CountAsync(x => x.BookingType == BookingType.Blocked && x.BookingStatus == BookingStatus.Active);
         ViewBag.Revenue = await db.Payments.Where(x => x.TransactionType == PaymentTransactionType.Charge && x.Status == PaymentStatus.Completed).SumAsync(x => (decimal?)x.Amount) ?? 0m;
-        ViewBag.Refunds = await db.Payments.Where(x => x.TransactionType == PaymentTransactionType.Refund).SumAsync(x => (decimal?)x.Amount) ?? 0m;
+        ViewBag.Refunds = await db.Payments.Where(x => x.TransactionType == PaymentTransactionType.Refund && x.Status == PaymentStatus.Completed).SumAsync(x => (decimal?)x.Amount) ?? 0m;
 
         // 1. Occupancy report
         var flightsWithBookings = await db.Flights
@@ -64,19 +64,24 @@ public class DashboardController(ApplicationDbContext db) : Controller
             .ToListAsync();
         ViewBag.FrequentTravelers = frequentTravelers;
 
-        // 4. Cancellations report
-        var cancellations = await db.Bookings
-            .Where(x => x.BookingStatus == BookingStatus.Cancelled)
-            .GroupBy(x => x.BookingDate.Date)
+        // 4. Cancellations report — use recorded refunds, not gross ticket price.
+        var cancelled = await db.Bookings.Where(x => x.BookingStatus == BookingStatus.Cancelled)
+            .Select(x => new { x.BookingId, x.BookingDate }).ToListAsync();
+        var refundByBooking = await db.Payments
+            .Where(x => x.TransactionType == PaymentTransactionType.Refund && x.Status == PaymentStatus.Completed)
+            .GroupBy(x => x.BookingId)
+            .Select(g => new { BookingId = g.Key, Amount = g.Sum(x => x.Amount) })
+            .ToDictionaryAsync(x => x.BookingId, x => x.Amount);
+        var cancellations = cancelled.GroupBy(x => x.BookingDate.Date)
             .Select(g => new CancellationReportItem
             {
                 Date = g.Key,
                 Count = g.Count(),
-                TotalRefund = g.Sum(x => x.TotalPrice)
+                TotalRefund = g.Sum(x => refundByBooking.GetValueOrDefault(x.BookingId))
             })
             .OrderByDescending(x => x.Date)
             .Take(5)
-            .ToListAsync();
+            .ToList();
         ViewBag.CancellationsReport = cancellations;
 
         var recent = await db.Bookings.Include(x => x.User).Include(x => x.Flight).ThenInclude(f => f.OriginCity).Include(x => x.Flight).ThenInclude(f => f.DestinationCity).OrderByDescending(x => x.BookingDate).Take(6).ToListAsync();

@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AirlineReservation.Areas.Admin.Controllers;
 
 [Area("Admin")]
-[AdminAuthorize]
+[AdminAuthorize(UserRole.Admin, UserRole.Clerk)]
 public class FlightsController(ApplicationDbContext db) : Controller
 {
     private async Task LoadCitiesAsync() => ViewBag.Cities = await db.Cities.OrderBy(x => x.CityName).ToListAsync();

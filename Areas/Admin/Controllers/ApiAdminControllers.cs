@@ -28,8 +28,31 @@ public class AdminBookingController(ApplicationDbContext db) : ControllerBase
     [HttpGet] public async Task<IActionResult> List(BookingStatus? status)=>Ok(await db.Bookings.Include(x=>x.User).Include(x=>x.Flight).Where(x=>status==null||x.BookingStatus==status).ToListAsync());
     /// <summary>Returns full booking details.</summary>
     [HttpGet("{id:int}")] public async Task<IActionResult> Get(int id)=>Ok(await db.Bookings.Include(x=>x.Passengers).Include(x=>x.Payments).SingleOrDefaultAsync(x=>x.BookingId==id));
-    /// <summary>Overrides the status of a booking.</summary>
-    [HttpPut("{id:int}/override-status")] public async Task<IActionResult> Override(int id,OverrideStatusRequest request){var b=await db.Bookings.FindAsync(id);if(b==null)return NotFound();b.BookingStatus=request.Status;await db.SaveChangesAsync();return Ok(b);}
+    /// <summary>Overrides the status of a booking, keeping seat inventory consistent.</summary>
+    [HttpPut("{id:int}/override-status")]
+    public async Task<IActionResult> Override(int id, OverrideStatusRequest request)
+    {
+        var b = await db.Bookings.Include(x => x.Flight).SingleOrDefaultAsync(x => x.BookingId == id);
+        if (b is null) return NotFound();
+        var oldStatus = b.BookingStatus;
+        if (oldStatus == request.Status) return Ok(b);
+        var seats = b.PassengerCount;
+        if (oldStatus == BookingStatus.Active && request.Status == BookingStatus.Cancelled)
+        {
+            b.Flight.EconomySeats += seats;
+            b.CancellationNumber ??= $"CAN-{DateTime.UtcNow:HHmmssfff}";
+        }
+        else if (oldStatus == BookingStatus.Cancelled && request.Status == BookingStatus.Active)
+        {
+            if (b.Flight.EconomySeats < seats) return BadRequest("Not enough seats to reinstate this booking.");
+            b.Flight.EconomySeats -= seats;
+            b.CancellationNumber = null;
+        }
+        b.BookingStatus = request.Status;
+        b.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+        return Ok(b);
+    }
 }
 
 [ApiController, Area("Admin"), Authorize(Policy="AdminClerk"), Route("api/admin/users")]
@@ -53,7 +76,18 @@ public class AdminReportsController(ApplicationDbContext db) : ControllerBase
     /// <summary>Returns users ranked by SkyMiles.</summary>
     [HttpGet("frequent-travelers")] public async Task<IActionResult> Frequent()=>Ok(await db.Users.OrderByDescending(x=>x.SkyMiles).Take(20).ToListAsync());
     /// <summary>Returns cancellation totals.</summary>
-    [HttpGet("cancellations")] public async Task<IActionResult> Cancellations()=>Ok(await db.Bookings.Where(x=>x.BookingStatus==BookingStatus.Cancelled).GroupBy(x=>x.BookingDate.Date).Select(g=>new{Date=g.Key,Count=g.Count(),Refund=g.Sum(x=>x.TotalPrice)}).ToListAsync());
+    [HttpGet("cancellations")]
+    public async Task<IActionResult> Cancellations()
+    {
+        var cancelled = await db.Bookings.Where(x => x.BookingStatus == BookingStatus.Cancelled)
+            .Select(x => new { x.BookingId, x.BookingDate }).ToListAsync();
+        var refunds = await db.Payments.Where(x => x.TransactionType == PaymentTransactionType.Refund && x.Status == PaymentStatus.Completed)
+            .GroupBy(x => x.BookingId).Select(g => new { BookingId = g.Key, Amount = g.Sum(x => x.Amount) })
+            .ToDictionaryAsync(x => x.BookingId, x => x.Amount);
+        return Ok(cancelled.GroupBy(x => x.BookingDate.Date)
+            .Select(g => new { Date = g.Key, Count = g.Count(), Refund = g.Sum(x => refunds.GetValueOrDefault(x.BookingId)) })
+            .ToList());
+    }
 }
 
 [ApiController, Area("Admin"), Authorize(Policy="Admin"), Route("api/admin/cancellation-policies")]
