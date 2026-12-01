@@ -28,6 +28,7 @@ namespace AirlineReservation.Extensions
 
             services.AddScoped<ReservationService>();
             services.AddScoped<FlightSearchService>();
+            services.AddSingleton<IPaymentGateway, SandboxPaymentGateway>();
             services.AddHostedService<ReservationBackgroundService>();
             services.AddHostedService<DbInitializer>();
 

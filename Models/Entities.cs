@@ -185,6 +185,9 @@ public class Payment
     public PaymentTransactionType TransactionType { get; set; }
     public PaymentStatus Status { get; set; }
     public DateTime TransactionDate { get; set; } = DateTime.UtcNow;
+    [StringLength(100)] public string? IdempotencyKey { get; set; }
+    [StringLength(100)] public string? GatewayTransactionId { get; set; }
+    [StringLength(500)] public string? FailureReason { get; set; }
     public Booking Booking { get; set; } = null!;
 }
 

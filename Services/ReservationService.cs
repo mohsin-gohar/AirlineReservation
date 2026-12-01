@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AirlineReservation.Services;
 
-public class ReservationService(ApplicationDbContext db)
+public class ReservationService(ApplicationDbContext db, IPaymentGateway payments)
 {
     public async Task<(bool Success, string Message, Booking? Booking)> CreateAsync(int userId, BookingRequest request, bool block, CancellationToken ct = default)
     {
@@ -18,17 +18,28 @@ public class ReservationService(ApplicationDbContext db)
         // Require a name for every traveller on the manifest.
         if (request.Passengers.Count < count) return (false, "Please provide details for every passenger.", null);
 
+        var total = flight.TicketPrice * count;
+        PaymentResult? charge = null;
+        if (!block)
+        {
+            // Phase 7 — charge through the gateway before touching inventory; the request key is
+            // stable across session retries and the DB unique index makes the record idempotent.
+            charge = await payments.ChargeAsync(new PaymentRequest(total, $"buy:{request.IdempotencyKey}", Mask(request.CreditCardNumber), PaymentTransactionType.Charge), ct);
+            if (!charge.Success) return (false, charge.FailureReason ?? "Payment was declined.", null);
+        }
+
         flight.EconomySeats -= count;
         var booking = new Booking { UserId = userId, FlightId = flight.FlightId, BookingType = block ? BookingType.Blocked : BookingType.Confirmed,
             BlockingNumber = block ? await NewBlockingNumberAsync(ct) : null, ConfirmationNumber = block ? null : await NewConfirmationNumberAsync(ct),
             NumberOfAdults = request.NumberOfAdults, NumberOfChildren = request.NumberOfChildren, NumberOfSeniors = request.NumberOfSeniors,
-            TotalPrice = flight.TicketPrice * count, BookingDate = DateTime.UtcNow, DepartureDate = flight.Departure,
+            TotalPrice = total, BookingDate = DateTime.UtcNow, DepartureDate = flight.Departure,
             EmergencyContactName = request.EmergencyContactName, EmergencyContactPhone = request.EmergencyContactPhone };
         foreach (var p in request.Passengers.Take(count)) booking.Passengers.Add(new Passenger { FirstName = p.FirstName.Trim(), LastName = p.LastName.Trim(), PassengerType = p.PassengerType, PassportNumber = p.PassportNumber });
         db.Bookings.Add(booking);
         if (!block)
         {
-            db.Payments.Add(new Payment { Booking = booking, Amount = booking.TotalPrice, CreditCardNumberMasked = Mask(request.CreditCardNumber), TransactionType = PaymentTransactionType.Charge, Status = PaymentStatus.Completed });
+            db.Payments.Add(new Payment { Booking = booking, Amount = total, CreditCardNumberMasked = Mask(request.CreditCardNumber), TransactionType = PaymentTransactionType.Charge, Status = PaymentStatus.Completed,
+                IdempotencyKey = $"buy:{request.IdempotencyKey}", GatewayTransactionId = charge!.GatewayTransactionId, FailureReason = charge.FailureReason });
             await AddMilesAsync(userId, booking, ct);
             db.Notifications.Add(new Notification { UserId = userId, Booking = booking, Type = NotificationType.ConfirmationNotice, ScheduledSendDate = DateTime.UtcNow });
         }
@@ -54,8 +65,12 @@ public class ReservationService(ApplicationDbContext db)
         var booking = await db.Bookings.Include(x => x.Flight).SingleOrDefaultAsync(x => x.UserId == userId && x.BlockingNumber == blockingNumber && x.BookingStatus == BookingStatus.Active, ct);
         if (booking is null || booking.BookingType != BookingType.Blocked) return (false, "Valid blocked booking not found.");
         if (booking.Flight.Departure <= DateTime.Now) return (false, "This flight has already departed; the blocked ticket can no longer be confirmed.");
+        var chargeKey = $"confirm:{booking.BookingId}";
+        var charge = await payments.ChargeAsync(new PaymentRequest(booking.TotalPrice, chargeKey, "****", PaymentTransactionType.Charge), ct);
+        if (!charge.Success) return (false, charge.FailureReason ?? "Payment was declined; the fare hold is still active.");
         booking.BookingType = BookingType.Confirmed; booking.ConfirmationNumber = await NewConfirmationNumberAsync(ct); booking.UpdatedAt = DateTime.UtcNow;
-        db.Payments.Add(new Payment { BookingId = booking.BookingId, Amount = booking.TotalPrice, CreditCardNumberMasked = "****", TransactionType = PaymentTransactionType.Charge, Status = PaymentStatus.Completed });
+        db.Payments.Add(new Payment { BookingId = booking.BookingId, Amount = booking.TotalPrice, CreditCardNumberMasked = "****", TransactionType = PaymentTransactionType.Charge, Status = PaymentStatus.Completed,
+            IdempotencyKey = chargeKey, GatewayTransactionId = charge.GatewayTransactionId, FailureReason = charge.FailureReason });
         await AddMilesAsync(userId, booking, ct);
         db.Notifications.Add(new Notification { UserId = userId, BookingId = booking.BookingId, Type = NotificationType.ConfirmationNotice, ScheduledSendDate = DateTime.UtcNow });
         try
@@ -78,13 +93,21 @@ public class ReservationService(ApplicationDbContext db)
         var rule = await db.CancellationRules.Where(x => days >= x.MinimumDaysBeforeDeparture && (x.MaximumDaysBeforeDeparture == null || days <= x.MaximumDaysBeforeDeparture)).OrderByDescending(x => x.MinimumDaysBeforeDeparture).FirstOrDefaultAsync(ct);
         // Blocked tickets were never paid for — nothing to refund.
         var refund = booking.BookingType == BookingType.Confirmed ? booking.TotalPrice * (rule?.RefundPercentage ?? 0) / 100m : 0m;
+        PaymentResult? refundResult = null;
+        var refundKey = $"refund:{booking.BookingId}";
+        if (refund > 0m)
+        {
+            refundResult = await payments.RefundAsync(new PaymentRequest(refund, refundKey, "****", PaymentTransactionType.Refund), ct);
+            if (!refundResult.Success) return (false, refundResult.FailureReason ?? "Refund failed; the booking was not cancelled.", 0m);
+        }
         booking.BookingStatus = BookingStatus.Cancelled;
         booking.CancellationNumber = await NewCancellationNumberAsync(ct);
         booking.UpdatedAt = DateTime.UtcNow;
         booking.Flight.EconomySeats += booking.PassengerCount;
         if (booking.BookingType == BookingType.Confirmed) await DeductMilesAsync(userId, booking, ct);
         // Record the policy refund so admin revenue/refund reports stay accurate.
-        if (refund > 0m) db.Payments.Add(new Payment { BookingId = booking.BookingId, Amount = refund, CreditCardNumberMasked = "****", TransactionType = PaymentTransactionType.Refund, Status = PaymentStatus.Completed });
+        if (refund > 0m) db.Payments.Add(new Payment { BookingId = booking.BookingId, Amount = refund, CreditCardNumberMasked = "****", TransactionType = PaymentTransactionType.Refund, Status = PaymentStatus.Completed,
+            IdempotencyKey = refundKey, GatewayTransactionId = refundResult!.GatewayTransactionId, FailureReason = refundResult.FailureReason });
         try
         {
             await db.SaveChangesAsync(ct);

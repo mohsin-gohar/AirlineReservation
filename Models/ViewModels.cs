@@ -29,6 +29,8 @@ public class BookingRequest
     [Range(0, 99)] public int NumberOfSeniors { get; set; }
     public List<PassengerInput> Passengers { get; set; } = new();
     public string? CreditCardNumber { get; set; }
+    // Phase 7 — stable across session retries so a repeated purchase cannot double-charge.
+    public string IdempotencyKey { get; set; } = Guid.NewGuid().ToString("N");
     [StringLength(150)] public string? EmergencyContactName { get; set; }
     [Phone, StringLength(25)] public string? EmergencyContactPhone { get; set; }
     [NotMapped] public int PassengerCount => NumberOfAdults + NumberOfChildren + NumberOfSeniors;

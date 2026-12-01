@@ -52,6 +52,8 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         modelBuilder.Entity<Itinerary>().HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.SetNull);
         modelBuilder.Entity<Booking>().HasOne(x => x.Itinerary).WithMany(x => x.Bookings).HasForeignKey(x => x.ItineraryId).OnDelete(DeleteBehavior.SetNull);
         modelBuilder.Entity<Payment>().HasOne(x => x.Booking).WithMany(x => x.Payments).HasForeignKey(x => x.BookingId).OnDelete(DeleteBehavior.Cascade);
+        // Phase 7 — durable idempotency: a key can only ever be recorded once, even across processes.
+        modelBuilder.Entity<Payment>().HasIndex(x => x.IdempotencyKey).IsUnique().HasFilter("[IdempotencyKey] IS NOT NULL");
         modelBuilder.Entity<Notification>().HasOne(x => x.User).WithMany(x => x.Notifications).HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<Notification>().HasOne(x => x.Booking).WithMany(x => x.Notifications).HasForeignKey(x => x.BookingId).OnDelete(DeleteBehavior.Cascade);
         modelBuilder.Entity<SkyMilesTransaction>().HasOne(x => x.User).WithMany(x => x.SkyMilesTransactions).HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);

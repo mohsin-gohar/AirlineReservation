@@ -18,7 +18,8 @@ public class ApiBookingController(ApplicationDbContext db, ReservationService se
     /// <summary>Maps the DTO and synthesizes a passenger manifest when names are not supplied.</summary>
     private static BookingRequest Map(BookingRequestDto r)
     {
-        var request = new BookingRequest { FlightId = r.FlightId, NumberOfAdults = r.Adults, NumberOfChildren = r.Children, NumberOfSeniors = r.Seniors, CreditCardNumber = r.CreditCardNumber };
+        var request = new BookingRequest { FlightId = r.FlightId, NumberOfAdults = r.Adults, NumberOfChildren = r.Children, NumberOfSeniors = r.Seniors, CreditCardNumber = r.CreditCardNumber,
+            IdempotencyKey = string.IsNullOrWhiteSpace(r.IdempotencyKey) ? Guid.NewGuid().ToString("N") : r.IdempotencyKey.Trim() };
         request.Passengers = r.Passengers is { Count: > 0 } ? r.Passengers
             : Enumerable.Range(0, request.PassengerCount).Select(i => new PassengerInput { FirstName = $"Guest {i + 1}", LastName = "TBA", PassengerType = i < request.NumberOfAdults ? "Adult" : i < request.NumberOfAdults + request.NumberOfChildren ? "Child" : "Senior" }).ToList();
         return request;
@@ -35,12 +36,36 @@ public class ApiBookingController(ApplicationDbContext db, ReservationService se
 }
 
 [ApiController, Authorize, Route("api/payments")]
-public class PaymentController(ApplicationDbContext db) : ControllerBase
+public class PaymentController(ApplicationDbContext db, IPaymentGateway payments) : ControllerBase
 {
-    /// <summary>Records a charge against a booking using a masked card number.</summary>
-    [HttpPost("charge")] public async Task<IActionResult> Charge(int bookingId,decimal amount,string creditCardNumber){var b=await db.Bookings.FindAsync(bookingId);if(b==null)return NotFound();db.Payments.Add(new Payment{BookingId=bookingId,Amount=amount,CreditCardNumberMasked=Mask(creditCardNumber),TransactionType=PaymentTransactionType.Charge,Status=PaymentStatus.Completed});await db.SaveChangesAsync();return Ok();}
-    /// <summary>Records a refund against a booking.</summary>
-    [HttpPost("refund")] public async Task<IActionResult> Refund(int bookingId,decimal amount){if(await db.Bookings.FindAsync(bookingId)==null)return NotFound();db.Payments.Add(new Payment{BookingId=bookingId,Amount=amount,TransactionType=PaymentTransactionType.Refund,Status=PaymentStatus.Completed});await db.SaveChangesAsync();return Ok();}
+    /// <summary>Records a gateway charge against a booking. Repeating a key returns the original result.</summary>
+    [HttpPost("charge")]
+    public async Task<IActionResult> Charge(int bookingId, decimal amount, string creditCardNumber, string idempotencyKey)
+    {
+        if (string.IsNullOrWhiteSpace(idempotencyKey)) return BadRequest("An idempotency key is required.");
+        if (await db.Bookings.FindAsync(bookingId) is null) return NotFound();
+        if (await db.Payments.AnyAsync(x => x.IdempotencyKey == idempotencyKey)) return Ok();
+        var result = await payments.ChargeAsync(new PaymentRequest(amount, idempotencyKey, Mask(creditCardNumber), PaymentTransactionType.Charge));
+        if (!result.Success) return BadRequest(result.FailureReason);
+        db.Payments.Add(new Payment { BookingId = bookingId, Amount = amount, CreditCardNumberMasked = Mask(creditCardNumber), TransactionType = PaymentTransactionType.Charge, Status = PaymentStatus.Completed,
+            IdempotencyKey = idempotencyKey, GatewayTransactionId = result.GatewayTransactionId, FailureReason = result.FailureReason });
+        await db.SaveChangesAsync();
+        return Ok();
+    }
+    /// <summary>Records a gateway refund. Repeating a key returns the original result.</summary>
+    [HttpPost("refund")]
+    public async Task<IActionResult> Refund(int bookingId, decimal amount, string idempotencyKey)
+    {
+        if (string.IsNullOrWhiteSpace(idempotencyKey)) return BadRequest("An idempotency key is required.");
+        if (await db.Bookings.FindAsync(bookingId) is null) return NotFound();
+        if (await db.Payments.AnyAsync(x => x.IdempotencyKey == idempotencyKey)) return Ok();
+        var result = await payments.RefundAsync(new PaymentRequest(amount, idempotencyKey, "****", PaymentTransactionType.Refund));
+        if (!result.Success) return BadRequest(result.FailureReason);
+        db.Payments.Add(new Payment { BookingId = bookingId, Amount = amount, CreditCardNumberMasked = "****", TransactionType = PaymentTransactionType.Refund, Status = PaymentStatus.Completed,
+            IdempotencyKey = idempotencyKey, GatewayTransactionId = result.GatewayTransactionId, FailureReason = result.FailureReason });
+        await db.SaveChangesAsync();
+        return Ok();
+    }
     private static string Mask(string value)=>value.Length<4?"****":$"****{value[^4..]}";
 }
 

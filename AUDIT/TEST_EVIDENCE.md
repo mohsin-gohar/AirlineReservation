@@ -44,3 +44,28 @@
 - Flight RowVersion concurrency token added; no existing test regressions.
 - Conflict handling added to Create/Confirm/Cancel and reschedule paths without changing success-path signatures.
 - No production database was touched; migration applied only to source control.
+
+---
+
+## PHASE 7 — TEST EVIDENCE
+
+**Phase:** 7 of 16 — Payment, refund and financial integrity
+
+| Check | Result |
+|---|---|
+| `dotnet build AirlineReservation/AirlineReservation.csproj --nologo` | **Build succeeded. 0 Warning(s). 0 Error(s).** ✅ (2026-12-01, after Phase 7 gateway/idempotency work) |
+| `dotnet test AirlineReservation.Tests/AirlineReservation.Tests.csproj` | **Passed: 11, Failed: 0, Skipped: 0 (Total: 11)** ✅ (2026-12-01) |
+| `dotnet ef migrations add Phase7PaymentIdempotency` | ✅ Columns + unique filtered index migration generated |
+
+### Phase 7 test results (PaymentGatewayTests)
+
+| Test | Result | Notes |
+|---|---|---|
+| ChargeAsync_ReturnsSuccessWithGatewayReference | ✅ PASS | Gateway transaction id generated and persisted in result |
+| ChargeAsync_ReusesOriginalResultForSameIdempotencyKey | ✅ PASS | Retry returns same transaction — no second charge |
+| RefundAsync_IsIdempotentForSameKey | ✅ PASS | Refund retry returns same transaction |
+| Gateway_RejectsNonPositiveAmounts | ✅ PASS | Invalid amount rejected with reason |
+
+### Phase 7 regression notes
+- Phase 5 (7 tests) and Phase 6 gates remain green alongside the 4 new payment tests.
+- No production database was touched; migration is source-only.
