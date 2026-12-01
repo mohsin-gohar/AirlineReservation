@@ -36,6 +36,8 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 
         modelBuilder.Entity<Flight>().HasOne(x => x.OriginCity).WithMany(x => x.OriginFlights).HasForeignKey(x => x.OriginCityId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<Flight>().HasOne(x => x.DestinationCity).WithMany(x => x.DestinationFlights).HasForeignKey(x => x.DestinationCityId).OnDelete(DeleteBehavior.Restrict);
+        // Phase 6 — optimistic concurrency on the seat counter so parallel bookings cannot oversell.
+        modelBuilder.Entity<Flight>().Property(x => x.RowVersion).IsRowVersion();
         modelBuilder.Entity<Booking>().HasOne(x => x.User).WithMany(x => x.Bookings).HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<Booking>().HasOne(x => x.Flight).WithMany(x => x.Bookings).HasForeignKey(x => x.FlightId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<Passenger>().HasOne(x => x.Booking).WithMany(x => x.Passengers).HasForeignKey(x => x.BookingId).OnDelete(DeleteBehavior.Cascade);

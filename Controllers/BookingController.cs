@@ -217,8 +217,6 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
         booking.Flight.EconomySeats += booking.PassengerCount;
         booking.BookingStatus = BookingStatus.Rescheduled;
         booking.UpdatedAt = DateTime.UtcNow;
-        await db.SaveChangesAsync();
-
         // Carry the passengers to a fresh record on the new flight.
         newFlight.EconomySeats -= booking.PassengerCount;
         var carried = new Booking
@@ -232,7 +230,16 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
         foreach (var p in booking.Passengers) carried.Passengers.Add(new Passenger { FirstName = p.FirstName, LastName = p.LastName, PassengerType = p.PassengerType, PassportNumber = p.PassportNumber });
         db.Bookings.Add(carried);
         db.Notifications.Add(new Notification { UserId = booking.UserId, Booking = carried, Type = NotificationType.ScheduleChange, ScheduledSendDate = DateTime.UtcNow });
-        await db.SaveChangesAsync();
+        try
+        {
+            // Single save keeps the release-and-rebook seat swap atomic.
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            TempData["Error"] = "The flight inventory changed while rescheduling this booking. Please retry.";
+            return RedirectToAction(nameof(Reschedule), new { id });
+        }
         TempData["Message"] = "Ticket rescheduled. Your new itinerary is confirmed below.";
         return RedirectToAction(nameof(Status), new { id = carried.BookingId });
     }

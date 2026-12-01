@@ -17,7 +17,7 @@ namespace AirlineReservation.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.11")
+                .HasAnnotation("ProductVersion", "8.0.11")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -329,6 +329,12 @@ namespace AirlineReservation.Migrations
                     b.Property<int>("OriginCityId")
                         .HasColumnType("int");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
                     b.Property<decimal>("TicketPrice")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
@@ -364,6 +370,7 @@ namespace AirlineReservation.Migrations
                             FlightStatus = 0,
                             OriginAirportId = 1,
                             OriginCityId = 1,
+                            RowVersion = new byte[0],
                             TicketPrice = 329.99m
                         },
                         new
@@ -381,6 +388,7 @@ namespace AirlineReservation.Migrations
                             FlightStatus = 0,
                             OriginAirportId = 2,
                             OriginCityId = 2,
+                            RowVersion = new byte[0],
                             TicketPrice = 279.99m
                         },
                         new
@@ -398,6 +406,7 @@ namespace AirlineReservation.Migrations
                             FlightStatus = 0,
                             OriginAirportId = 1,
                             OriginCityId = 1,
+                            RowVersion = new byte[0],
                             TicketPrice = 189.50m
                         },
                         new
@@ -415,6 +424,7 @@ namespace AirlineReservation.Migrations
                             FlightStatus = 0,
                             OriginAirportId = 3,
                             OriginCityId = 3,
+                            RowVersion = new byte[0],
                             TicketPrice = 179.00m
                         },
                         new
@@ -432,6 +442,7 @@ namespace AirlineReservation.Migrations
                             FlightStatus = 0,
                             OriginAirportId = 4,
                             OriginCityId = 4,
+                            RowVersion = new byte[0],
                             TicketPrice = 215.75m
                         },
                         new
@@ -449,6 +460,7 @@ namespace AirlineReservation.Migrations
                             FlightStatus = 0,
                             OriginAirportId = 1,
                             OriginCityId = 1,
+                            RowVersion = new byte[0],
                             TicketPrice = 229.99m
                         });
                 });
@@ -666,33 +678,6 @@ namespace AirlineReservation.Migrations
                             FlightId = 6,
                             Status = 0
                         });
-                });
-
-            modelBuilder.Entity("AirlineReservation.Models.NewsletterSubscription", b =>
-                {
-                    b.Property<int>("SubscriptionId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("SubscriptionId"));
-
-                    b.Property<bool>("Active")
-                        .HasColumnType("bit");
-
-                    b.Property<string>("Email")
-                        .IsRequired()
-                        .HasMaxLength(150)
-                        .HasColumnType("nvarchar(150)");
-
-                    b.Property<DateTime>("SubscribedAt")
-                        .HasColumnType("datetime2");
-
-                    b.HasKey("SubscriptionId");
-
-                    b.HasIndex("Email")
-                        .IsUnique();
-
-                    b.ToTable("NewsletterSubscriptions");
                 });
 
             modelBuilder.Entity("AirlineReservation.Models.Itinerary", b =>

@@ -66,6 +66,7 @@ public class Flight
     [Range(0, int.MaxValue)] public int EconomySeats { get; set; }
     [Range(0, int.MaxValue)] public int BusinessSeats { get; set; }
     [Range(0, 1000000)] public decimal TicketPrice { get; set; }
+    public byte[] RowVersion { get; set; } = Array.Empty<byte>();
     public FlightStatus FlightStatus { get; set; } = FlightStatus.Scheduled;
     public City OriginCity { get; set; } = null!;
     public City DestinationCity { get; set; } = null!;

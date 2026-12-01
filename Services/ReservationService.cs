@@ -36,7 +36,16 @@ public class ReservationService(ApplicationDbContext db)
         {
             db.Notifications.Add(new Notification { UserId = userId, Booking = booking, Type = NotificationType.BlockingReminder, ScheduledSendDate = flight.Departure.ToUniversalTime().AddDays(-21) });
         }
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            // Single save keeps booking + payment + notification + seat decrement atomic.
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // RowVersion token mismatch — inventory changed while the booking was being placed.
+            return (false, "Flight inventory changed while your booking was being placed. Please run a new search and try again.", null);
+        }
         return (true, "Booking created.", booking);
     }
 
@@ -49,7 +58,16 @@ public class ReservationService(ApplicationDbContext db)
         db.Payments.Add(new Payment { BookingId = booking.BookingId, Amount = booking.TotalPrice, CreditCardNumberMasked = "****", TransactionType = PaymentTransactionType.Charge, Status = PaymentStatus.Completed });
         await AddMilesAsync(userId, booking, ct);
         db.Notifications.Add(new Notification { UserId = userId, BookingId = booking.BookingId, Type = NotificationType.ConfirmationNotice, ScheduledSendDate = DateTime.UtcNow });
-        await db.SaveChangesAsync(ct); return (true, "Booking confirmed.");
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Blocked hold was consumed elsewhere — surface a conflict instead of double-charging.
+            return (false, "This booking was updated elsewhere while you were confirming it. Please refresh and retry.");
+        }
+        return (true, "Booking confirmed.");
     }
 
     public async Task<(bool Success, string Message, decimal Refund)> CancelAsync(int userId, int bookingId, CancellationToken ct = default)
@@ -67,7 +85,14 @@ public class ReservationService(ApplicationDbContext db)
         if (booking.BookingType == BookingType.Confirmed) await DeductMilesAsync(userId, booking, ct);
         // Record the policy refund so admin revenue/refund reports stay accurate.
         if (refund > 0m) db.Payments.Add(new Payment { BookingId = booking.BookingId, Amount = refund, CreditCardNumberMasked = "****", TransactionType = PaymentTransactionType.Refund, Status = PaymentStatus.Completed });
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return (false, "The flight inventory changed while cancelling this booking. Please retry.", 0m);
+        }
         return (true, "Booking cancelled.", refund);
     }
 
