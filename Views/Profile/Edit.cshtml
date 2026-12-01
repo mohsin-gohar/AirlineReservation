@@ -36,6 +36,23 @@
                     <input asp-for="Address" class="input" autocomplete="street-address" placeholder="Street, city, country" />
                     <span asp-validation-for="Address" class="text-danger"></span>
                 </div>
+                <div class="input-group" style="margin-bottom:16px">
+                    <div class="field" style="flex:1">
+                        <label asp-for="Gender">Gender</label>
+                        <input asp-for="Gender" class="input" placeholder="e.g. Female" />
+                        <span asp-validation-for="Gender" class="text-danger"></span>
+                    </div>
+                    <div class="field" style="flex:1">
+                        <label asp-for="Age">Age</label>
+                        <input asp-for="Age" class="input" type="number" min="0" max="120" />
+                        <span asp-validation-for="Age" class="text-danger"></span>
+                    </div>
+                </div>
+                <div class="field" style="margin-bottom:20px">
+                    <label asp-for="PreferredCreditCard">Preferred card</label>
+                    <input asp-for="PreferredCreditCard" class="input" autocomplete="cc-name" placeholder="e.g. Visa ending 4242" />
+                    <span asp-validation-for="PreferredCreditCard" class="text-danger"></span>
+                </div>
                 <div style="display:flex;gap:12px">
                     <button class="btn btn-primary" type="submit">Save changes</button>
                     <a class="btn btn-ghost" asp-action="Index">Cancel</a>

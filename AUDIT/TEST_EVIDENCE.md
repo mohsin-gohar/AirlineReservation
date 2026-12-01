@@ -92,3 +92,24 @@
 ### Phase 8 regression notes
 - Phases 5–7 gates (11 tests) remain green alongside the 3 new tests.
 - No EF migration needed — no entity shape change in Phase 8.
+
+---
+
+## PHASE 9 — TEST EVIDENCE
+
+**Phase:** 9 of 16 — Passenger profiles and SkyMiles
+
+| Check | Result |
+|---|---|
+| `dotnet build AirlineReservation/AirlineReservation.csproj --nologo` | **Build succeeded. 0 Warning(s). 0 Error(s).** ✅ (2026-12-01, after Phase 9 profile/loyalty work) |
+| `dotnet test AirlineReservation.Tests/AirlineReservation.Tests.csproj` | **Passed: 15, Failed: 0, Skipped: 0 (Total: 15)** ✅ (2026-12-01) |
+
+### Phase 9 test results (added to ReservationServiceTests)
+
+| Test | Result | Notes |
+|---|---|---|
+| CancelAsync_ReversesMilesInProportionToRefund | ✅ PASS | 25% refund on 500 fare reverses 125 miles (balance 875) |
+
+### Phase 9 regression notes
+- Phases 5–8 gates (14 tests) remain green alongside the new loyalty test.
+- No EF migration needed — existing User/SkyMilesTransaction columns reused.

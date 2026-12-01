@@ -59,6 +59,9 @@ public class ProfileEditViewModel
     [Required, EmailAddress, StringLength(150)] public string Email { get; set; } = string.Empty;
     [Phone, StringLength(25)] public string? PhoneNumber { get; set; }
     [StringLength(250)] public string? Address { get; set; }
+    [StringLength(20)] public string? Gender { get; set; }
+    [Range(0, 120)] public int? Age { get; set; }
+    [StringLength(50)] public string? PreferredCreditCard { get; set; }
 }
 
 public class RescheduleViewModel

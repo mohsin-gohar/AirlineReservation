@@ -10,14 +10,18 @@ public class ProfileController(ApplicationDbContext db) : Controller
     {
         if (UserId is not int id) return RedirectToAction("Login", "Account");
         var user = await db.Users.FindAsync(id);
-        return user is null ? RedirectToAction("Login", "Account") : View(user);
+        if (user is null) return RedirectToAction("Login", "Account");
+        var transactions = await db.SkyMilesTransactions.Where(x => x.UserId == id)
+            .OrderByDescending(x => x.Date).Take(50).ToListAsync();
+        return View((user, transactions));
     }
     public async Task<IActionResult> Edit()
     {
         if (UserId is not int id) return RedirectToAction("Login", "Account");
         var user = await db.Users.FindAsync(id);
         if (user is null) return RedirectToAction("Login", "Account");
-        return View(new ProfileEditViewModel { UserId = user.UserId, FirstName = user.FirstName, LastName = user.LastName, Email = user.Email, PhoneNumber = user.PhoneNumber, Address = user.Address });
+        return View(new ProfileEditViewModel { UserId = user.UserId, FirstName = user.FirstName, LastName = user.LastName, Email = user.Email, PhoneNumber = user.PhoneNumber, Address = user.Address,
+            Gender = user.Gender, Age = user.Age, PreferredCreditCard = user.PreferredCreditCard });
     }
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Update(ProfileEditViewModel model)
@@ -29,7 +33,9 @@ public class ProfileController(ApplicationDbContext db) : Controller
         if (user is null) return RedirectToAction("Login", "Account");
         // Update only the editable fields — never touch credentials or miles here.
         user.FirstName = model.FirstName; user.LastName = model.LastName; user.Email = model.Email;
-        user.PhoneNumber = model.PhoneNumber; user.Address = model.Address; user.UpdatedAt = DateTime.UtcNow;
+        user.PhoneNumber = model.PhoneNumber; user.Address = model.Address;
+        user.Gender = model.Gender; user.Age = model.Age; user.PreferredCreditCard = model.PreferredCreditCard;
+        user.UpdatedAt = DateTime.UtcNow;
         HttpContext.Session.SetString("UserName", $"{user.FirstName} {user.LastName}");
         await db.SaveChangesAsync();
         TempData["Message"] = "Profile updated.";

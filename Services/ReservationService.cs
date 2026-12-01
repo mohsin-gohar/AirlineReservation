@@ -111,7 +111,12 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
         booking.CancellationNumber = await NewCancellationNumberAsync(ct);
         booking.UpdatedAt = DateTime.UtcNow;
         booking.Flight.EconomySeats += booking.PassengerCount;
-        if (booking.BookingType == BookingType.Confirmed) await DeductMilesAsync(userId, booking, ct);
+        if (booking.BookingType == BookingType.Confirmed && refund > 0m && booking.TotalPrice > 0m)
+        {
+            var earnedMiles = (int)booking.TotalPrice;
+            var milesToReverse = (int)Math.Round(earnedMiles * (refund / booking.TotalPrice), MidpointRounding.AwayFromZero);
+            await DeductMilesAsync(userId, booking, milesToReverse, ct);
+        }
         // Record the policy refund so admin revenue/refund reports stay accurate.
         if (refund > 0m) db.Payments.Add(new Payment { BookingId = booking.BookingId, Amount = refund, CreditCardNumberMasked = "****", TransactionType = PaymentTransactionType.Refund, Status = PaymentStatus.Completed,
             IdempotencyKey = refundKey, GatewayTransactionId = refundResult!.GatewayTransactionId, FailureReason = refundResult.FailureReason });
@@ -135,13 +140,13 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
         u.SkyMiles += miles;
         db.SkyMilesTransactions.Add(new SkyMilesTransaction { UserId = userId, Booking = booking, MilesChange = miles, Reason = "SkyMiles earned for ticket purchase" });
     }
-    private async Task DeductMilesAsync(int userId, Booking booking, CancellationToken ct)
+    private async Task DeductMilesAsync(int userId, Booking booking, int miles, CancellationToken ct)
     {
+        if (miles <= 0) return;
         var u = await db.Users.FindAsync([userId], ct);
         if (u is null) return;
-        var miles = (int)booking.TotalPrice;
         u.SkyMiles = Math.Max(0, u.SkyMiles - miles);
-        db.SkyMilesTransactions.Add(new SkyMilesTransaction { UserId = userId, Booking = booking, MilesChange = -miles, Reason = "SkyMiles deducted on cancellation" });
+        db.SkyMilesTransactions.Add(new SkyMilesTransaction { UserId = userId, Booking = booking, MilesChange = -miles, Reason = "SkyMiles reversed on cancellation" });
     }
 
     // Human-friendly reference numbers, e.g. AW-847291 / BLK-492017 / CAN-883104, with collision-safe retries.
