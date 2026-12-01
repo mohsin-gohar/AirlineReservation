@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Responsive harness (evidence only)</title>
+  <style>
+    body { margin:0; font-family:system-ui,sans-serif; background:#eee; }
+    .row { display:flex; gap:16px; padding:16px; align-items:flex-start; }
+    .col { background:#fff; border:1px solid #ccc; flex:0 0 auto; }
+    .cap { padding:6px 10px; font-size:12px; font-weight:700; background:#12306b; color:#fff; }
+    iframe { border:0; display:block; }
+  </style>
+</head>
+<body>
+  <!-- Real responsive rendering: each iframe is its own viewport; media queries inside resolve per-frame. -->
+  <div class="row">
+    <div class="col"><div class="cap">Mobile 375</div><iframe id="f375" width="375" height="800" src="http://localhost:5180/"></iframe></div>
+    <div class="col"><div class="cap">Tablet 768</div><iframe id="f768" width="768" height="800" src="http://localhost:5180/"></iframe></div>
+    <div class="col"><div class="cap">Desktop 1280</div><iframe id="f1280" width="1280" height="800" src="http://localhost:5180/"></iframe></div>
+  </div>
+</body>
+</html>

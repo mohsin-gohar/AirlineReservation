@@ -39,6 +39,10 @@ main{min-height:62vh;animation:pageIn .55s cubic-bezier(.22,.61,.36,1) both;padd
 .btn-danger{background:var(--red-50);color:var(--red-600);border-color:#f6caca}
 .btn-danger:hover{background:var(--red-600);color:#fff;border-color:var(--red-600)}
 .btn[disabled],.btn.is-disabled{opacity:.55;pointer-events:none}
+.btn.is-loading{pointer-events:none;opacity:.85}
+.btn-spinner{width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;display:inline-block;animation:btnspin .7s linear infinite}
+@keyframes btnspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.btn-spinner{animation-duration:1.8s}}
 /* Footer */
 .site-footer{background:var(--navy-950);color:#b9c5d8;margin-top:var(--s12)}
 .footer-grid{max-width:1240px;margin:0 auto;padding:var(--s8) var(--s3) var(--s6);display:grid;grid-template-columns:2fr 1fr 1fr 1.4fr;gap:var(--s6)}

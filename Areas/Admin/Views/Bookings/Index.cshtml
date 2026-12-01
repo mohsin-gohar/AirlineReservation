@@ -21,6 +21,7 @@
                 <th>Flight</th>
                 <th>Departs</th>
                 <th>Type</th>
+                <th>Cabin</th>
                 <th>Status</th>
                 <th>Total</th>
                 <th style="text-align:right">Override Status</th>
@@ -36,6 +37,7 @@
                     <td><b class="mono">@b.Flight?.FlightNumber</b><br /><small style="color:var(--ink-500);font-size:.78rem">@b.Flight?.OriginCity?.CityName → @b.Flight?.DestinationCity?.CityName</small></td>
                     <td>@b.DepartureDate.ToString("MMM dd, yyyy")<br /><small style="color:var(--ink-500);font-size:.78rem">@b.DepartureDate.ToString("h:mm tt")</small></td>
                     <td><span class="badge-status @(b.BookingType == BookingType.Blocked ? "badge-blocked" : "badge-scheduled")">@b.BookingType</span></td>
+                    <td>@(b.SeatClassId == 2 ? "Business" : "Economy")</td>
                     <td><span class="badge-status @badge">@b.BookingStatus</span></td>
                     <td class="price-cell">@b.TotalPrice.ToString("C")</td>
                     <td>

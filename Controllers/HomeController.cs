@@ -13,6 +13,13 @@ public class HomeController(ApplicationDbContext db) : Controller
             .OrderBy(x => x.TicketPrice).Take(4).ToListAsync();
         return View();
     }
+    // Friendly 404/403 page used by UseStatusCodePagesWithReExecute (the original status code is preserved).
+    public IActionResult StatusPage(int code = 404)
+    {
+        ViewData["StatusCode"] = code;
+        return View("StatusCode");
+    }
+
     public IActionResult About() => View();
     public IActionResult Contact() => View();
     public IActionResult Privacy() => View();

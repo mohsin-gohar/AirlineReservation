@@ -24,11 +24,11 @@ public class FlightSearchService(ApplicationDbContext db)
     public const int MaxSearchHorizonDays = 90;
 
     /// <summary>Flexible pricing policy: discount applied when the ticket is bought early enough.</summary>
-    public const int MinAdvancePurchaseDays = 21;
-    public const decimal AdvancePurchaseDiscountPercent = 10m;
+    public const int MinAdvancePurchaseDays = FareCalculator.MinAdvancePurchaseDays;
+    public const decimal AdvancePurchaseDiscountPercent = FareCalculator.AdvancePurchaseDiscountPercent;
 
-    public static int EconomySeatClassId { get; } = 1;
-    public static int BusinessSeatClassId { get; } = 2;
+    public static int EconomySeatClassId { get; } = FareCalculator.EconomySeatClassId;
+    public static int BusinessSeatClassId { get; } = FareCalculator.BusinessSeatClassId;
 
     /// <summary>Returns the cities whose names match the entered text (contains based).</summary>
     public async Task<List<City>> ResolveCitiesAsync(string term, int take = 12)
@@ -138,25 +138,12 @@ public class FlightSearchService(ApplicationDbContext db)
         return itinerary;
     }
 
-    private bool SeatsAvailable(Flight flight, int seatClassId, int travelers)
-    {
-        if (travelers <= 0) return true;
-        return seatClassId == BusinessSeatClassId
-            ? flight.BusinessSeats >= travelers
-            : flight.EconomySeats >= travelers;
-    }
+    private static bool SeatsAvailable(Flight flight, int seatClassId, int travelers) =>
+        FareCalculator.SeatsAvailable(flight, seatClassId, travelers);
 
     /// <summary>Returns the effective fare for a flight/class combination, applying the flexible pricing policy.</summary>
-    public async Task<decimal> GetFareAsync(Flight flight, int seatClassId, CancellationToken ct = default)
-    {
-        var fare = await db.FlightFares.AsNoTracking()
-            .Where(x => x.FlightSchedule.FlightId == flight.FlightId && x.SeatClassId == seatClassId)
-            .OrderByDescending(x => x.FlightScheduleId)
-            .FirstOrDefaultAsync(ct);
-        var price = fare?.CurrentPrice > 0 ? fare.CurrentPrice : flight.TicketPrice;
-        if ((flight.Departure - DateTime.UtcNow).TotalDays >= MinAdvancePurchaseDays) price = decimal.Round(price * (1m - AdvancePurchaseDiscountPercent / 100m), 2);
-        return decimal.Round(price, 2);
-    }
+    public Task<decimal> GetFareAsync(Flight flight, int seatClassId, CancellationToken ct = default) =>
+        FareCalculator.GetFareAsync(db, flight, seatClassId, ct);
 
     /// <summary>Returns the cancellation rules that apply to the fare.</summary>
     public async Task<List<CancellationRule>> GetCancellationRulesAsync(CancellationToken ct = default)

@@ -14,11 +14,18 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
         if (count <= 0) return (false, "At least one passenger is required.", null);
         if (block && flight.Departure <= DateTime.Now.AddDays(14)) return (false, "Tickets cannot be blocked within two weeks of departure.", null);
         if (flight.Departure <= DateTime.Now) return (false, "This flight has already departed.", null);
-        if (flight.EconomySeats < count) return (false, "There are not enough available economy seats.", null);
+        // Normalise the cabin server-side; an unknown id falls back to Economy rather than trusting the client.
+        var seatClassId = request.SeatClassId == FareCalculator.BusinessSeatClassId
+            ? FareCalculator.BusinessSeatClassId
+            : FareCalculator.EconomySeatClassId;
+        if (!FareCalculator.SeatsAvailable(flight, seatClassId, count))
+            return (false, $"There are not enough available {CabinName(seatClassId)} seats.", null);
         // Require a name for every traveller on the manifest.
         if (request.Passengers.Count < count) return (false, "Please provide details for every passenger.", null);
 
-        var total = flight.TicketPrice * count;
+        // Price from the same fare source the search page used, so the charged total matches the quote.
+        var farePerTraveler = await FareCalculator.GetFareAsync(db, flight, seatClassId, ct);
+        var total = decimal.Round(farePerTraveler * count, 2);
         PaymentResult? charge = null;
         if (!block)
         {
@@ -28,11 +35,11 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
             if (!charge.Success) return (false, charge.FailureReason ?? "Payment was declined.", null);
         }
 
-        flight.EconomySeats -= count;
+        FareCalculator.AdjustSeats(flight, seatClassId, -count);
         var booking = new Booking { UserId = userId, FlightId = flight.FlightId, BookingType = block ? BookingType.Blocked : BookingType.Confirmed,
             BlockingNumber = block ? await NewBlockingNumberAsync(ct) : null, ConfirmationNumber = block ? null : await NewConfirmationNumberAsync(ct),
             NumberOfAdults = request.NumberOfAdults, NumberOfChildren = request.NumberOfChildren, NumberOfSeniors = request.NumberOfSeniors,
-            TotalPrice = total, BookingDate = DateTime.UtcNow, DepartureDate = flight.Departure,
+            SeatClassId = seatClassId, TotalPrice = total, BookingDate = DateTime.UtcNow, DepartureDate = flight.Departure,
             EmergencyContactName = request.EmergencyContactName, EmergencyContactPhone = request.EmergencyContactPhone };
         foreach (var p in request.Passengers.Take(count)) booking.Passengers.Add(new Passenger { FirstName = p.FirstName.Trim(), LastName = p.LastName.Trim(), PassengerType = p.PassengerType, PassportNumber = p.PassportNumber });
         db.Bookings.Add(booking);
@@ -110,7 +117,7 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
         booking.BookingStatus = BookingStatus.Cancelled;
         booking.CancellationNumber = await NewCancellationNumberAsync(ct);
         booking.UpdatedAt = DateTime.UtcNow;
-        booking.Flight.EconomySeats += booking.PassengerCount;
+        FareCalculator.AdjustSeats(booking.Flight, booking.SeatClassId, booking.PassengerCount);
         if (booking.BookingType == BookingType.Confirmed && refund > 0m && booking.TotalPrice > 0m)
         {
             var earnedMiles = (int)booking.TotalPrice;
@@ -165,4 +172,5 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
     public Task<string> NewCancellationNumberAsync(CancellationToken ct = default) => NumberAsync("CAN", ct);
 
     private static string Mask(string? card) => string.IsNullOrWhiteSpace(card) || card.Length < 4 ? "****" : $"****{card[^4..]}";
+    private static string CabinName(int seatClassId) => seatClassId == FareCalculator.BusinessSeatClassId ? "business" : "economy";
 }

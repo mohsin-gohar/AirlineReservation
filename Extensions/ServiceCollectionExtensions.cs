@@ -1,10 +1,12 @@
 using AirlineReservation.Data;
 using AirlineReservation.Services;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace AirlineReservation.Extensions
 {
@@ -12,12 +14,23 @@ namespace AirlineReservation.Extensions
     {
         public static IServiceCollection AddAirlineReservation(
             this IServiceCollection services,
-            IConfiguration configuration)
+            IConfiguration configuration,
+            IWebHostEnvironment environment)
         {
             services.AddControllersWithViews();
 
+            // Development-only convenience: run on an in-memory database when no SQL Server is available.
+            // Production always uses SQL Server; this branch can never activate outside Development.
+            var useInMemory = environment.IsDevelopment()
+                && string.Equals(configuration["Database:Provider"], "InMemory", StringComparison.OrdinalIgnoreCase);
+
             services.AddDbContext<ApplicationDbContext>(options =>
-                options.UseSqlServer(configuration.GetConnectionString("DefaultConnection")));
+            {
+                if (useInMemory)
+                    options.UseInMemoryDatabase("AirlineReservation.Development");
+                else
+                    options.UseSqlServer(configuration.GetConnectionString("DefaultConnection"));
+            });
 
             services.AddDistributedMemoryCache();
             services.AddSession(options =>

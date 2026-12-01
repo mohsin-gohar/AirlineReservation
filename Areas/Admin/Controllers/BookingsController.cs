@@ -1,5 +1,6 @@
 using AirlineReservation.Data;
 using AirlineReservation.Models;
+using AirlineReservation.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -22,18 +23,19 @@ public class BookingsController(ApplicationDbContext db) : Controller
         var seats = booking.PassengerCount;
         if (oldStatus == BookingStatus.Active && newStatus == BookingStatus.Cancelled)
         {
-            booking.Flight.EconomySeats += seats;
+            // Release seats back to the cabin that was actually purchased.
+            FareCalculator.AdjustSeats(booking.Flight, booking.SeatClassId, seats);
             booking.CancellationNumber ??= $"CAN-{DateTime.UtcNow:HHmmssfff}";
         }
         else if (oldStatus == BookingStatus.Cancelled && newStatus == BookingStatus.Active)
         {
             // Reinstating a cancelled booking must re-reserve inventory or it will oversell.
-            if (booking.Flight.EconomySeats < seats)
+            if (!FareCalculator.SeatsAvailable(booking.Flight, booking.SeatClassId, seats))
             {
-                TempData["Error"] = "Not enough economy seats to reinstate this booking.";
+                TempData["Error"] = "Not enough seats in the booked cabin to reinstate this booking.";
                 return RedirectToAction(nameof(Index));
             }
-            booking.Flight.EconomySeats -= seats;
+            FareCalculator.AdjustSeats(booking.Flight, booking.SeatClassId, -seats);
             booking.CancellationNumber = null;
         }
         booking.BookingStatus = newStatus;

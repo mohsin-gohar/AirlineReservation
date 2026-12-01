@@ -23,6 +23,10 @@ public class FlightItinerary
     public int Children { get; set; }
     public int Seniors { get; set; }
     public int SeatClassId { get; set; }
+    /// <summary>Search trip type this itinerary was returned for (context only; pairing is CF-002).</summary>
+    public TripType TripType { get; set; } = TripType.OneWay;
+    /// <summary>True when the itinerary came from the return half of a round-trip search.</summary>
+    public bool IsReturnLeg { get; set; }
 
     public bool IsDirect => Legs.Count == 1;
     public int StopCount => Math.Max(0, Legs.Count - 1);

@@ -92,6 +92,8 @@ public class Booking
     [Range(0, 99)] public int NumberOfChildren { get; set; }
     [Range(0, 99)] public int NumberOfSeniors { get; set; }
     [Range(0, 1000000)] public decimal TotalPrice { get; set; }
+    // Cabin actually purchased. Defaulted to Economy so pre-migration rows remain valid.
+    public int SeatClassId { get; set; } = 1;
     public DateTime BookingDate { get; set; } = DateTime.UtcNow;
     public DateTime DepartureDate { get; set; }
     [StringLength(150)] public string? EmergencyContactName { get; set; }

@@ -10,6 +10,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="SkyPulse Operations - admin console for flights, bookings, payments, and users." />
     <title>@(ViewData["Title"] != null ? ViewData["Title"] + " · " : "")SkyPulse Operations</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -23,8 +24,9 @@
     <style>#adminScrim{position:fixed;inset:0;background:rgba(5,13,31,.55);z-index:1150;opacity:0;pointer-events:none;transition:opacity .3s}#adminScrim.on{opacity:1;pointer-events:auto}</style>
 </head>
 <body class="admin-body" data-toast-message="@TempData["Message"]" data-toast-error="@TempData["Error"]">
+<a class="skip-link" href="#adminMain">Skip to content</a>
 <div class="admin-shell">
-    <aside class="admin-sidebar" aria-label="Admin navigation">
+    <aside class="admin-sidebar" id="adminSidebar" aria-label="Admin navigation">
         <a class="admin-brand" asp-area="" asp-controller="Home" asp-action="Index">
             <span class="brand-logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21.5 15.5l-8.1-4.7V4.8c0-.9-.6-2.3-1.4-2.3s-1.4 1.4-1.4 2.3v6L2.5 15.5v2.1l8.1-2.5v4.6l-2.2 1.6v1.5l3.6-1 3.6 1v-1.5l-2.2-1.6v-4.6l8.1 2.5v-2.1z"/></svg></span>
             <span><span class="brand-name">SkyPulse</span><span class="brand-sub">OPERATIONS</span></span>
@@ -52,14 +54,14 @@
     <div id="adminScrim" aria-hidden="true"></div>
     <div class="admin-main">
         <div class="admin-topbar">
-            <button class="menu-btn" type="button" data-admin-menu aria-label="Toggle admin menu">☰</button>
+            <button class="menu-btn" type="button" data-admin-menu aria-label="Open admin navigation" aria-expanded="false" aria-controls="adminSidebar">☰</button>
             <h1>@ViewData["Title"]</h1>
             <span class="spacer"></span>
             <a class="btn btn-ghost btn-sm" asp-area="" asp-controller="Home" asp-action="Index">View site</a>
         </div>
-        <div class="admin-content">
+        <main id="adminMain" class="admin-content" tabindex="-1">
             @RenderBody()
-        </div>
+        </main>
     </div>
 </div>
 <div id="toastStack" aria-live="polite"></div>

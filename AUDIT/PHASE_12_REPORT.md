@@ -158,3 +158,20 @@ Implementation plan is documented in `AUDIT/PHASE_12_IMPLEMENTATION_PLAN.md`. **
 ## 10. Audit Verdict
 
 **Phase 12 audit deliverables produced.** The UI has a strong premium visual foundation and many responsive patterns, but there are meaningful workflow, accessibility, state-propagation, and verification gaps. The highest-risk issues are booking context/idempotency propagation, incomplete round-trip/multi-leg booking UX, and lack of runtime browser/E2E evidence. Carry-forward items remain open.
+
+---
+
+## Phase 12 Implementation Update (workstreams A1/A2/B1/B2/C2/C3/D/E in progress)
+
+Original audit above is preserved. The following **implementation** changes have been applied on top of it (see AUDIT/TEST_EVIDENCE_PHASE12.md, AUDIT/UI_BUG_LEDGER.md):
+
+- **A1 booking-state integrity:** PassengerDetails binds full BookingRequest; hidden SeatClassId/TripType/IdempotencyKey/EmergencyContact*; TicketOptions GET revalidates flight + idempotency + fare; Save keeps BookingDraft until success; restores draft on failure; clears only on success. Model-binding fix (item1) verified at runtime.
+- **A2 fare/cabin single source:** Services/FareCalculator.cs; ReservationService cabin-aware; FlightSearchService delegates; TicketOptions/Create use FarePerTraveler/TotalPrice; Booking.SeatClassId + migration Phase12BookingSeatClass; Status dynamic cabin; reschedule cabin-aware + FaresByFlightId + carry contact; admin SeatClassId-aware + Cabin column; SeatClass normalized server-side; TripType/IsReturnLeg.
+- **A3 NOT implemented:** CF-002 stays open; only context tagging added.
+- **B1** responsive admin tables. **B2** admin sidebar a11y + Escape + focus trap + restore + ria-expanded/controls. **B4** mobile nav improved + Escape. 
+- **C2** global double-submit guard + loading + ria-busy + pageshow. **C3** reusable data-confirm + #confirmModal; removed onsubmit=confirm.
+- **D1** removed unused wwwroot/css/site.css (no refs). **D2** demo creds gated IsDevelopment. **D3** dynamic cabin. **D4** image fallbacks. **D5** 404/403 StatusCode + UseStatusCodePagesWithReExecute. **D6** skip link, <main>, ria, contrast, meta description.
+- **E** real in-app Chromium run on Development-only EF Core **InMemory** + sandbox payments; Lighthouse (admin **1.0/1.0/1.0**, home **0.88/1/1**); keyboard admin test; 404 test; sandbox booking; **16/16** tests; **0/0** build. Screenshots AUDIT/evidence/*. **Not** full E2E, **not** real-device, **not** pixel inspection. **No push.**
+- **Infra:** Microsoft.EntityFrameworkCore.InMemory added; Development-only branch in ServiceCollectionExtensions; DbInitializer EnsureCreated + MigrateAsync branch; **production SQL Server unchanged**. .gitignore recommended; build-artifact churn noted.
+
+**Build/test:** dotnet build --nologo **0/0**; dotnet test **16/16**. **CF-002, BUG-006/CF-001, CF-003, CF-004 remain open.** Phase 12 not declared COMPLETE here; browser verification performed but real-device/E2E suite and CF items outstanding.

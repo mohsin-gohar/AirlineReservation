@@ -1,10 +1,11 @@
 @model (AirlineReservation.Models.BookingRequest Request, AirlineReservation.Models.Flight Flight)
+@using AirlineReservation.Models
 @{
     ViewData["Title"] = "Passenger Details";
     var req = Model.Request;
     var flight = Model.Flight;
     var adults = req.NumberOfAdults;
-    var total = flight.TicketPrice * req.PassengerCount;
+    var total = req.TotalPrice;
 }
 <section class="dark-banner compact">
     <div class="banner-inner">
@@ -25,6 +26,9 @@
         <input asp-for="Request.NumberOfAdults" type="hidden" />
         <input asp-for="Request.NumberOfChildren" type="hidden" />
         <input asp-for="Request.NumberOfSeniors" type="hidden" />
+        <input asp-for="Request.SeatClassId" type="hidden" />
+        <input asp-for="Request.TripType" type="hidden" />
+        <input asp-for="Request.IdempotencyKey" type="hidden" />
         <div asp-validation-summary="All" class="validation-summary-errors"></div>
         <div class="booking-layout">
             <div class="booking-main">
@@ -84,11 +88,13 @@
                     <div class="fare-row"><span>Date</span><span>@flight.DepartureDate.ToString("MMM dd, yyyy")</span></div>
                     <div class="fare-row"><span>Departure</span><span>@flight.DepartureTime.ToString(@"hh\:mm")</span></div>
                     <div class="fare-row"><span>Duration</span><span>@flight.Duration</span></div>
+                    <div class="fare-row"><span>Cabin</span><span>@req.SeatClassName</span></div>
+                    <div class="fare-row"><span>Trip</span><span>@(req.TripType == TripType.RoundTrip ? "Round trip" : "One-way")</span></div>
                     <div class="fare-row"><span>Travelers</span><span>@req.PassengerCount</span></div>
                 </div>
                 <div class="aside-card">
                     <h3>Fare breakdown</h3>
-                    <div class="fare-row"><span>@flight.TicketPrice.ToString("C") × @req.PassengerCount</span><span>@total.ToString("C")</span></div>
+                    <div class="fare-row"><span>@req.FarePerTraveler.ToString("C") × @req.PassengerCount</span><span>@total.ToString("C")</span></div>
                     <div class="fare-row"><span>Taxes &amp; fees</span><span>Included</span></div>
                     <div class="fare-row total"><span>Total</span><span>@total.ToString("C")</span></div>
                     <button class="btn btn-primary mt-2" type="submit" style="width:100%">Continue to review</button>
@@ -98,3 +104,4 @@
         </div>
     </form>
 </div>
+

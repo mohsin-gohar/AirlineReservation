@@ -11,9 +11,15 @@ public class FlightController(ApplicationDbContext db, FlightSearchService fligh
     [HttpGet]
     public async Task<IActionResult> Search()
     {
-        var cities = await db.Cities.AsNoTracking().OrderBy(x => x.CityName).ToListAsync();
-        var seatClasses = await db.SeatClasses.AsNoTracking().OrderBy(x => x.Name).ToListAsync();
-        return View(new FlightSearchViewModel { DepartureDate = DateTime.Today, TripType = TripType.OneWay, Adults = 1 });
+        ViewBag.Cities = await db.Cities.AsNoTracking().OrderBy(x => x.CityName).ToListAsync();
+        ViewBag.SeatClasses = await db.SeatClasses.AsNoTracking().OrderBy(x => x.Name).ToListAsync();
+        return View(new FlightSearchViewModel
+        {
+            DepartureDate = DateTime.Today,
+            TripType = TripType.OneWay,
+            Adults = 1,
+            SeatClassId = FlightSearchService.EconomySeatClassId
+        });
     }
 
     [HttpGet]
@@ -65,6 +71,9 @@ public class FlightController(ApplicationDbContext db, FlightSearchService fligh
         var returnFlights = model.TripType == TripType.RoundTrip && model.ReturnDate.HasValue
             ? await flightSearch.SearchAsync(destinationId, originId, model.ReturnDate.Value, null, seatClassId, travelers, model.Adults, model.Children, model.Seniors)
             : new List<Models.FlightItinerary>();
+        // Carry the search context onto every card so the booking link keeps cabin and trip type.
+        foreach (var itinerary in onward) itinerary.TripType = model.TripType;
+        foreach (var itinerary in returnFlights) { itinerary.TripType = TripType.RoundTrip; itinerary.IsReturnLeg = true; }
 
         var results = new FlightSearchResultsViewModel
         {

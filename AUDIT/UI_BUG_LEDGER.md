@@ -1,8 +1,8 @@
 # UI Bug Ledger — Phase 12 Audit
 
 **Date:** 2026-12-01  
-**Status:** Audit-only (no fixes applied in this phase)  
-**Method:** Static code inspection of Razor views, CSS, JS, controllers, and models. Runtime browser/E2E verification not executed.
+**Status:** Phase 12 implementation in progress; audit findings verified against runtime browser evidence where noted  
+**Method:** Static code inspection + runtime in-app browser verification (Chromium) on a Development in-memory database; Lighthouse accessibility/SEO/best-practices; keyboard flows; responsive DOM checks. See `AUDIT/TEST_EVIDENCE_PHASE12.md`.
 
 ## Severity Scale
 - **Critical:** Broken core workflow/security/data-loss risk with no workaround.
@@ -41,3 +41,32 @@
 | CF-003 | Open | Test project outside repo root | `AirlineReservation.Tests` not tracked in git repo; relocate for CI/ownership. |
 | CF-004 | Open | Real notification delivery | Logging delivery only; no SMTP/SMS/push/ops UI. |
 | CF-005 | Open | Runtime browser/E2E evidence | No Playwright/mobile/browser compatibility run in this audit. |
+
+## Phase 12 Implementation & Verification Status
+
+Verification environment: ASP.NET Core Development + EF Core **InMemory** provider (Development-only; SQL Server production path unchanged), sandbox payments. Runtime in-app Chromium browser + Lighthouse + keyboard + DOM checks. Build dotnet build --nologo → **0 warnings / 0 errors** (TreatWarningsAsErrors=true); tests **16/16** passing. See AUDIT/TEST_EVIDENCE_PHASE12.md. No real-device testing; viewport-level responsive emulation unavailable in this toolset (see evidence).
+
+| ID | Status | Phase 12 change | Runtime evidence |
+|---|---|---|---|
+| UI-001 | Fixed | PassengerDetails binds full BookingRequest (param item1 matching tuple output Item1.*); hidden Request.SeatClassId/TripType/IdempotencyKey/EmergencyContact* round-trip; TicketOptions posts hidden context; Save keeps BookingDraft until CreateAsync succeeds; 32-hex idempotency key re-validated server-side. | Reached TicketOptions, key c5e1d547... 32-hex preserved; emergency contact hidden present; booking created AW-374953. |
+| UI-002 | **Open (CF-002)** | Not implemented. _FlightCard passes single-leg lightId; return leg tagged IsReturnLeg + TripType context only; no pairing/pricing/persistence. | Return list rendered separately; single-leg booking verified. Keep CF-002 open for dedicated phase. |
+| UI-003 | Fixed | _AdminLayout ria-expanded/controls/label, skip link, <main id="adminMain" tabindex="-1">; JS setSidebar adds aria state, body scroll lock, **Escape**, **focus trap**, focus restore, scrim close, close on nav + on desktop. | ria-expanded true/false; dmin-nav-open; Escape closes; focus moves into panel; Lighthouse admin accessibility **1.0**. |
+| UI-004 | Fixed | Confirmed zero references; deleted wwwroot/css/site.css. | grep site.css no refs; build green. |
+| UI-005 | Fixed | _FlightCard passes dults/children/seniors/seatClassId/tripType; cabin-specific seatsLeft; data-cabin correct; FlightController.Results sets TripType/IsReturnLeg; Create reads cabin + normalizes. | Business hidden SeatClassId=2, Cabin=Business, seats left cabin-correct; economy booking reflects 1 adult. |
+| UI-006 | **Open (CF-002)** | Not paired; explicit IsReturnLeg label "· return leg" added; CF-002 remains. | Round-trip renders two lists; single-leg only. |
+| UI-007 | Fixed | Global progressive-enhancement submit guard: disable + spinner + ria-busy, restore on pageshow, exclude confirm + [data-skeleton], ignore duplicate submit; confirm uses same guard; search already had skeleton guard. .is-loading/.btn-spinner CSS + reduced-motion. | markSubmitting; double-submit blocked; confirm data-confirm. |
+| UI-008 | Fixed | .admin-panel overflow-x:auto + min-width on mobile; kpi single col; scrollable admin tables. | admin scrollW==innerW; media rules present. |
+| UI-009 | Fixed | Replaced onsubmit="return confirm(...)" with data-confirm data-confirm-message + shared #confirmModal. | dataConfirmForms 3; no [onsubmit]; #confirmModal. |
+| UI-010 | Fixed | Demo credential hint gated HostEnvironment.IsDevelopment(). | renders only in Development; not in Production. |
+| UI-011 | Open (not in scope) | Not addressed in this workstream. | — |
+| UI-012 | Improved | Admin skip link + <main>; focus trap/Escape; ria; contrast raised .admin-nav .group, .kpi small, .admin-body .hint; meta description; public <main> + skip link. Public home still has pre-existing axe items (see notes). | Admin Lighthouse **1.0/1.0/1.0**; public **0.88/1/1** (pre-existing ria-*/heading/label items). |
+| UI-013 | Open (not in scope) | Cabin/seat shown cabin-correct; no Details cabin selector added. | — |
+| UI-014 | Fixed | Status.cshtml cabin dynamic Model.SeatClassId==2 ? Business : Economy. | Status shows Cabin Economy; Business dynamic. |
+| UI-015 | Improved | Local fallback ackground + linear-gradient, auth ...,linear-gradient(...), .dest-img/.experience-media background color. External Unsplash still used when network available. | fallback CSS present; onerror not needed for backgrounds. |
+| UI-016 | Fixed | wwwroot/css/site.css removed. | see UI-004. |
+| UI-017 | Fixed | UseStatusCodePagesWithReExecute("/Home/StatusPage","?code={0}"); Home.StatusPage; branded Views/Shared/StatusCode.cshtml 404/403; preserves original status. | 404 → code=404, title "Page not found", scrollW<=innerW. 403 page implemented. |
+| CF-001 | **Open (BUG-006)** | Production HasData still has historical fixed seed dates; **not** claiming closure. Development-only InMemory RefreshDemoFlightDatesAsync spreads demo flights to near-future for runtime verification. | verified booking on future seeded flight in Dev; production seed still needs dedicated fix. |
+| CF-002 | **Open** | Unchanged; not implemented in UI phase. | — |
+| CF-003 | **Open** | Test project remains AirlineReservation.Tests outside repo root; 16/16. | — |
+| CF-004 | **Open** | LoggingNotificationDelivery; no real provider. | — |
+| CF-005 | **Partially closed** | Real browser evidence captured (screenshots + Lighthouse + keyboard + DOM + console + network). Not a full E2E suite; no real-device testing. | AUDIT/evidence/*.png, AUDIT/TEST_EVIDENCE_PHASE12.md. |

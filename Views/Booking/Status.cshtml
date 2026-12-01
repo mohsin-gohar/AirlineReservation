@@ -63,7 +63,7 @@ else
                     <div class="bp-grid">
                         <div><small>Departs</small><b>@Model.Flight?.DepartureTime.ToString(@"hh\:mm")</b></div>
                         <div><small>Arrives</small><b>@Model.Flight?.ArrivalTime.ToString(@"hh\:mm")</b></div>
-                        <div><small>Cabin</small><b>Economy</b></div>
+                        <div><small>Cabin</small><b>@(Model.SeatClassId == 2 ? "Business" : "Economy")</b></div>
                         <div><small>Travelers</small><b>@Model.PassengerCount</b></div>
                     </div>
                 </div>

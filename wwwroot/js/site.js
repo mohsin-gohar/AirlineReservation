@@ -17,14 +17,26 @@
   /* Mobile nav */
   var toggle = $("[data-nav-toggle]"), menu = $("#navMenu");
   if (toggle && menu) {
-    toggle.addEventListener("click", function () {
-      var open = menu.classList.toggle("open");
+    var setNav = function (open, restoreFocus) {
+      menu.classList.toggle("open", open);
       toggle.classList.toggle("open", open);
       toggle.setAttribute("aria-expanded", open ? "true" : "false");
-    });
+      toggle.setAttribute("aria-label", open ? "Close navigation menu" : "Open navigation menu");
+      if (!open && restoreFocus) toggle.focus();
+    };
+    toggle.addEventListener("click", function () { setNav(!menu.classList.contains("open")); });
     $$(".nav-links a", menu).forEach(function (a) {
-      a.addEventListener("click", function () { menu.classList.remove("open"); toggle.classList.remove("open"); });
+      a.addEventListener("click", function () { setNav(false); });
     });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && menu.classList.contains("open")) { e.preventDefault(); setNav(false, true); }
+    });
+    document.addEventListener("click", function (e) {
+      if (menu.classList.contains("open") && !menu.contains(e.target) && !toggle.contains(e.target)) setNav(false);
+    });
+    var desktop = window.matchMedia("(min-width: 992px)");
+    var onDesktop = function (e) { if (e.matches) setNav(false); };
+    if (desktop.addEventListener) desktop.addEventListener("change", onDesktop); else if (desktop.addListener) desktop.addListener(onDesktop);
   }
 
   /* Reveal on scroll (staggered) */
@@ -158,13 +170,34 @@
 
   /* Confirm modals */
   var pendingForm = null;
+  function markSubmitting(form) {
+    if (!form) return;
+    form.dataset.submitting = "1";
+    var btn = form.querySelector('button[type="submit"]:not([disabled]), button:not([type])');
+    if (!btn) return;
+    btn.dataset.originalText = btn.innerHTML;
+    btn.classList.add("is-loading");
+    btn.setAttribute("aria-busy", "true");
+    btn.innerHTML = '<span class="btn-spinner" aria-hidden="true"></span><span>Processing…</span>';
+    // Disable after the click completes so the button's own value is still posted.
+    setTimeout(function () { btn.disabled = true; }, 0);
+  }
+  document.addEventListener("submit", function (e) {
+    var f = e.target;
+    if (!f || !f.matches || !f.matches("form")) return;
+    if (f.matches("[data-skeleton]")) return; // search form owns its skeleton + guard
+    if (f.matches("form[data-confirm]") && !f.dataset.confirmed) return; // confirm flow owns this submit
+    if (f.dataset.submitting === "1") { e.preventDefault(); return; }
+    if (typeof f.checkValidity === "function" && !f.checkValidity()) return;
+    markSubmitting(f);
+  });
   document.addEventListener("submit", function (e) {
     var f = e.target;
     if (f.matches && f.matches("form[data-confirm]") && !f.dataset.confirmed) {
       e.preventDefault();
       pendingForm = f;
       var modalEl = document.getElementById("confirmModal");
-      if (!modalEl || !window.bootstrap) { f.dataset.confirmed = "1"; f.submit(); return; }
+      if (!modalEl || !window.bootstrap) { f.dataset.confirmed = "1"; markSubmitting(f); f.submit(); return; }
       var bodyEl = modalEl.querySelector(".modal-body");
       if (bodyEl) bodyEl.textContent = f.dataset.confirmMessage || "Are you sure you want to continue?";
       window.bootstrap.Modal.getOrCreateInstance(modalEl).show();
@@ -172,7 +205,19 @@
   });
   var ok = $("#confirmOk");
   if (ok) ok.addEventListener("click", function () {
-    if (pendingForm) { pendingForm.dataset.confirmed = "1"; pendingForm.submit(); }
+    if (pendingForm) { pendingForm.dataset.confirmed = "1"; markSubmitting(pendingForm); pendingForm.submit(); }
+  });
+  // Restore buttons if the page is served from the back/forward cache.
+  window.addEventListener("pageshow", function () {
+    $$("form[data-submitting]").forEach(function (f) {
+      delete f.dataset.submitting;
+      var b = f.querySelector(".is-loading");
+      if (!b) return;
+      b.disabled = false;
+      b.classList.remove("is-loading");
+      b.removeAttribute("aria-busy");
+      if (b.dataset.originalText) b.innerHTML = b.dataset.originalText;
+    });
   });
 
   /* Admin table search + filter */
@@ -200,25 +245,56 @@
     });
   });
 
-  /* Admin sidebar (mobile) */
+  /* Admin sidebar (mobile) — aria state, Escape, focus trap, focus restore */
   var sidebar = $(".admin-sidebar"), mbtn = $("[data-admin-menu]"), scrim = $("#adminScrim");
-  function closeSidebar() { if (sidebar) sidebar.classList.remove("open"); if (scrim) scrim.classList.remove("on"); }
-  if (mbtn) mbtn.addEventListener("click", function () {
-    sidebar.classList.toggle("open"); if (scrim) scrim.classList.toggle("on", sidebar.classList.contains("open"));
-  });
-  if (scrim) scrim.addEventListener("click", closeSidebar);
-  $$(".admin-nav a").forEach(function (a) { a.addEventListener("click", closeSidebar); });
+  var sidebarFocusable = function () {
+    if (!sidebar) return [];
+    return $$('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])', sidebar)
+      .filter(function (el) { return el.offsetParent !== null; });
+  };
+  function setSidebar(open, restoreFocus) {
+    if (!sidebar) return;
+    sidebar.classList.toggle("open", open);
+    document.body.classList.toggle("admin-nav-open", open);
+    if (scrim) { scrim.classList.toggle("on", open); scrim.setAttribute("aria-hidden", open ? "false" : "true"); }
+    if (mbtn) {
+      mbtn.setAttribute("aria-expanded", open ? "true" : "false");
+      mbtn.setAttribute("aria-label", open ? "Close admin navigation" : "Open admin navigation");
+    }
+    if (open) {
+      document.addEventListener("keydown", sidebarKeydown);
+      var first = sidebarFocusable()[0];
+      if (first) first.focus();
+    } else {
+      document.removeEventListener("keydown", sidebarKeydown);
+      if (restoreFocus && mbtn) mbtn.focus();
+    }
+  }
+  function sidebarKeydown(e) {
+    if (!sidebar || !sidebar.classList.contains("open")) return;
+    if (e.key === "Escape") { e.preventDefault(); setSidebar(false, true); return; }
+    if (e.key !== "Tab") return;
+    var items = sidebarFocusable();
+    if (!items.length) return;
+    var first = items[0], last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
+  if (mbtn) mbtn.addEventListener("click", function () { setSidebar(!sidebar.classList.contains("open")); });
+  if (scrim) scrim.addEventListener("click", function () { setSidebar(false, true); });
+  $$(".admin-nav a").forEach(function (a) { a.addEventListener("click", function () { setSidebar(false); }); });
+  var adminDesktop = window.matchMedia("(min-width: 992px)");
+  var onAdminDesktop = function (e) { if (e.matches) setSidebar(false); };
+  if (adminDesktop.addEventListener) adminDesktop.addEventListener("change", onAdminDesktop); else if (adminDesktop.addListener) adminDesktop.addListener(onAdminDesktop);
 
   /* Cabin filter on search results */
   var cabinSel = $("[data-cabin-filter]");
   if (cabinSel) cabinSel.addEventListener("change", function () {
     var cabin = cabinSel.value;
     var list = $("#flightList");
-    if (!list) { if (cabin !== "biz") return; }
+    if (!list) return;
     $$(".flight-card", list).forEach(function (c) {
-      if (cabin === "biz") { c.style.display = parseFloat(c.dataset.priceBiz || "0") > 0 ? "" : "none"; }
-      else if (cabin === "eco") { c.style.display = ""; }
-      else { c.style.display = ""; }
+      c.style.display = (cabin === "all" || c.dataset.cabin === cabin) ? "" : "none";
     });
   });
 

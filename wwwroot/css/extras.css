@@ -63,7 +63,7 @@
 .fare-price b{font-family:var(--font-display);font-size:1.25rem;font-weight:800}
 /* Home: premium experience */
 .experience-grid{display:grid;grid-template-columns:1.15fr 1fr;gap:var(--s8);align-items:center}
-.experience-media{border-radius:var(--r-xl);aspect-ratio:4/3;background-size:cover;background-position:center;box-shadow:var(--shadow-lg);border:1px solid var(--line-strong)}
+.experience-media{border-radius:var(--r-xl);aspect-ratio:4/3;background-color:var(--navy-900,#0b1f3a);background-size:cover;background-position:center;box-shadow:var(--shadow-lg);border:1px solid var(--line-strong)}
 .experience-body .option-feats{margin-bottom:var(--s3)}
 /* Home: newsletter */
 .newsletter-section{background:var(--navy-950);padding:var(--s8) 0;overflow:hidden;position:relative}

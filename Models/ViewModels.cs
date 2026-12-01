@@ -27,6 +27,9 @@ public class BookingRequest
     [Range(1, 99)] public int NumberOfAdults { get; set; } = 1;
     [Range(0, 99)] public int NumberOfChildren { get; set; }
     [Range(0, 99)] public int NumberOfSeniors { get; set; }
+    // Search context carried from the results page so the booking charges the cabin the guest selected.
+    [Range(1, 99)] public int SeatClassId { get; set; } = 1;
+    public TripType TripType { get; set; } = TripType.OneWay;
     public List<PassengerInput> Passengers { get; set; } = new();
     public string? CreditCardNumber { get; set; }
     // Phase 7 — stable across session retries so a repeated purchase cannot double-charge.
@@ -34,6 +37,10 @@ public class BookingRequest
     [StringLength(150)] public string? EmergencyContactName { get; set; }
     [Phone, StringLength(25)] public string? EmergencyContactPhone { get; set; }
     [NotMapped] public int PassengerCount => NumberOfAdults + NumberOfChildren + NumberOfSeniors;
+    [NotMapped] public string SeatClassName => SeatClassId == 2 ? "Business" : "Economy";
+    // Authoritative per-traveler fare, resolved server-side on every step. Never trusted from the client.
+    [NotMapped] public decimal FarePerTraveler { get; set; }
+    [NotMapped] public decimal TotalPrice => decimal.Round(FarePerTraveler * PassengerCount, 2);
 }
 public class PassengerInput
 {
@@ -72,6 +79,12 @@ public class RescheduleViewModel
     public DateTime CurrentDeparture { get; set; }
     public decimal CurrentTotal { get; set; }
     public List<AirlineReservation.Models.Flight> AlternativeFlights { get; set; } = new();
+    /// <summary>Booked cabin carried forward so rescheduling never silently drops Business back to Economy.</summary>
+    public int SeatClassId { get; set; } = 1;
+    public string SeatClassName => SeatClassId == 2 ? "Business" : "Economy";
+    public int PassengerCount { get; set; } = 1;
+    /// <summary>Effective per-traveler fare (booking cabin + advance-purchase policy) keyed by flight id.</summary>
+    public Dictionary<int, decimal> FaresByFlightId { get; set; } = new();
 }
 
 public class UserWithStats

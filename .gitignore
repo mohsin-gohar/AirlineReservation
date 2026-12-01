@@ -1,0 +1,62 @@
+## Build outputs
+[Bb]in/
+[Oo]bj/
+[Oo]ut/
+artifacts/
+
+## Visual Studio / .NET
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.DotSettings.user
+project.lock.json
+*.nupkg
+*.snupkg
+packages/
+.nuget/
+**/.nuget/packages/
+
+## JetBrains Rider
+.idea/
+
+## VS Code
+.vscode/
+
+## User-specific
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+## Runtime / logs
+*.log
+*.tmp
+*.temp
+Logs/
+logs/
+
+## Environment / secrets (never commit)
+.env
+.env.*
+appsettings.*.local.json
+secrets.json
+*.key
+*.pfx
+
+## Test results / coverage
+TestResults/
+**/TestResults/
+coverage/
+**/coverage/
+*.coverage
+*.coveragexml
+*.trx
+
+## OS
+.DS_Store
+Thumbs.db
+
+## OpenCode
+.opencode/

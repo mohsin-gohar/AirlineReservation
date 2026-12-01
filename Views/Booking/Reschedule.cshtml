@@ -32,7 +32,7 @@
                             <b style="font-family:var(--font-display)">SkyPulse @f.FlightNumber</b>
                             <small style="display:block;color:var(--ink-500);font-size:.82rem">@f.DepartureDate.ToString("ddd, MMM dd, yyyy") · @f.DepartureTime.ToString(@"hh\:mm") → @f.ArrivalTime.ToString(@"hh\:mm") · @f.Duration</small>
                         </div>
-                        <span class="price">@f.TicketPrice.ToString("C")</span>
+                        <span class="price">@Model.FaresByFlightId[f.FlightId].ToString("C")<small style="display:block;color:var(--ink-500);font-size:.78rem;font-weight:400">@(Model.SeatClassName) per traveler@(Model.PassengerCount > 1 ? $" · {Model.PassengerCount} pax" : "")</small></span>
                     </div>
                 </label>
             }

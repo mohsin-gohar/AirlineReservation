@@ -8,13 +8,15 @@
     var dep = f.DepartureDateTime.ToString("HH:mm");
     var arr = f.ArrivalDateTime.ToString("HH:mm");
     var stops = f.StopCount == 0 ? "Non-stop" : $"{f.StopCount} stop(s)";
+    var isBusiness = f.SeatClassId == 2;
+    var seatsLeft = isBusiness ? first.BusinessSeats : first.EconomySeats;
 }
-<article class="flight-card reveal" data-price="@f.PricePerTraveler" data-price-eco="@f.PricePerTraveler" data-duration="@mins" data-dep="@dep" data-cabin="eco">
+<article class="flight-card reveal" data-price="@f.PricePerTraveler" data-price-eco="@f.PricePerTraveler" data-duration="@mins" data-dep="@dep" data-cabin="@(isBusiness ? "biz" : "eco")">
     <div>
         <div class="flight-airline">
             <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21.5 15.5l-8.1-4.7V4.8c0-.9-.6-2.3-1.4-2.3s-1.4 1.4-1.4 2.3v6L2.5 15.5v2.1l8.1-2.5v4.6l-2.2 1.6v1.5l3.6-1 3.6 1v-1.5l-2.2-1.6v-4.6l8.1 2.5v-2.1z"/></svg></span>
-            <span><b>SkyPulse @first.FlightNumber</b><small>@f.TotalDuration.ToString("c") · @(f.SeatClassId == 2 ? "Business" : "Economy")</small></span>
-            <span class="seat-left @(first.EconomySeats >= f.TravelerCount ? "ok" : "")">@first.EconomySeats seats left</span>
+            <span><b>SkyPulse @first.FlightNumber</b><small>@f.TotalDuration.ToString("c") · @(isBusiness ? "Business" : "Economy")@(f.IsReturnLeg ? " · return leg" : "")</small></span>
+            <span class="seat-left @(seatsLeft >= f.TravelerCount ? "ok" : "")">@seatsLeft seats left</span>
         </div>
         <div class="timeline">
             <div class="tpoint"><b>@dep</b><small>@(first.OriginAirport?.Code ?? first.OriginCity?.CityName)</small></div>
@@ -29,11 +31,11 @@
     <div class="flight-price">
         <small>From, per traveler</small>
         <span class="amount">@f.PricePerTraveler.ToString("C")</span>
-        @if (f.SeatClassId == 2)
+        @if (isBusiness)
         {
             <span class="amount-alt">Business fare applies</span>
         }
         <span class="refund"><svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.5 3.8 10.7 9 12 5.2-1.3 9-6.5 9-12V5l-9-4zm-1.2 14.5l-3.6-3.6 1.4-1.4 2.2 2.2 4.6-4.6 1.4 1.4-6 6z"/></svg>Refundable · fare rules apply</span>
-        <a class="btn btn-primary btn-sm" asp-controller="Booking" asp-action="Create" asp-route-flightId="@first.FlightId" asp-route-adults="@f.Adults" asp-route-children="@f.Children" asp-route-seniors="@f.Seniors">Select flight</a>
+        <a class="btn btn-primary btn-sm" asp-controller="Booking" asp-action="Create" asp-route-flightId="@first.FlightId" asp-route-adults="@f.Adults" asp-route-children="@f.Children" asp-route-seniors="@f.Seniors" asp-route-seatClassId="@f.SeatClassId" asp-route-tripType="@f.TripType">Select flight</a>
     </div>
 </article>
