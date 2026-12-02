@@ -2,11 +2,13 @@ using AirlineReservation.Data;
 using AirlineReservation.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace AirlineReservation.Extensions
 {
@@ -32,15 +34,33 @@ namespace AirlineReservation.Extensions
                     options.UseSqlServer(configuration.GetConnectionString("DefaultConnection"));
             });
 
+            services.AddRateLimiter(options =>
+            {
+                options.AddFixedWindowLimiter("public-lookup", o => { o.PermitLimit = 30; o.Window = TimeSpan.FromMinutes(1); o.QueueLimit = 0; });
+                options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            });
+
             services.AddDistributedMemoryCache();
             services.AddSession(options =>
             {
                 options.Cookie.HttpOnly = true;
                 options.Cookie.IsEssential = true;
+                options.Cookie.SameSite = SameSiteMode.Lax;
+                options.Cookie.SecurePolicy = environment.IsProduction() ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
             });
 
             services.AddScoped<ReservationService>();
             services.AddScoped<FlightSearchService>();
+            // Sandbox payment is NOT a real production provider; require real Payment:Provider in Production.
+            if (environment.IsProduction())
+            {
+                var paymentProvider = configuration["Payment:Provider"];
+                if (string.IsNullOrWhiteSpace(paymentProvider) || paymentProvider.Equals("sandbox", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Payment:Provider must configure a real payment provider in Production (sandbox is not production).");
+                var notificationProvider = configuration["Notifications:Provider"];
+                if (string.IsNullOrWhiteSpace(notificationProvider) || notificationProvider.Equals("logging", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Notifications:Provider must configure a real notification provider in Production (logging is not production).");
+            }
             services.AddSingleton<IPaymentGateway, SandboxPaymentGateway>();
             services.AddSingleton<INotificationDelivery, LoggingNotificationDelivery>();
             services.AddHostedService<ReservationBackgroundService>();

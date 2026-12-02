@@ -36,6 +36,13 @@ public class FlightController(ApplicationDbContext db, FlightSearchService fligh
         if (model.ReturnDate.HasValue && model.ReturnDate.Value.Date < model.DepartureDate.Date) ModelState.AddModelError("ReturnDate", "Return date cannot be earlier than the departure date.");
         if (model.TripType == TripType.OneWay && model.RangeEndDate.HasValue && model.RangeEndDate.Value.Date < model.DepartureDate.Date) ModelState.AddModelError("RangeEndDate", "The date range end cannot be earlier than the departure date.");
 
+        // Server-side passenger validation (client-side hints are not trusted).
+        if (model.Adults < 1) ModelState.AddModelError("Adults", "At least one adult is required.");
+        if (model.Adults > 99) ModelState.AddModelError("Adults", "Too many adults.");
+        if (model.Children < 0 || model.Children > 99) ModelState.AddModelError("Children", "Invalid number of children.");
+        if (model.Seniors < 0 || model.Seniors > 99) ModelState.AddModelError("Seniors", "Invalid number of seniors.");
+        if (model.Adults + model.Children + model.Seniors > 99) ModelState.AddModelError("Adults", "Total travelers cannot exceed 99.");
+
         if (!ModelState.IsValid) return View("Search", model);
 
         // City resolution: direct id selection wins, otherwise text based lookup with ambiguity handling.
@@ -60,8 +67,8 @@ public class FlightController(ApplicationDbContext db, FlightSearchService fligh
         var origin = await db.Cities.AsNoTracking().FirstOrDefaultAsync(x => x.CityId == originId);
         var destination = await db.Cities.AsNoTracking().FirstOrDefaultAsync(x => x.CityId == destinationId);
         var servicedIds = await flightSearch.ServicedCityIdsAsync();
-        if (!servicedIds.Contains(originId)) { ModelState.AddModelError("OriginText", $"The origin city '{origin?.CityName}' is not serviced. Nearest serviced city: {await flightSearch.FindNearestServicedCityAsync(originId)}."); return View("Search", model); }
-        if (!servicedIds.Contains(destinationId)) { ModelState.AddModelError("DestinationText", $"The destination city '{destination?.CityName}' is not serviced. Nearest serviced city: {await flightSearch.FindNearestServicedCityAsync(destinationId)}."); return View("Search", model); }
+        if (!servicedIds.Contains(originId)) { var n = await flightSearch.FindNearestServicedCityAsync(originId); ModelState.AddModelError("OriginText", $"The origin city '{origin?.CityName}' is not serviced. Nearest serviced city: {n?.CityName ?? "none"} ({n?.DistanceToNearestServicedCity ?? 0} km away)."); return View("Search", model); }
+        if (!servicedIds.Contains(destinationId)) { var n = await flightSearch.FindNearestServicedCityAsync(destinationId); ModelState.AddModelError("DestinationText", $"The destination city '{destination?.CityName}' is not serviced. Nearest serviced city: {n?.CityName ?? "none"} ({n?.DistanceToNearestServicedCity ?? 0} km away)."); return View("Search", model); }
 
         var seatClassId = model.SeatClassId > 0 ? model.SeatClassId : FlightSearchService.EconomySeatClassId;
         var travelers = Math.Max(1, model.TravelerCount);

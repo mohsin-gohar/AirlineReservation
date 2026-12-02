@@ -36,6 +36,10 @@
             <span class="amount-alt">Business fare applies</span>
         }
         <span class="refund"><svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.5 3.8 10.7 9 12 5.2-1.3 9-6.5 9-12V5l-9-4zm-1.2 14.5l-3.6-3.6 1.4-1.4 2.2 2.2 4.6-4.6 1.4 1.4-6 6z"/></svg>Refundable · fare rules apply</span>
-        <a class="btn btn-primary btn-sm" asp-controller="Booking" asp-action="Create" asp-route-flightId="@first.FlightId" asp-route-adults="@f.Adults" asp-route-children="@f.Children" asp-route-seniors="@f.Seniors" asp-route-seatClassId="@f.SeatClassId" asp-route-tripType="@f.TripType">Select flight</a>
+        @if (f.IsReturnLeg){
+            <button type="button" class="btn btn-ghost btn-sm" disabled title="Round-trip pairing (CF-002) is not yet persisted">Return leg · pairing not yet bookable</button>
+        } else {
+            <a class="btn btn-primary btn-sm" asp-controller="Booking" asp-action="Create" asp-route-flightId="@first.FlightId" asp-route-adults="@f.Adults" asp-route-children="@f.Children" asp-route-seniors="@f.Seniors" asp-route-seatClassId="@f.SeatClassId" asp-route-tripType="@f.TripType">Select flight</a>
+        }
     </div>
 </article>

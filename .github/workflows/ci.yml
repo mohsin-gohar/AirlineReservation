@@ -1,0 +1,22 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Restore
+        run: dotnet restore AirlineReservation.sln
+      - name: Build
+        run: dotnet build AirlineReservation.sln --no-restore --nologo
+      - name: Test
+        run: dotnet test AirlineReservation.sln --no-build --nologo
+      # Warnings are errors (TreatWarningsAsErrors=true). SQL Server + E2E are separate; not claimed here.

@@ -118,8 +118,15 @@
       $$("[data-trip-toggle]").forEach(function (x) { x.classList.remove("active"); x.setAttribute("aria-selected", "false"); });
       btn.classList.add("active"); btn.setAttribute("aria-selected", "true");
       var trip = btn.dataset.trip;
+      var tripType = trip === "roundtrip" ? "RoundTrip" : "OneWay"; // date-range uses OneWay + RangeEndDate server-side
+      var tt = document.querySelector("[name=TripType]");
+      if (tt) tt.value = tripType;
       $$("[data-trip-field]").forEach(function (f) {
-        var on = f.getAttribute("data-trip-field") === trip;
+        var field = f.getAttribute("data-trip-field");
+        var on;
+        if (field === "ReturnDate") on = (trip === "roundtrip");
+        else if (field === "RangeEndDate") on = (trip === "range");
+        else on = (field === trip);
         f.style.display = on ? "" : "none";
         var input = f.querySelector("input, select");
         if (input) { input.disabled = !on; if (!on) input.value = ""; }

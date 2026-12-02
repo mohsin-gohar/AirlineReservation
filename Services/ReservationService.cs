@@ -1,6 +1,7 @@
 using AirlineReservation.Data;
 using AirlineReservation.Models;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Cryptography;
 
 namespace AirlineReservation.Services;
 
@@ -156,16 +157,17 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
         db.SkyMilesTransactions.Add(new SkyMilesTransaction { UserId = userId, Booking = booking, MilesChange = -miles, Reason = "SkyMiles reversed on cancellation" });
     }
 
-    // Human-friendly reference numbers, e.g. AW-847291 / BLK-492017 / CAN-883104, with collision-safe retries.
+    // Cryptographically-secure, unguessable reference numbers (not predictable 6-digit random); collision-safe retries.
+    // e.g. AW-<24 hex> / BLK-<24 hex> / CAN-<24 hex>. References are not treated as authentication (ownership still required).
     private async Task<string> NumberAsync(string prefix, CancellationToken ct)
     {
         for (var attempt = 0; attempt < 5; attempt++)
         {
-            var candidate = $"{prefix}-{Random.Shared.Next(100000, 999999)}";
+            var candidate = $"{prefix}-{Convert.ToHexString(RandomNumberGenerator.GetBytes(12))}";
             var taken = await db.Bookings.AnyAsync(x => x.ConfirmationNumber == candidate || x.BlockingNumber == candidate || x.CancellationNumber == candidate, ct);
             if (!taken) return candidate;
         }
-        return $"{prefix}-{DateTime.UtcNow:HHmmssfff}";
+        return $"{prefix}-{Convert.ToHexString(RandomNumberGenerator.GetBytes(16))}";
     }
     public Task<string> NewConfirmationNumberAsync(CancellationToken ct = default) => NumberAsync("AW", ct);
     public Task<string> NewBlockingNumberAsync(CancellationToken ct = default) => NumberAsync("BLK", ct);

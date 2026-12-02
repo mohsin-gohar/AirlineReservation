@@ -1,4 +1,4 @@
-# Accessibility Report — Phase 12 Redesign
+﻿# Accessibility Report — Phase 12 Redesign
 
 **Target:** WCAG 2.2 AA. **Date:** 2026-12-02.  
 **Verification:** Lighthouse + DOM + keyboard + inspection. **No axe full sweep; no real screen-reader; no viewport emulation; no pixel inspection.** Honest residuals below.
@@ -33,3 +33,8 @@
 - Not verified at all viewport sizes. 
 
 CF-003 etc unaffected. **No claim WCAG AA complete.**
+
+
+## Phase 13 (2026-12-02)
+See AUDIT/PHASE_13_REMEDIATION_REPORT.md. Branch epair/phase-13-production-hardening. Build 0/0, 19/19. Premium-blue palette; CF-002 open (return disabled); CF-003 partly; CF-001/004; UI-012; real SQL/E2E/real-device/security review not verified. NOT production-ready; not pushed.
+

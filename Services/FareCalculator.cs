@@ -27,8 +27,9 @@ public static class FareCalculator
     /// <summary>Applies a signed seat adjustment (negative to reserve, positive to release).</summary>
     public static void AdjustSeats(Flight flight, int seatClassId, int delta)
     {
-        if (seatClassId == BusinessSeatClassId) flight.BusinessSeats += delta;
-        else flight.EconomySeats += delta;
+        // Never allow negative inventory; callers still verify SeatsAvailable before reserving.
+        if (seatClassId == BusinessSeatClassId) flight.BusinessSeats = Math.Max(0, flight.BusinessSeats + delta);
+        else flight.EconomySeats = Math.Max(0, flight.EconomySeats + delta);
     }
 
     public static decimal ApplyPricingPolicy(decimal price, DateTime departure)

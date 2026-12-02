@@ -10,7 +10,7 @@ namespace AirlineReservation.Services;
 /// account to a hashed password so the JWT API can authenticate it as well.
 /// Both operations are idempotent and safe to run on every boot.
 /// </summary>
-public class DbInitializer(IServiceScopeFactory scopes, ILogger<DbInitializer> logger) : BackgroundService
+public class DbInitializer(IServiceScopeFactory scopes, ILogger<DbInitializer> logger, Microsoft.Extensions.Hosting.IHostEnvironment environment) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -27,7 +27,8 @@ public class DbInitializer(IServiceScopeFactory scopes, ILogger<DbInitializer> l
             else
                 await db.Database.MigrateAsync(stoppingToken);
             var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<User>>();
-            var demo = await db.Users.FirstOrDefaultAsync(x => x.Email == "demo@example.com", stoppingToken);
+            // Development-only demo admin; production must provision Admin securely (no known predictable password).
+            var demo = environment.IsDevelopment() ? await db.Users.FirstOrDefaultAsync(x => x.Email == "demo@example.com", stoppingToken) : null;
             if (demo is not null && string.IsNullOrEmpty(demo.PasswordHash))
             {
                 // The HasData seed ships a plain-text demo password; hash it once so both

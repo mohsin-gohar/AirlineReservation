@@ -22,16 +22,23 @@ public class AuthController(ApplicationDbContext db, IPasswordHasher<User> hashe
     [HttpPost("login")] public async Task<ActionResult<TokenResponse>> Login(LoginRequest request) { var user=await db.Users.SingleOrDefaultAsync(x=>x.Email==request.Email); if(user==null) return Unauthorized("Invalid credentials."); if(string.IsNullOrEmpty(user.PasswordHash) || hasher.VerifyHashedPassword(user,user.PasswordHash,request.Password)==PasswordVerificationResult.Failed) return Unauthorized("Invalid credentials."); return Ok(Token(user)); }
     /// <summary>Issues a limited guest token for read-only endpoints.</summary>
     [HttpPost("guest")] public ActionResult<TokenResponse> Guest() => Ok(Token(new User { UserId=0, Role=UserRole.Guest }));
-    private TokenResponse Token(User user) { var expires=DateTime.UtcNow.AddHours(2); var claims=new[]{new Claim(ClaimTypes.NameIdentifier,user.UserId.ToString()),new Claim(ClaimTypes.Role,user.Role.ToString())}; var key=new SymmetricSecurityKey(Encoding.UTF8.GetBytes(config["Jwt:Key"]!)); var token=new JwtSecurityToken(claims:claims,expires:expires,signingCredentials:new SigningCredentials(key,SecurityAlgorithms.HmacSha256)); return new TokenResponse(new JwtSecurityTokenHandler().WriteToken(token),expires,user.Role.ToString()); }
+    private TokenResponse Token(User user) { var expires=DateTime.UtcNow.AddHours(2); var claims=new[]{new Claim(ClaimTypes.NameIdentifier,user.UserId.ToString()),new Claim(ClaimTypes.Role,user.Role.ToString())}; var key=new SymmetricSecurityKey(Encoding.UTF8.GetBytes(config["Jwt:Key"]!)); var issuer=config["Jwt:Issuer"]??"SkyPulse"; var audience=config["Jwt:Audience"]??"SkyPulse"; var token=new JwtSecurityToken(issuer:issuer,audience:audience,claims:claims,expires:expires,notBefore:DateTime.UtcNow,signingCredentials:new SigningCredentials(key,SecurityAlgorithms.HmacSha256)); return new TokenResponse(new JwtSecurityTokenHandler().WriteToken(token),expires,user.Role.ToString()); }
 }
 
 [ApiController, Authorize, Route("api/profile")]
 public class UserProfileController(ApplicationDbContext db) : ControllerBase
 {
-    /// <summary>Returns the authenticated user's profile.</summary>
-    [HttpGet] public async Task<IActionResult> Get() => Ok(await db.Users.AsNoTracking().Where(x=>x.UserId==Id).Select(x=>new { x.UserId, x.Email, x.FirstName, x.LastName, x.Address, x.PhoneNumber, x.PreferredCreditCard, x.SkyMiles, x.Role, x.CreatedAt, x.UpdatedAt }).SingleAsync(x=>x.UserId==Id));
-    /// <summary>Updates editable profile fields.</summary>
-    [HttpPut] public async Task<IActionResult> Update(ProfileUpdateRequest request) { var user=await db.Users.FindAsync(Id); if(user==null)return NotFound(); user.Address=request.Address??user.Address;user.PhoneNumber=request.PhoneNumber??user.PhoneNumber;user.PreferredCreditCard=request.PreferredCreditCardNumber??user.PreferredCreditCard;user.FirstName=request.FirstName??user.FirstName;user.LastName=request.LastName??user.LastName;user.UpdatedAt=DateTime.UtcNow;await db.SaveChangesAsync();return Ok(user); }
+    /// <summary>Returns the authenticated user's profile (safe DTO; no credentials or raw payment info).</summary>
+    [HttpGet] public async Task<IActionResult> Get() => Ok(await db.Users.AsNoTracking().Where(x=>x.UserId==Id).Select(x=>new UserProfileDto(x.UserId,x.Email,x.FirstName,x.LastName,x.Address,x.PhoneNumber,x.SkyMiles,x.Role.ToString(),x.CreatedAt,x.UpdatedAt)).SingleAsync(x=>x.UserId==Id));
+    /// <summary>Updates editable profile fields. Never returns the complete User; never stores raw payment card numbers.</summary>
+    [HttpPut] public async Task<IActionResult> Update(ProfileUpdateRequest request) { var user=await db.Users.FindAsync(Id); if(user==null)return NotFound();
+        if(!string.IsNullOrWhiteSpace(request.FirstName)) user.FirstName=request.FirstName.Trim();
+        if(!string.IsNullOrWhiteSpace(request.LastName)) user.LastName=request.LastName.Trim();
+        if(request.Address!=null) user.Address=request.Address.Trim();
+        if(request.PhoneNumber!=null) user.PhoneNumber=request.PhoneNumber.Trim();
+        // PreferredCreditCardNumber is intentionally NOT stored (no raw payment card storage). user.PreferredCreditCard is not mutated.
+        user.UpdatedAt=DateTime.UtcNow; await db.SaveChangesAsync();
+        return Ok(new UserProfileDto(user.UserId,user.Email,user.FirstName,user.LastName,user.Address,user.PhoneNumber,user.SkyMiles,user.Role.ToString(),user.CreatedAt,user.UpdatedAt)); }
     /// <summary>Returns the user's current SkyMiles balance and history.</summary>
     [HttpGet("skymiles")] public async Task<IActionResult> SkyMiles()=>Ok(new { Balance=(await db.Users.FindAsync(Id))?.SkyMiles, History=await db.SkyMilesTransactions.Where(x=>x.UserId==Id).OrderByDescending(x=>x.Date).ToListAsync() });
     private int Id=>int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);

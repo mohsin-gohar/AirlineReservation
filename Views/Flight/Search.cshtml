@@ -25,6 +25,7 @@
             </button>
         </div>
         <form asp-action="Results" method="get" data-skeleton>
+            <input type="hidden" name="TripType" value="@Model.TripType" />
             <div class="search-grid">
                 <div class="field">
                     <label asp-for="OriginText">From</label>

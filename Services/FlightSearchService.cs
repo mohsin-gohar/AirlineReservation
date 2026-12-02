@@ -55,8 +55,14 @@ public class FlightSearchService(ApplicationDbContext db)
     {
         var city = await db.Cities.AsNoTracking().FirstOrDefaultAsync(x => x.CityId == unservicedCityId);
         if (city is null) return null;
+        // `city` itself carries NearestServicedCityId + DistanceToNearestServicedCity for the fallback message.
         if (city.NearestServicedCityId is null) return city;
-        return await db.Cities.AsNoTracking().FirstOrDefaultAsync(x => x.CityId == city.NearestServicedCityId);
+        var nearest = await db.Cities.AsNoTracking().FirstOrDefaultAsync(x => x.CityId == city.NearestServicedCityId);
+        if (nearest is null) return city;
+        // Preserve the configured distance from the original city, not from `nearest`.
+        nearest.DistanceToNearestServicedCity = city.DistanceToNearestServicedCity;
+        nearest.NearestServicedCityId = city.CityId;
+        return nearest;
     }
 
     /// <summary>Searches all operational itineraries (direct + connecting) for a city pair and date window.</summary>

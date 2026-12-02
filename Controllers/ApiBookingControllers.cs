@@ -18,7 +18,7 @@ public class ApiBookingController(ApplicationDbContext db, ReservationService se
     /// <summary>Maps the DTO and synthesizes a passenger manifest when names are not supplied.</summary>
     private static BookingRequest Map(BookingRequestDto r)
     {
-        var request = new BookingRequest { FlightId = r.FlightId, NumberOfAdults = r.Adults, NumberOfChildren = r.Children, NumberOfSeniors = r.Seniors, CreditCardNumber = r.CreditCardNumber,
+        var request = new BookingRequest { FlightId = r.FlightId, NumberOfAdults = r.Adults, NumberOfChildren = r.Children, NumberOfSeniors = r.Seniors, CreditCardNumber = r.CreditCardNumber, SeatClassId = r.SeatClassId, TripType = r.TripType, EmergencyContactName = r.EmergencyContactName, EmergencyContactPhone = r.EmergencyContactPhone,
             IdempotencyKey = string.IsNullOrWhiteSpace(r.IdempotencyKey) ? Guid.NewGuid().ToString("N") : r.IdempotencyKey.Trim() };
         request.Passengers = r.Passengers is { Count: > 0 } ? r.Passengers
             : Enumerable.Range(0, request.PassengerCount).Select(i => new PassengerInput { FirstName = $"Guest {i + 1}", LastName = "TBA", PassengerType = i < request.NumberOfAdults ? "Adult" : i < request.NumberOfAdults + request.NumberOfChildren ? "Child" : "Senior" }).ToList();
@@ -40,9 +40,16 @@ public class ApiBookingController(ApplicationDbContext db, ReservationService se
         if (booking.BookingType != BookingType.Confirmed) return BadRequest("Only confirmed bookings can be rescheduled.");
         if (booking.BookingStatus != BookingStatus.Active) return BadRequest("Only active bookings can be rescheduled.");
         if (flight.FlightStatus != FlightStatus.Scheduled || flight.Departure <= DateTime.Now) return BadRequest("That flight is not available for rescheduling.");
+        if (flight.FlightId == booking.FlightId) return BadRequest("Please choose a different flight.");
         var count = booking.PassengerCount;
-        if (flight.EconomySeats < count) return BadRequest("Insufficient seats.");
-        var newTotal = flight.TicketPrice * count;
+        // Preserve the originally booked cabin; never silently drop Business back to Economy.
+        var seatClassId = booking.SeatClassId == AirlineReservation.Services.FareCalculator.BusinessSeatClassId
+            ? AirlineReservation.Services.FareCalculator.BusinessSeatClassId
+            : AirlineReservation.Services.FareCalculator.EconomySeatClassId;
+        if (!AirlineReservation.Services.FareCalculator.SeatsAvailable(flight, seatClassId, count)) return BadRequest("Insufficient seats in your cabin.");
+        // Same authoritative fare source as search/booking, applied to the booked cabin.
+        var newFare = await AirlineReservation.Services.FareCalculator.GetFareAsync(db, flight, seatClassId);
+        var newTotal = decimal.Round(newFare * count, 2);
         var delta = newTotal - booking.TotalPrice;
         PaymentResult? adjustment = null;
         var adjustmentKey = $"resched:{booking.BookingId}:{flight.FlightId}";
@@ -51,59 +58,111 @@ public class ApiBookingController(ApplicationDbContext db, ReservationService se
             adjustment = delta > 0m
                 ? await payments.ChargeAsync(new PaymentRequest(delta, adjustmentKey, "****", PaymentTransactionType.Charge))
                 : await payments.RefundAsync(new PaymentRequest(-delta, adjustmentKey, "****", PaymentTransactionType.Refund));
-            if (!adjustment.Success) return BadRequest(adjustment.FailureReason ?? "Payment adjustment failed.");
+            if (!adjustment.Success) return BadRequest(adjustment.FailureReason ?? "Payment adjustment failed."); // original booking not yet modified
         }
-        booking.Flight.EconomySeats += count;
-        flight.EconomySeats -= count;
+        var oldFlight = booking.Flight;
+        AirlineReservation.Services.FareCalculator.AdjustSeats(oldFlight, seatClassId, count);       // release old cabin
+        AirlineReservation.Services.FareCalculator.AdjustSeats(flight, seatClassId, -count);        // reserve new cabin
         booking.FlightId = flight.FlightId;
+        booking.Flight = flight;
+        booking.SeatClassId = seatClassId;                                                          // preserve cabin
         booking.DepartureDate = flight.Departure;
-        booking.ConfirmationNumber = $"CNF-{Guid.NewGuid():N}"[..20].ToUpperInvariant();
+        booking.ConfirmationNumber = $"CNF-{Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(12))}";
         booking.TotalPrice = newTotal;
         booking.UpdatedAt = DateTime.UtcNow;
+        // Emergency contact intentionally preserved across reschedule.
         db.Notifications.Add(new Notification { UserId = booking.UserId, BookingId = booking.BookingId, Type = NotificationType.ScheduleChange, ScheduledSendDate = DateTime.UtcNow });
         if (adjustment is not null) db.Payments.Add(new Payment { BookingId = booking.BookingId, Amount = Math.Abs(delta), CreditCardNumberMasked = "****",
             TransactionType = delta > 0m ? PaymentTransactionType.Charge : PaymentTransactionType.Refund, Status = PaymentStatus.Completed,
             IdempotencyKey = adjustmentKey, GatewayTransactionId = adjustment.GatewayTransactionId, FailureReason = adjustment.FailureReason });
-        await db.SaveChangesAsync();
-        return Ok(booking);
+        try
+        {
+            await db.SaveChangesAsync(); // single save keeps release+reserve atomic
+        }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException)
+        {
+            // In-memory changes are not persisted on failure; surface a conflict instead of corrupting inventory.
+            return Conflict("Flight inventory changed while rescheduling. Please retry.");
+        }
+        return Ok(new { booking.BookingId, booking.FlightId, booking.SeatClassId, booking.TotalPrice, booking.ConfirmationNumber, booking.EmergencyContactName, booking.EmergencyContactPhone });
     }
     private int Id=>int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 }
 
-[ApiController, Authorize, Route("api/payments")]
+[ApiController, Authorize(Policy="BookingAccess"), Route("api/payments")]
 public class PaymentController(ApplicationDbContext db, IPaymentGateway payments) : ControllerBase
 {
-    /// <summary>Records a gateway charge against a booking. Repeating a key returns the original result.</summary>
-    [HttpPost("charge")]
-    public async Task<IActionResult> Charge(int bookingId, decimal amount, string creditCardNumber, string idempotencyKey)
-    {
-        if (string.IsNullOrWhiteSpace(idempotencyKey)) return BadRequest("An idempotency key is required.");
-        if (await db.Bookings.FindAsync(bookingId) is null) return NotFound();
-        if (await db.Payments.AnyAsync(x => x.IdempotencyKey == idempotencyKey)) return Ok();
-        var result = await payments.ChargeAsync(new PaymentRequest(amount, idempotencyKey, Mask(creditCardNumber), PaymentTransactionType.Charge));
-        if (!result.Success) return BadRequest(result.FailureReason);
-        db.Payments.Add(new Payment { BookingId = bookingId, Amount = amount, CreditCardNumberMasked = Mask(creditCardNumber), TransactionType = PaymentTransactionType.Charge, Status = PaymentStatus.Completed,
-            IdempotencyKey = idempotencyKey, GatewayTransactionId = result.GatewayTransactionId, FailureReason = result.FailureReason });
-        await db.SaveChangesAsync();
-        return Ok();
-    }
-    /// <summary>Records a gateway refund. Repeating a key returns the original result.</summary>
-    [HttpPost("refund")]
-    public async Task<IActionResult> Refund(int bookingId, decimal amount, string idempotencyKey)
-    {
-        if (string.IsNullOrWhiteSpace(idempotencyKey)) return BadRequest("An idempotency key is required.");
-        if (await db.Bookings.FindAsync(bookingId) is null) return NotFound();
-        if (await db.Payments.AnyAsync(x => x.IdempotencyKey == idempotencyKey)) return Ok();
-        var result = await payments.RefundAsync(new PaymentRequest(amount, idempotencyKey, "****", PaymentTransactionType.Refund));
-        if (!result.Success) return BadRequest(result.FailureReason);
-        db.Payments.Add(new Payment { BookingId = bookingId, Amount = amount, CreditCardNumberMasked = "****", TransactionType = PaymentTransactionType.Refund, Status = PaymentStatus.Completed,
-            IdempotencyKey = idempotencyKey, GatewayTransactionId = result.GatewayTransactionId, FailureReason = result.FailureReason });
-        await db.SaveChangesAsync();
-        return Ok();
-    }
-    private static string Mask(string value)=>value.Length<4?"****":$"****{value[^4..]}";
-}
+    // Ownership is verified server-side; an explicitly authorized Admin may act. Clerks cannot act on others' bookings.
+    private bool CanAct(Booking b) => b.UserId == Id || User.IsInRole("Admin");
 
+    /// <summary>Records a gateway charge against an owned active booking. Idempotency key is scoped to booking+operation. Positive amounts only; no raw card data.</summary>
+    [HttpPost("charge")]
+    public async Task<IActionResult> Charge([FromBody] AirlineReservation.DTOs.PaymentOperationRequest r)
+    {
+        if (string.IsNullOrWhiteSpace(r.IdempotencyKey)) return BadRequest("An idempotency key is required.");
+        if (r.Amount <= 0m) return BadRequest("Payment amount must be positive.");
+        var booking = await db.Bookings.FindAsync(r.BookingId);
+        if (booking is null) return NotFound();
+        if (!CanAct(booking)) return Forbid();
+        if (booking.BookingStatus != BookingStatus.Active) return BadRequest("Booking is not in a chargeable state.");
+        var scopedKey = $"charge:{r.BookingId}:{r.IdempotencyKey}";
+        if (await db.Payments.AnyAsync(x => x.IdempotencyKey == scopedKey)) return Ok(); // repeating a key returns original result
+        await using var tx = await db.Database.BeginTransactionAsync();
+        try
+        {
+            // Re-check inside the transaction to reduce duplicate concurrent charges; DB unique index is the backstop.
+            if (await db.Payments.AnyAsync(x => x.IdempotencyKey == scopedKey)) { await tx.CommitAsync(); return Ok(); }
+            var result = await payments.ChargeAsync(new PaymentRequest(r.Amount, scopedKey, "****", PaymentTransactionType.Charge));
+            if (!result.Success) { await tx.RollbackAsync(); return BadRequest(result.FailureReason); }
+            db.Payments.Add(new Payment { BookingId = r.BookingId, Amount = r.Amount, CreditCardNumberMasked = "****", TransactionType = PaymentTransactionType.Charge, Status = PaymentStatus.Completed,
+                IdempotencyKey = scopedKey, GatewayTransactionId = result.GatewayTransactionId, FailureReason = result.FailureReason });
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+            return Ok();
+        }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateException)
+        {
+            await tx.RollbackAsync();
+            // Unique idempotency index raced us; treat as already-processed. NOTE: external payment compensation/reconciliation required (see production notes).
+            return Ok();
+        }
+    }
+
+    /// <summary>Records a gateway refund. Refund cannot exceed net completed charges minus prior refunds. Positive amount; scoped idempotency.</summary>
+    [HttpPost("refund")]
+    public async Task<IActionResult> Refund([FromBody] AirlineReservation.DTOs.PaymentOperationRequest r)
+    {
+        if (string.IsNullOrWhiteSpace(r.IdempotencyKey)) return BadRequest("An idempotency key is required.");
+        if (r.Amount <= 0m) return BadRequest("Refund amount must be positive.");
+        var booking = await db.Bookings.FindAsync(r.BookingId);
+        if (booking is null) return NotFound();
+        if (!CanAct(booking)) return Forbid();
+        var scopedKey = $"refund:{r.BookingId}:{r.IdempotencyKey}";
+        if (await db.Payments.AnyAsync(x => x.IdempotencyKey == scopedKey)) return Ok();
+        var charges = await db.Payments.Where(x => x.BookingId == r.BookingId && x.TransactionType == PaymentTransactionType.Charge && x.Status == PaymentStatus.Completed).SumAsync(x => x.Amount);
+        var refunded = await db.Payments.Where(x => x.BookingId == r.BookingId && x.TransactionType == PaymentTransactionType.Refund && x.Status == PaymentStatus.Completed).SumAsync(x => x.Amount);
+        var net = Math.Max(0m, charges - refunded);
+        if (r.Amount > net) return BadRequest("Refund amount exceeds net completed charges."); // cannot refund more than charged; not based on client claims
+        await using var tx = await db.Database.BeginTransactionAsync();
+        try
+        {
+            if (await db.Payments.AnyAsync(x => x.IdempotencyKey == scopedKey)) { await tx.CommitAsync(); return Ok(); }
+            var result = await payments.RefundAsync(new PaymentRequest(r.Amount, scopedKey, "****", PaymentTransactionType.Refund));
+            if (!result.Success) { await tx.RollbackAsync(); return BadRequest(result.FailureReason); }
+            db.Payments.Add(new Payment { BookingId = r.BookingId, Amount = r.Amount, CreditCardNumberMasked = "****", TransactionType = PaymentTransactionType.Refund, Status = PaymentStatus.Completed,
+                IdempotencyKey = scopedKey, GatewayTransactionId = result.GatewayTransactionId, FailureReason = result.FailureReason });
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+            return Ok();
+        }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateException)
+        {
+            await tx.RollbackAsync();
+            return Ok();
+        }
+    }
+    private int Id=>int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+}
 [ApiController, Authorize(Policy="AdminClerk"), Route("api/notifications")]
 public class NotificationController(ApplicationDbContext db) : ControllerBase
 {

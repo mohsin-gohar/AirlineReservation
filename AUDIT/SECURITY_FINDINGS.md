@@ -1,4 +1,4 @@
-# PHASE 0 — SECURITY FINDINGS
+﻿# PHASE 0 — SECURITY FINDINGS
 
 **Audit owner:** OpenCode — Principal Software Architect & Lead QA Engineer
 **Mode:** READ-ONLY
@@ -69,3 +69,8 @@ Both are partial declarations of the same class → duplicate attributes/members
 - [ ] JWT signing key from secure config only.
 - [ ] API admin endpoints never return full entities.
 - [ ] RBAC consistent between MVC and API.
+
+
+## Phase 13 (2026-12-02)
+See AUDIT/PHASE_13_REMEDIATION_REPORT.md. Branch epair/phase-13-production-hardening. Build 0/0, 19/19. Premium-blue palette; CF-002 open (return disabled); CF-003 partly; CF-001/004; UI-012; real SQL/E2E/real-device/security review not verified. NOT production-ready; not pushed.
+

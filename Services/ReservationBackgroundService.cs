@@ -1,5 +1,6 @@
 using AirlineReservation.Data;
 using AirlineReservation.Models;
+using AirlineReservation.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace AirlineReservation.Services;
@@ -31,7 +32,8 @@ public class ReservationBackgroundService(
                     b.BookingStatus = BookingStatus.Cancelled;
                     b.CancellationNumber ??= $"CAN-{now:HHmmssfff}";
                     b.UpdatedAt = now;
-                    b.Flight.EconomySeats += b.PassengerCount;
+                    // Release seats back to the cabin actually purchased (Business holds release Business seats).
+                    FareCalculator.AdjustSeats(b.Flight, b.SeatClassId, b.PassengerCount);
                 }
 
                 // Deliver due notifications; failed attempts are retried with linear backoff.

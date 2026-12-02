@@ -15,6 +15,7 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseStatusCodePagesWithReExecute("/Home/StatusPage", "?code={0}");
+app.UseRateLimiter();
 
 app.UseHttpsRedirection();
 app.UseStaticFiles();

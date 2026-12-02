@@ -1,4 +1,4 @@
-# PHASE 0 — APTECH REQUIREMENTS MATRIX
+﻿# PHASE 0 — APTECH REQUIREMENTS MATRIX
 
 **Source of truth:** Aptech Airlines Reservation System assignment documents (extracted from attached `IJIWHxlWfoAhgsuH-AirlinesReservationSystem.zip`)
 
@@ -52,3 +52,8 @@
 - [ ] All FR IDs re-verified verbatim against original `.doc` content.
 - [ ] Each FR mapped to concrete controller/service/view file paths.
 - [ ] Acceptance criteria defined per FR.
+
+
+## Phase 13 (2026-12-02)
+See AUDIT/PHASE_13_REMEDIATION_REPORT.md. Branch epair/phase-13-production-hardening. Build 0/0, 19/19. Premium-blue palette; CF-002 open (return disabled); CF-003 partly; CF-001/004; UI-012; real SQL/E2E/real-device/security review not verified. NOT production-ready; not pushed.
+

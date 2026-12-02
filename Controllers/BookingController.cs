@@ -2,6 +2,7 @@ using AirlineReservation.Data;
 using AirlineReservation.Models;
 using AirlineReservation.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 namespace AirlineReservation.Controllers;
 public class BookingController(ApplicationDbContext db, ReservationService reservations, IPaymentGateway payments) : Controller
@@ -170,18 +171,20 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
 
     // Booking / ticket status page. Supports deep-link by id, lookup by reference (guests allowed
     // for read-only reference lookups), or latest booking for signed-in members.
+    [EnableRateLimiting("public-lookup")]
     public async Task<IActionResult> Status(int? id, string? reference)
     {
         var userId = HttpContext.Session.GetInt32("UserId");
         Booking? booking = null;
         if (!string.IsNullOrWhiteSpace(reference))
         {
+            // A booking reference is not authentication. Require a signed-in owner and scope to their bookings.
+            if (!userId.HasValue) return Login();
             var r = reference.Trim();
-            var q = db.Bookings.Include(x => x.Flight).ThenInclude(f => f.OriginCity)
+            booking = await db.Bookings.Include(x => x.Flight).ThenInclude(f => f.OriginCity)
                 .Include(x => x.Flight).ThenInclude(f => f.DestinationCity).Include(x => x.Passengers)
-                .Where(x => x.ConfirmationNumber == r || x.BlockingNumber == r);
-            if (userId.HasValue) q = q.Where(x => x.UserId == userId.Value);
-            booking = await q.FirstOrDefaultAsync();
+                .Where(x => x.UserId == userId.Value && (x.ConfirmationNumber == r || x.BlockingNumber == r))
+                .FirstOrDefaultAsync();
             if (booking is null) ModelState.AddModelError("", $"No booking found for reference '{r}'.");
         }
         else if (id.HasValue)

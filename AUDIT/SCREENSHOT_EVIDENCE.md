@@ -1,4 +1,4 @@
-# Screenshot Evidence — Phase 12 Redesign
+﻿# Screenshot Evidence — Phase 12 Redesign
 
 **Date:** 2026-12-02  
 **Environment:** in-app Chromium; Development; EF Core InMemory; sandbox; `http://localhost:5180`.  
@@ -28,3 +28,8 @@
 
 ## Build/test artifacts
 Build **0/0**; tests **16/16**. Lighthouse scores in `AUDIT/ACCESSIBILITY_REPORT.md`.
+
+
+## Phase 13 (2026-12-02)
+See AUDIT/PHASE_13_REMEDIATION_REPORT.md. Branch epair/phase-13-production-hardening. Build 0/0, 19/19. Premium-blue palette; CF-002 open (return disabled); CF-003 partly; CF-001/004; UI-012; real SQL/E2E/real-device/security review not verified. NOT production-ready; not pushed.
+

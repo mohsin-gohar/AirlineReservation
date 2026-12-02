@@ -38,6 +38,7 @@
             </button>
         </div>
         <form asp-controller="Flight" asp-action="Results" method="get" data-skeleton>
+            <input type="hidden" name="TripType" value="OneWay" />
             <div class="search-grid">
                 <div class="field">
                     <label for="FromCity">From</label>
