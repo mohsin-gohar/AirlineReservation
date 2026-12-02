@@ -293,6 +293,8 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
         var booking = await db.Bookings.Include(x => x.Flight).ThenInclude(f => f.OriginCity).Include(x => x.Flight).ThenInclude(f => f.DestinationCity)
             .FirstOrDefaultAsync(x => x.BookingId == id && x.UserId == UserId && x.BookingStatus == BookingStatus.Active);
         if (booking is null) { TempData["Error"] = "Active booking not found."; return RedirectToAction(nameof(MyBookings)); }
+        // Only confirmed e-tickets may be rescheduled; a blocked fare hold must be confirmed first.
+        if (booking.BookingType != BookingType.Confirmed) { TempData["Error"] = "Only confirmed tickets can be rescheduled. Please confirm your fare hold first."; return RedirectToAction(nameof(MyBookings)); }
         // Flight.Departure and Booking.PassengerCount are [NotMapped] computed properties and
         // therefore cannot appear inside a SQL query. Capture their underlying mapped column
         // values into local scalars so EF Core can translate the predicate to SQL.
@@ -337,6 +339,7 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
         var booking = await db.Bookings.Include(x => x.Flight).Include(x => x.Passengers)
             .FirstOrDefaultAsync(x => x.BookingId == id && x.UserId == UserId && x.BookingStatus == BookingStatus.Active);
         if (booking is null) { TempData["Error"] = "Active booking not found."; return RedirectToAction(nameof(MyBookings)); }
+        if (booking.BookingType != BookingType.Confirmed) { TempData["Error"] = "Only confirmed tickets can be rescheduled. Please confirm your fare hold first."; return RedirectToAction(nameof(MyBookings)); }
         var newFlight = await db.Flights.FindAsync(newFlightId);
         if (newFlight is null || newFlight.FlightId == booking.FlightId) { TempData["Error"] = "Please choose a different flight."; return RedirectToAction(nameof(Reschedule), new { id }); }
         if (newFlight.FlightStatus != FlightStatus.Scheduled || newFlight.Departure <= DateTime.Now) { TempData["Error"] = "That flight is not available for rescheduling."; return RedirectToAction(nameof(Reschedule), new { id }); }

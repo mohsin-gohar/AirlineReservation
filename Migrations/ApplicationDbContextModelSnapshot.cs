@@ -254,8 +254,7 @@ namespace AirlineReservation.Migrations
 
                     b.HasKey("CityId");
 
-                    b.HasIndex("CityName")
-                        .IsUnique();
+                    b.HasIndex("CityName");
 
                     b.HasIndex("NearestServicedCityId");
 
@@ -265,22 +264,53 @@ namespace AirlineReservation.Migrations
                         new
                         {
                             CityId = 1,
-                            CityName = "New York"
+                            CityName = "New York",
+                            Country = "USA",
+                            StateOrRegion = "New York"
                         },
                         new
                         {
                             CityId = 2,
-                            CityName = "Los Angeles"
+                            CityName = "Los Angeles",
+                            Country = "USA",
+                            StateOrRegion = "California"
                         },
                         new
                         {
                             CityId = 3,
-                            CityName = "Chicago"
+                            CityName = "Chicago",
+                            Country = "USA",
+                            StateOrRegion = "Illinois"
                         },
                         new
                         {
                             CityId = 4,
-                            CityName = "Miami"
+                            CityName = "Miami",
+                            Country = "USA",
+                            StateOrRegion = "Florida"
+                        },
+                        new
+                        {
+                            CityId = 5,
+                            CityName = "Springfield",
+                            Country = "USA",
+                            StateOrRegion = "Illinois"
+                        },
+                        new
+                        {
+                            CityId = 6,
+                            CityName = "Springfield",
+                            Country = "USA",
+                            StateOrRegion = "Massachusetts"
+                        },
+                        new
+                        {
+                            CityId = 7,
+                            CityName = "Lahore",
+                            Country = "Pakistan",
+                            DistanceToNearestServicedCity = 320m,
+                            NearestServicedCityId = 1,
+                            StateOrRegion = "Punjab"
                         });
                 });
 
@@ -465,6 +495,24 @@ namespace AirlineReservation.Migrations
                             OriginCityId = 1,
                             RowVersion = new byte[0],
                             TicketPrice = 229.99m
+                        },
+                        new
+                        {
+                            FlightId = 7,
+                            ArrivalTime = new TimeSpan(0, 2, 0, 0, 0),
+                            BusinessSeats = 14,
+                            DepartureDate = new DateTime(2026, 10, 8, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            DepartureTime = new TimeSpan(0, 23, 30, 0, 0),
+                            DestinationAirportId = 2,
+                            DestinationCityId = 2,
+                            Duration = "6h 30m",
+                            EconomySeats = 140,
+                            FlightNumber = "AR707",
+                            FlightStatus = 0,
+                            OriginAirportId = 1,
+                            OriginCityId = 1,
+                            RowVersion = new byte[0],
+                            TicketPrice = 349.99m
                         });
                 });
 
@@ -594,6 +642,22 @@ namespace AirlineReservation.Migrations
                             CurrentPrice = 459.00m,
                             FlightScheduleId = 6,
                             SeatClassId = 2
+                        },
+                        new
+                        {
+                            FlightFareId = 13,
+                            BasePrice = 349.99m,
+                            CurrentPrice = 349.99m,
+                            FlightScheduleId = 7,
+                            SeatClassId = 1
+                        },
+                        new
+                        {
+                            FlightFareId = 14,
+                            BasePrice = 699.99m,
+                            CurrentPrice = 699.99m,
+                            FlightScheduleId = 7,
+                            SeatClassId = 2
                         });
                 });
 
@@ -679,6 +743,15 @@ namespace AirlineReservation.Migrations
                             AvailableEconomySeats = 160,
                             DepartureDate = new DateTime(2026, 10, 5, 0, 0, 0, 0, DateTimeKind.Unspecified),
                             FlightId = 6,
+                            Status = 0
+                        },
+                        new
+                        {
+                            FlightScheduleId = 7,
+                            AvailableBusinessSeats = 14,
+                            AvailableEconomySeats = 140,
+                            DepartureDate = new DateTime(2026, 10, 8, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            FlightId = 7,
                             Status = 0
                         });
                 });

@@ -7,7 +7,6 @@ namespace AirlineReservation.Services;
 
 public class ReservationBackgroundService(
     IServiceScopeFactory scopes,
-    INotificationDelivery delivery,
     ILogger<ReservationBackgroundService> logger) : BackgroundService
 {
     private const int MaxAttempts = 5;
@@ -20,20 +19,35 @@ public class ReservationBackgroundService(
             {
                 using var scope = scopes.CreateScope();
                 var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                // Resolve the delivery transport inside the scope so an SMTP adapter can use the
+                // scoped DbContext to look up the recipient; the worker itself stays transport-agnostic.
+                var delivery = scope.ServiceProvider.GetRequiredService<INotificationDelivery>();
                 var now = DateTime.UtcNow;
 
-                // Expire blocked holds once departure is within 14 days and release their seats.
+                // Expire blocked holds once the journey's first departure is within 14 days and
+                // release their seats. A round-trip / connecting hold is a single unit: every leg
+                // sharing an ItineraryId expires together (governed by the earliest leg) so a
+                // journey can never be left half-held with seats stranded on one direction.
                 var candidates = await db.Bookings.Include(x => x.Flight)
                     .Where(x => x.BookingType == BookingType.Blocked && x.BookingStatus == BookingStatus.Active)
                     .ToListAsync(stoppingToken);
-                var blocked = candidates.Where(x => x.Flight.Departure <= now.AddDays(14)).ToList();
-                foreach (var b in blocked)
+                var groups = candidates
+                    .GroupBy(x => x.ItineraryId ?? -x.BookingId)
+                    .Select(g => g.ToList())
+                    .ToList();
+                foreach (var group in groups)
                 {
-                    b.BookingStatus = BookingStatus.Cancelled;
-                    b.CancellationNumber ??= $"CAN-{now:HHmmssfff}";
-                    b.UpdatedAt = now;
-                    // Release seats back to the cabin actually purchased (Business holds release Business seats).
-                    FareCalculator.AdjustSeats(b.Flight, b.SeatClassId, b.PassengerCount);
+                    var earliestDeparture = group.Min(x => x.Flight.Departure);
+                    if (earliestDeparture > now.AddDays(14)) continue;
+                    var cancellationNumber = $"CAN-{now:HHmmssfff}-{group[0].BookingId}";
+                    foreach (var b in group)
+                    {
+                        b.BookingStatus = BookingStatus.Cancelled;
+                        b.CancellationNumber ??= cancellationNumber;
+                        b.UpdatedAt = now;
+                        // Release seats back to the cabin actually purchased (Business holds release Business seats).
+                        FareCalculator.AdjustSeats(b.Flight, b.SeatClassId, b.PassengerCount);
+                    }
                 }
 
                 // Deliver due notifications; failed attempts are retried with linear backoff.

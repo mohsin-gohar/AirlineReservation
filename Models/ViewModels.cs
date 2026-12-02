@@ -62,6 +62,13 @@ public class RegisterViewModel
     [Required, StringLength(100, MinimumLength = 8), DataType(DataType.Password)] public string Password { get; set; } = string.Empty;
     [Required] public string FirstName { get; set; } = string.Empty;
     [Required] public string LastName { get; set; } = string.Empty;
+    // Aptech registration fields (Section 3.1): address, phone, gender, age and a preferred
+    // payment method. The raw card number is never persisted — only a masked reference is stored.
+    [StringLength(250)] public string? Address { get; set; }
+    [Phone, StringLength(25)] public string? Phone { get; set; }
+    [StringLength(20)] public string? Gender { get; set; }
+    [Range(0, 120)] public int? Age { get; set; }
+    [StringLength(50)] public string? PreferredPaymentMethod { get; set; }
 }
 
 public class ProfileEditViewModel

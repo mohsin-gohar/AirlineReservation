@@ -62,7 +62,14 @@ namespace AirlineReservation.Extensions
                     throw new InvalidOperationException("Notifications:Provider must configure a real notification provider in Production (logging is not production).");
             }
             services.AddSingleton<IPaymentGateway, SandboxPaymentGateway>();
-            services.AddSingleton<INotificationDelivery, LoggingNotificationDelivery>();
+            // Notification transport: use a real SMTP adapter when configured, otherwise a clearly
+            // identified development preview/log adapter (which never claims a real email was sent).
+            var smtpHost = configuration["Notifications:Smtp:Host"];
+            var notificationsProvider = configuration["Notifications:Provider"];
+            if (string.Equals(notificationsProvider, "smtp", StringComparison.OrdinalIgnoreCase) || !string.IsNullOrWhiteSpace(smtpHost))
+                services.AddScoped<INotificationDelivery, SmtpNotificationDelivery>();
+            else
+                services.AddScoped<INotificationDelivery, LoggingNotificationDelivery>();
             services.AddHostedService<ReservationBackgroundService>();
             services.AddHostedService<DbInitializer>();
 

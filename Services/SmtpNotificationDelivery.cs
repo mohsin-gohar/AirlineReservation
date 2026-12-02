@@ -1,0 +1,79 @@
+using System.Net;
+using System.Net.Mail;
+using AirlineReservation.Data;
+using AirlineReservation.Models;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+
+namespace AirlineReservation.Services;
+
+/// <summary>
+/// Real SMTP email transport behind <see cref="INotificationDelivery"/>. Enabled only when
+/// <c>Notifications:Provider</c> is "smtp" (or SMTP credentials are configured). It resolves the
+/// recipient and booking reference from the database so the worker stays transport-agnostic.
+/// Delivery failures are surfaced to the worker's retry/idempotency loop unchanged.
+/// </summary>
+public sealed class SmtpNotificationDelivery(
+    ApplicationDbContext db,
+    IConfiguration configuration,
+    ILogger<SmtpNotificationDelivery> logger) : INotificationDelivery
+{
+    public async Task<NotificationDeliveryResult> SendAsync(Notification notification, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        try
+        {
+            var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(x => x.UserId == notification.UserId, ct);
+            var recipient = user?.Email;
+            if (string.IsNullOrWhiteSpace(recipient))
+                return new NotificationDeliveryResult(false, "Recipient email address is missing.");
+
+            var bookingRef = notification.Booking?.ConfirmationNumber
+                ?? notification.Booking?.BlockingNumber
+                ?? notification.BookingId.ToString();
+
+            var (subject, body) = BuildMessage(notification, bookingRef, user);
+            await SendEmailAsync(recipient, subject, body, ct);
+            return new NotificationDeliveryResult(true, null);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "SMTP delivery failed for notification {NotificationId}.", notification.NotificationId);
+            return new NotificationDeliveryResult(false, ex.Message);
+        }
+    }
+
+    private async Task SendEmailAsync(string recipient, string subject, string body, CancellationToken ct)
+    {
+        var host = configuration["Notifications:Smtp:Host"];
+        var port = int.TryParse(configuration["Notifications:Smtp:Port"], out var p) ? p : 587;
+        var user = configuration["Notifications:Smtp:User"];
+        var pass = configuration["Notifications:Smtp:Password"];
+        var from = configuration["Notifications:Smtp:From"] ?? user ?? "no-reply@skypulse.local";
+        var enableSsl = !string.Equals(configuration["Notifications:Smtp:EnableSsl"], "false", StringComparison.OrdinalIgnoreCase);
+
+        using var client = new SmtpClient(host, port) { EnableSsl = enableSsl };
+        if (!string.IsNullOrWhiteSpace(user))
+            client.Credentials = new NetworkCredential(user, pass);
+
+        using var message = new MailMessage(from, recipient, subject, body);
+        await client.SendMailAsync(message, ct);
+    }
+
+    private static (string Subject, string Body) BuildMessage(Notification n, string bookingRef, User? user)
+    {
+        var name = user is null ? "Guest" : $"{user.FirstName} {user.LastName}";
+        return n.Type switch
+        {
+            NotificationType.BlockingReminder => (
+                $"SkyPulse fare hold reminder — booking {bookingRef}",
+                $"Hi {name},\n\nYour blocked fare for booking {bookingRef} must be confirmed before the hold expires. Visit your bookings to confirm and secure your seats.\n\n— SkyPulse Airlines"),
+            NotificationType.ScheduleChange => (
+                $"SkyPulse schedule change — booking {bookingRef}",
+                $"Hi {name},\n\nYour flight schedule for booking {bookingRef} has changed. Please review your updated itinerary and boarding pass in your bookings.\n\n— SkyPulse Airlines"),
+            _ => (
+                $"SkyPulse e-ticket confirmation — booking {bookingRef}",
+                $"Hi {name},\n\nYour booking {bookingRef} is confirmed. Your e-ticket and itinerary are available in your bookings.\n\n— SkyPulse Airlines")
+        };
+    }
+}

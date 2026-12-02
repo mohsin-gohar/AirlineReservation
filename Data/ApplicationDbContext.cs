@@ -27,7 +27,10 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<User>().HasIndex(x => x.Email).IsUnique();
-        modelBuilder.Entity<City>().HasIndex(x => x.CityName).IsUnique();
+        // City names are NOT globally unique: the same name can exist in different states/regions
+        // (e.g. "Springfield"). Identity is the CityId; a non-unique index keeps lookups fast while
+        // ambiguity is resolved by the search UI (state/region + id selection).
+        modelBuilder.Entity<City>().HasIndex(x => x.CityName);
         modelBuilder.Entity<Flight>().HasIndex(x => x.FlightNumber).IsUnique();
         modelBuilder.Entity<Booking>().HasIndex(x => x.BlockingNumber).IsUnique().HasFilter("[BlockingNumber] IS NOT NULL");
         modelBuilder.Entity<Booking>().HasIndex(x => x.ConfirmationNumber).IsUnique().HasFilter("[ConfirmationNumber] IS NOT NULL");
@@ -81,8 +84,15 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         modelBuilder.Entity<NewsletterSubscription>().Property(x => x.SubscribedAt).IsRequired();
 
         modelBuilder.Entity<City>().HasData(
-            new City { CityId = 1, CityName = "New York" }, new City { CityId = 2, CityName = "Los Angeles" },
-            new City { CityId = 3, CityName = "Chicago" }, new City { CityId = 4, CityName = "Miami" });
+            new City { CityId = 1, CityName = "New York", StateOrRegion = "New York", Country = "USA" },
+            new City { CityId = 2, CityName = "Los Angeles", StateOrRegion = "California", Country = "USA" },
+            new City { CityId = 3, CityName = "Chicago", StateOrRegion = "Illinois", Country = "USA" },
+            new City { CityId = 4, CityName = "Miami", StateOrRegion = "Florida", Country = "USA" },
+            // Duplicate city name in a different region — ambiguity handling scenario (FR-04).
+            new City { CityId = 5, CityName = "Springfield", StateOrRegion = "Illinois", Country = "USA" },
+            new City { CityId = 6, CityName = "Springfield", StateOrRegion = "Massachusetts", Country = "USA" },
+            // Unserviced city with a nearest serviced city + distance — fallback scenario (FR-05).
+            new City { CityId = 7, CityName = "Lahore", StateOrRegion = "Punjab", Country = "Pakistan", NearestServicedCityId = 1, DistanceToNearestServicedCity = 320m });
         modelBuilder.Entity<User>().HasData(new User { UserId = 1, Email = "demo@example.com", Password = "ChangeMe123!", FirstName = "Demo", LastName = "Traveler", SkyMiles = 2500, Role = UserRole.Admin, CreatedAt = SeedDate, UpdatedAt = SeedDate });
         modelBuilder.Entity<Airport>().HasData(
             new Airport { AirportId = 1, Code = "JFK", Name = "John F. Kennedy International", CityId = 1 },
@@ -95,7 +105,9 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             new Flight { FlightId = 3, FlightNumber = "AR303", OriginCityId = 1, DestinationCityId = 3, OriginAirportId = 1, DestinationAirportId = 3, DepartureDate = new DateTime(2026, 9, 25), DepartureTime = new TimeSpan(7, 30, 0), ArrivalTime = new TimeSpan(9, 5, 0), Duration = "1h 35m", EconomySeats = 140, BusinessSeats = 12, TicketPrice = 189.50m, FlightStatus = FlightStatus.Scheduled },
             new Flight { FlightId = 4, FlightNumber = "AR404", OriginCityId = 3, DestinationCityId = 1, OriginAirportId = 3, DestinationAirportId = 1, DepartureDate = new DateTime(2026, 9, 26), DepartureTime = new TimeSpan(18, 0, 0), ArrivalTime = new TimeSpan(19, 40, 0), Duration = "1h 40m", EconomySeats = 140, BusinessSeats = 12, TicketPrice = 179.00m, FlightStatus = FlightStatus.Scheduled },
             new Flight { FlightId = 5, FlightNumber = "AR505", OriginCityId = 4, DestinationCityId = 1, OriginAirportId = 4, DestinationAirportId = 1, DepartureDate = new DateTime(2026, 10, 2), DepartureTime = new TimeSpan(6, 45, 0), ArrivalTime = new TimeSpan(9, 45, 0), Duration = "3h 00m", EconomySeats = 160, BusinessSeats = 18, TicketPrice = 215.75m, FlightStatus = FlightStatus.Scheduled },
-            new Flight { FlightId = 6, FlightNumber = "AR606", OriginCityId = 1, DestinationCityId = 4, OriginAirportId = 1, DestinationAirportId = 4, DepartureDate = new DateTime(2026, 10, 5), DepartureTime = new TimeSpan(10, 15, 0), ArrivalTime = new TimeSpan(13, 30, 0), Duration = "3h 15m", EconomySeats = 160, BusinessSeats = 18, TicketPrice = 229.99m, FlightStatus = FlightStatus.Scheduled });
+            new Flight { FlightId = 6, FlightNumber = "AR606", OriginCityId = 1, DestinationCityId = 4, OriginAirportId = 1, DestinationAirportId = 4, DepartureDate = new DateTime(2026, 10, 5), DepartureTime = new TimeSpan(10, 15, 0), ArrivalTime = new TimeSpan(13, 30, 0), Duration = "3h 15m", EconomySeats = 160, BusinessSeats = 18, TicketPrice = 229.99m, FlightStatus = FlightStatus.Scheduled },
+            // Overnight / midnight-crossing flight: departs 23:30, arrives 02:00 the next day.
+            new Flight { FlightId = 7, FlightNumber = "AR707", OriginCityId = 1, DestinationCityId = 2, OriginAirportId = 1, DestinationAirportId = 2, DepartureDate = new DateTime(2026, 10, 8), DepartureTime = new TimeSpan(23, 30, 0), ArrivalTime = new TimeSpan(2, 0, 0), Duration = "6h 30m", EconomySeats = 140, BusinessSeats = 14, TicketPrice = 349.99m, FlightStatus = FlightStatus.Scheduled });
         modelBuilder.Entity<SeatClass>().HasData(
             new SeatClass { SeatClassId = 1, Name = "Economy" },
             new SeatClass { SeatClassId = 2, Name = "Business" });
@@ -105,7 +117,8 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             new FlightSchedule { FlightScheduleId = 3, FlightId = 3, DepartureDate = new DateTime(2026, 9, 25), AvailableEconomySeats = 140, AvailableBusinessSeats = 12, Status = FlightStatus.Scheduled },
             new FlightSchedule { FlightScheduleId = 4, FlightId = 4, DepartureDate = new DateTime(2026, 9, 26), AvailableEconomySeats = 140, AvailableBusinessSeats = 12, Status = FlightStatus.Scheduled },
             new FlightSchedule { FlightScheduleId = 5, FlightId = 5, DepartureDate = new DateTime(2026, 10, 2), AvailableEconomySeats = 160, AvailableBusinessSeats = 18, Status = FlightStatus.Scheduled },
-            new FlightSchedule { FlightScheduleId = 6, FlightId = 6, DepartureDate = new DateTime(2026, 10, 5), AvailableEconomySeats = 160, AvailableBusinessSeats = 18, Status = FlightStatus.Scheduled });
+            new FlightSchedule { FlightScheduleId = 6, FlightId = 6, DepartureDate = new DateTime(2026, 10, 5), AvailableEconomySeats = 160, AvailableBusinessSeats = 18, Status = FlightStatus.Scheduled },
+            new FlightSchedule { FlightScheduleId = 7, FlightId = 7, DepartureDate = new DateTime(2026, 10, 8), AvailableEconomySeats = 140, AvailableBusinessSeats = 14, Status = FlightStatus.Scheduled });
         modelBuilder.Entity<AirlineReservation.Models.Route>().HasData(
             new AirlineReservation.Models.Route { RouteId = 1, OriginCityId = 1, DestinationCityId = 4, IntermediateStops = "Los Angeles", FlightIds = "1,2", TotalDuration = "3h 15m + 4h 30m (connection)" });
         modelBuilder.Entity<FlightFare>().HasData(
@@ -120,7 +133,9 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             new FlightFare { FlightFareId = 9, FlightScheduleId = 5, SeatClassId = 1, BasePrice = 215.75m, CurrentPrice = 215.75m },
             new FlightFare { FlightFareId = 10, FlightScheduleId = 5, SeatClassId = 2, BasePrice = 429.00m, CurrentPrice = 429.00m },
             new FlightFare { FlightFareId = 11, FlightScheduleId = 6, SeatClassId = 1, BasePrice = 229.99m, CurrentPrice = 229.99m },
-            new FlightFare { FlightFareId = 12, FlightScheduleId = 6, SeatClassId = 2, BasePrice = 459.00m, CurrentPrice = 459.00m });
+            new FlightFare { FlightFareId = 12, FlightScheduleId = 6, SeatClassId = 2, BasePrice = 459.00m, CurrentPrice = 459.00m },
+            new FlightFare { FlightFareId = 13, FlightScheduleId = 7, SeatClassId = 1, BasePrice = 349.99m, CurrentPrice = 349.99m },
+            new FlightFare { FlightFareId = 14, FlightScheduleId = 7, SeatClassId = 2, BasePrice = 699.99m, CurrentPrice = 699.99m });
         modelBuilder.Entity<CancellationRule>().HasData(
             new CancellationRule { CancellationRuleId = 1, MinimumDaysBeforeDeparture = 14, MaximumDaysBeforeDeparture = null, RefundPercentage = 100 },
             new CancellationRule { CancellationRuleId = 2, MinimumDaysBeforeDeparture = 7, MaximumDaysBeforeDeparture = 13, RefundPercentage = 75 },

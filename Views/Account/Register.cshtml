@@ -37,11 +37,46 @@
                         <input asp-for="Email" class="input" type="email" autocomplete="email" placeholder="you@example.com" />
                         <span asp-validation-for="Email" class="text-danger"></span>
                     </div>
+                    <div class="input-group" style="margin-bottom:16px">
+                        <div class="field" style="flex:1">
+                            <label asp-for="Phone">Phone</label>
+                            <input asp-for="Phone" class="input" type="tel" autocomplete="tel" placeholder="+1 555 0100" />
+                            <span asp-validation-for="Phone" class="text-danger"></span>
+                        </div>
+                        <div class="field" style="flex:1">
+                            <label asp-for="Gender">Gender</label>
+                            <select asp-for="Gender" class="input">
+                                <option value="">Prefer not to say</option>
+                                <option value="Female">Female</option>
+                                <option value="Male">Male</option>
+                                <option value="Other">Other</option>
+                            </select>
+                            <span asp-validation-for="Gender" class="text-danger"></span>
+                        </div>
+                    </div>
+                    <div class="input-group" style="margin-bottom:16px">
+                        <div class="field" style="flex:1">
+                            <label asp-for="Age">Age</label>
+                            <input asp-for="Age" class="input" type="number" min="0" max="120" />
+                            <span asp-validation-for="Age" class="text-danger"></span>
+                        </div>
+                        <div class="field" style="flex:2">
+                            <label asp-for="PreferredPaymentMethod">Preferred payment method</label>
+                            <input asp-for="PreferredPaymentMethod" class="input" placeholder="Card ending 4242 (masked on save)" />
+                            <span asp-validation-for="PreferredPaymentMethod" class="text-danger"></span>
+                        </div>
+                    </div>
+                    <div class="field" style="margin-bottom:16px">
+                        <label asp-for="Address">Address</label>
+                        <input asp-for="Address" class="input" autocomplete="street-address" placeholder="Street, city, postal code" />
+                        <span asp-validation-for="Address" class="text-danger"></span>
+                    </div>
                     <div class="field" style="margin-bottom:20px">
                         <label asp-for="Password">Password</label>
                         <input asp-for="Password" class="input" type="password" autocomplete="new-password" placeholder="Minimum 8 characters" />
                         <span asp-validation-for="Password" class="text-danger"></span>
                     </div>
+                    <p class="hint mb-2">New accounts start with 0 SkyMiles. Your preferred payment method is stored masked — we never keep raw card numbers.</p>
                     <button class="btn btn-primary" type="submit" style="width:100%">Create account</button>
                 </form>
             </div>

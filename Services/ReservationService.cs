@@ -183,15 +183,18 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
         var charged = await db.Payments.Where(x => group.Select(g => g.BookingId).Contains(x.BookingId) && x.TransactionType == PaymentTransactionType.Charge && x.Status == PaymentStatus.Completed).SumAsync(x => x.Amount, ct);
         var previouslyRefunded = await db.Payments.Where(x => group.Select(g => g.BookingId).Contains(x.BookingId) && x.TransactionType == PaymentTransactionType.Refund && x.Status == PaymentStatus.Completed).SumAsync(x => x.Amount, ct);
         var netCharged = Math.Max(0m, charged - previouslyRefunded);
-        var groupTotal = group.Sum(x => x.TotalPrice);
         var isConfirmed = group.All(x => x.BookingType == BookingType.Confirmed);
         // Use the earliest departure to pick the governing cancellation rule for the journey.
         var earliestDeparture = group.Min(x => x.Flight.Departure);
         var days = (earliestDeparture - DateTime.Now).TotalDays;
         var rule = await db.CancellationRules.Where(x => days >= x.MinimumDaysBeforeDeparture && (x.MaximumDaysBeforeDeparture == null || days <= x.MaximumDaysBeforeDeparture)).OrderByDescending(x => x.MinimumDaysBeforeDeparture).FirstOrDefaultAsync(ct);
+        // Refund is a percentage of the amount ACTUALLY charged for the whole journey (netCharged),
+        // never of the sum of the per-leg TotalPrice values. For a round trip the return leg's
+        // TotalPrice is already a subset of the single combined charge on the onward leg, so summing
+        // the legs would double-count the return fare and over-refund under partial policies.
         // Blocked tickets were never paid for — nothing to refund.
         var refund = isConfirmed
-            ? Math.Min(netCharged, groupTotal * (rule?.RefundPercentage ?? 0) / 100m)
+            ? Math.Min(netCharged, netCharged * (rule?.RefundPercentage ?? 0) / 100m)
             : 0m;
         PaymentResult? refundResult = null;
         // The charge (and therefore the refund) is recorded against the onward/primary leg.
@@ -210,9 +213,13 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
             b.UpdatedAt = DateTime.UtcNow;
             FareCalculator.AdjustSeats(b.Flight, b.SeatClassId, b.PassengerCount);
         }
-        if (isConfirmed && refund > 0m && groupTotal > 0m)
+        if (isConfirmed && refund > 0m && netCharged > 0m)
         {
-            var milesToReverse = (int)Math.Round(groupTotal * (refund / groupTotal), MidpointRounding.AwayFromZero);
+            // Reverse SkyMiles in proportion to the value actually refunded against the amount
+            // actually charged (1 mile per currency unit earned at purchase). Using netCharged as the
+            // base keeps the reversal proportional for both one-way and round-trip journeys and
+            // avoids the inflated per-leg sum that would over-reverse miles.
+            var milesToReverse = (int)Math.Round(netCharged * (refund / netCharged), MidpointRounding.AwayFromZero);
             await DeductMilesAsync(userId, primary, milesToReverse, ct);
         }
         // Record the policy refund so admin revenue/refund reports stay accurate.
@@ -263,6 +270,6 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
     public Task<string> NewBlockingNumberAsync(CancellationToken ct = default) => NumberAsync("BLK", ct);
     public Task<string> NewCancellationNumberAsync(CancellationToken ct = default) => NumberAsync("CAN", ct);
 
-    private static string Mask(string? card) => string.IsNullOrWhiteSpace(card) || card.Length < 4 ? "****" : $"****{card[^4..]}";
+    private static string Mask(string? card) => PaymentMask.Mask(card);
     private static string CabinName(int seatClassId) => seatClassId == FareCalculator.BusinessSeatClassId ? "business" : "economy";
 }

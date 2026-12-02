@@ -53,7 +53,24 @@
 - [ ] Each FR mapped to concrete controller/service/view file paths.
 - [ ] Acceptance criteria defined per FR.
 
-
 ## Phase 13 (2026-12-02)
-See AUDIT/PHASE_13_REMEDIATION_REPORT.md. Branch epair/phase-13-production-hardening. Build 0/0, 19/19. Premium-blue palette; CF-002 open (return disabled); CF-003 partly; CF-001/004; UI-012; real SQL/E2E/real-device/security review not verified. NOT production-ready; not pushed.
+See AUDIT/PHASE_13_REMEDIATION_REPORT.md. Branch 
+epair/phase-13-production-hardening. Build 0/0, 19/19. Premium-blue palette; CF-002 open (return disabled); CF-003 partly; CF-001/004; UI-012; real SQL/E2E/real-device/security review not verified. NOT production-ready; not pushed.
+
+## Phase 17 (2026-12-02) — Aptech compliance
+Branch `submission/aptech-compliance-final` (from `submission/aptech-final` @ c2b7d0a). Build 0/0; **33/33 tests**.
+
+| FR | Change | Evidence |
+|---|---|---|
+| FR-02 | Registration collects all fields; SkyMiles=0; payment masked | `AccountController.Register`, `RegisterViewModel`, `Phase17ComplianceTests.Register_*` |
+| FR-04 | Duplicate city names allowed (unique index dropped) + migration | `ApplicationDbContext`, `Phase17ComplianceSchema`, `Search_DuplicateCityNames*` |
+| FR-05 | Serviced = scheduled/future only; nearest-city fallback | `FlightSearchService.ServicedCityIdsAsync`, `Search_ServicedCities*` |
+| FR-06 | Stopover shows city NAME; connecting search date-bounded | `FlightSearchService.BuildItineraryAsync`, `Search_StopoverShowsCityNameNotId` |
+| FR-08/09 | Single-date search no longer leaks next-day; inclusive range end | `Search_SingleDate_*`, `Search_RangeEndIsInclusive` |
+| FR-12 | Round-trip refund = % of actual charge (no double count); SkyMiles proportional | `ReservationService.CancelAsync`, `RoundTrip_PartialRefund_*`, `RoundTrip_ZeroRefundPolicy_*` |
+| FR-15 | Whole-itinerary hold expiry (grouped by ItineraryId) | `ReservationBackgroundService` |
+| Reschedule | Blocked tickets rejected | `BookingController.Reschedule` |
+| Notifications | Real SMTP adapter + clearly-marked preview/log adapter | `SmtpNotificationDelivery`, `LoggingNotificationDelivery` |
+
+**Not executed (honest):** SQL Server migration run, CI/PR, real SMTP delivery, browser/device E2E. Extended cabin classes (First/Club/smoking) and normalized connecting-booking legs remain gaps (see SUBMISSION/13-Final-Checklist.md).
 

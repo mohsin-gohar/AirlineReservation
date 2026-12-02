@@ -42,11 +42,16 @@ public class FlightSearchService(ApplicationDbContext db)
             .ToListAsync();
     }
 
-    /// <summary>Returns the distinct cities that currently have operational flights.</summary>
+    /// <summary>Returns the distinct cities that currently have operational (scheduled, future) flights.</summary>
     public async Task<List<int>> ServicedCityIdsAsync()
     {
-        var origins = await db.Flights.AsNoTracking().Select(x => x.OriginCityId).Distinct().ToListAsync();
-        var destinations = await db.Flights.AsNoTracking().Select(x => x.DestinationCityId).Distinct().ToListAsync();
+        // "Serviced" means an operational scheduled flight on or after today — a city whose only
+        // flights are cancelled/completed or already in the past is NOT serviced.
+        var today = DateTime.Today;
+        var operational = db.Flights.AsNoTracking()
+            .Where(x => x.FlightStatus == FlightStatus.Scheduled && x.DepartureDate.Date >= today);
+        var origins = await operational.Select(x => x.OriginCityId).Distinct().ToListAsync();
+        var destinations = await operational.Select(x => x.DestinationCityId).Distinct().ToListAsync();
         return origins.Concat(destinations).Distinct().ToList();
     }
 
@@ -68,17 +73,26 @@ public class FlightSearchService(ApplicationDbContext db)
     /// <summary>Searches all operational itineraries (direct + connecting) for a city pair and date window.</summary>
     public async Task<List<FlightItinerary>> SearchAsync(int originCityId, int destinationCityId, DateTime departure, DateTime? rangeEnd, int seatClassId, int travelers, int adults, int children, int seniors, CancellationToken ct = default)
     {
-        var end = rangeEnd ?? departure.AddDays(1);
+        // Single-date search (no range) must be bounded to the departure DAY only — previously the
+        // window was widened to departure+1 and the time filter to end+1, which leaked next-day
+        // flights into a single-date result. The range end is INCLUSIVE of its whole day.
+        var startDay = departure.Date;
+        var endDay = (rangeEnd ?? departure).Date;
+        var upperExclusive = endDay.AddDays(1); // exclusive upper bound covering the whole end day
+
         var legs = await db.Flights.AsNoTracking()
             .Where(x => x.FlightStatus == FlightStatus.Scheduled
-                        && x.DepartureDate.Date >= departure.Date
-                        && x.DepartureDate.Date <= end.Date)
+                        && x.DepartureDate.Date >= startDay
+                        && x.DepartureDate.Date <= endDay)
             .ToListAsync(ct);
+        // Resolve city names once for stopover display (avoids per-leg Include and keeps the
+        // query provider-agnostic across SQL Server and the in-memory test provider).
+        var cityNames = await db.Cities.AsNoTracking().ToDictionaryAsync(x => x.CityId, x => x.CityName, ct);
 
         var usable = legs
             .Where(x => SeatsAvailable(x, seatClassId, travelers))
             .Where(x => (x.DepartureDate.Date + x.DepartureTime) >= departure)
-            .Where(x => (x.DepartureDate.Date + x.DepartureTime) <= end.AddDays(1))
+            .Where(x => (x.DepartureDate.Date + x.DepartureTime) < upperExclusive)
             .ToList();
 
         var results = new List<FlightItinerary>();
@@ -86,7 +100,7 @@ public class FlightSearchService(ApplicationDbContext db)
         foreach (var leg in usable.Where(x => x.OriginCityId == originCityId).OrderBy(x => x.DepartureDate).ThenBy(x => x.DepartureTime))
         {
             var path = new List<Flight> { leg };
-            if (leg.DestinationCityId == destinationCityId) results.Add(await BuildItineraryAsync(path, seatClassId, travelers, adults, children, seniors, ct));
+            if (leg.DestinationCityId == destinationCityId) results.Add(await BuildItineraryAsync(path, cityNames, seatClassId, travelers, adults, children, seniors, ct));
             else queue.Enqueue(path);
         }
 
@@ -107,7 +121,7 @@ public class FlightSearchService(ApplicationDbContext db)
             {
                 if (path.Count >= MaxJourneyLegs) continue;
                 var newPath = new List<Flight>(path) { next };
-                if (next.DestinationCityId == destinationCityId) results.Add(await BuildItineraryAsync(newPath, seatClassId, travelers, adults, children, seniors, ct));
+                if (next.DestinationCityId == destinationCityId) results.Add(await BuildItineraryAsync(newPath, cityNames, seatClassId, travelers, adults, children, seniors, ct));
                 else queue.Enqueue(newPath);
             }
         }
@@ -116,7 +130,7 @@ public class FlightSearchService(ApplicationDbContext db)
             .OrderBy(x => x.TotalPrice).ThenBy(x => x.TotalDuration).ToList();
     }
 
-    private async Task<FlightItinerary> BuildItineraryAsync(List<Flight> legs, int seatClassId, int travelers, int adults, int children, int seniors, CancellationToken ct = default)
+    private async Task<FlightItinerary> BuildItineraryAsync(List<Flight> legs, Dictionary<int, string> cityNames, int seatClassId, int travelers, int adults, int children, int seniors, CancellationToken ct = default)
     {
         var itinerary = new FlightItinerary
         {
@@ -134,7 +148,8 @@ public class FlightSearchService(ApplicationDbContext db)
             itinerary.Legs.Add(new FlightLeg
             {
                 Flight = leg,
-                StopoverCity = i > 0 ? leg.OriginCityId.ToString() : null,
+                // Show the real stopover city NAME (not the numeric id) for connecting legs.
+                StopoverCity = i > 0 ? (cityNames.TryGetValue(leg.OriginCityId, out var name) ? name : leg.OriginCityId.ToString()) : null,
                 StopoverMinutes = i > 0 ? (int)(leg.Departure - (legs[i - 1].DepartureDate.Date + legs[i - 1].ArrivalTime)).TotalMinutes : 0
             });
             pricePerTraveler += await GetFareAsync(leg, seatClassId, ct);

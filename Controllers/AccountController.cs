@@ -11,13 +11,30 @@ public class AccountController(ApplicationDbContext db, IPasswordHasher<User> ha
     {
         if (!ModelState.IsValid) return View(model);
         if (await db.Users.AnyAsync(x => x.Email == model.Email)) { ModelState.AddModelError("Email", "Email is already registered."); return View(model); }
-        var user = new User { Email = model.Email, FirstName = model.FirstName, LastName = model.LastName };
+        var user = new User
+        {
+            Email = model.Email.Trim(),
+            FirstName = model.FirstName.Trim(),
+            LastName = model.LastName.Trim(),
+            Address = model.Address?.Trim(),
+            PhoneNumber = model.Phone?.Trim(),
+            Gender = model.Gender?.Trim(),
+            Age = model.Age,
+            // Never persist a raw card number: store only a masked preferred-payment reference.
+            PreferredCreditCard = MaskPayment(model.PreferredPaymentMethod),
+            SkyMiles = 0, // Aptech: new accounts start with zero SkyMiles.
+            Role = UserRole.RegisteredUser
+        };
         user.PasswordHash = hasher.HashPassword(user, model.Password);
         db.Users.Add(user);
         await db.SaveChangesAsync();
         StartSession(user);
         return RedirectToAction("Index", "Home");
     }
+
+    // Masks a preferred payment method/card so only the last four digits are retained for the demo.
+    private static string? MaskPayment(string? raw) =>
+        string.IsNullOrWhiteSpace(raw) ? null : Services.PaymentMask.Mask(raw);
     public IActionResult Login() => View();
     [HttpPost, ValidateAntiForgeryToken] public async Task<IActionResult> Login(string email, string password)
     {

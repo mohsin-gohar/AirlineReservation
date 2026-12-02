@@ -45,6 +45,11 @@ secrets.json
 *.key
 *.pfx
 
+## Local database files
+*.mdf
+*.ldf
+App_Data/
+
 ## Test results / coverage
 TestResults/
 **/TestResults/
