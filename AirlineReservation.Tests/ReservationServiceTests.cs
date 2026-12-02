@@ -41,6 +41,14 @@ public class ReservationServiceTests
         BookingDate = DateTime.UtcNow, DepartureDate = departure
     };
 
+    // Return leg: a later flight on the reverse city pair so the journey is chronologically valid.
+    private static Flight ReturnFlight(DateTime departure) => new()
+    {
+        FlightId = 2, FlightNumber = "AR002", OriginCityId = 2, DestinationCityId = 1,
+        DepartureDate = departure, DepartureTime = new TimeSpan(16, 0, 0), ArrivalTime = new TimeSpan(18, 0, 0),
+        Duration = "2h 00m", EconomySeats = 100, BusinessSeats = 10, TicketPrice = 400m
+    };
+
     [Fact]
     public async Task CreateAsync_BooksSelectedCabinAndPersistsBookingContext()
     {
@@ -144,5 +152,91 @@ public class ReservationServiceTests
         Assert.Equal(125m, result.Refund);
         Assert.Equal(875, (await db.Users.SingleAsync()).SkyMiles);
         Assert.Equal(-125, (await db.SkyMilesTransactions.SingleAsync()).MilesChange);
+    }
+
+    [Fact]
+    public async Task CreateAsync_RoundTrip_PersistsBothLegsSharesItineraryAndDebitsBothFlights()
+    {
+        var onward = DateTime.Today.AddDays(30);
+        var back = onward.AddDays(7);
+        await using var db = CreateDb(User(), Flight(onward), ReturnFlight(back));
+        var service = CreateService(db);
+        var request = new BookingRequest
+        {
+            FlightId = 1,
+            ReturnFlightId = 2,
+            NumberOfAdults = 1,
+            SeatClassId = 1,
+            TripType = TripType.RoundTrip,
+            IdempotencyKey = Guid.NewGuid().ToString("N"),
+            Passengers = { new PassengerInput { FirstName = "Ada", LastName = "Lovelace" } }
+        };
+
+        var result = await service.CreateAsync(1, request, block: false);
+
+        Assert.True(result.Success);
+        // Two bookings persisted, sharing one itinerary.
+        var bookings = await db.Bookings.Include(x => x.Itinerary).ToListAsync();
+        Assert.Equal(2, bookings.Count);
+        Assert.All(bookings, b => Assert.NotNull(b.ItineraryId));
+        Assert.Single(bookings.Select(b => b.ItineraryId).Distinct());
+        // Itinerary row records both leg ids.
+        var itinerary = await db.Itineraries.SingleAsync();
+        Assert.Equal("1", itinerary.OnwardLegIds);
+        Assert.Equal("2", itinerary.ReturnLegIds);
+        Assert.Equal(TripType.RoundTrip, itinerary.TripType);
+        // Only the primary carries the (unique) confirmation reference.
+        Assert.Single(bookings.Where(b => b.ConfirmationNumber != null));
+        // Seats decremented on BOTH flights.
+        Assert.Equal(99, (await db.Flights.SingleAsync(x => x.FlightId == 1)).EconomySeats);
+        Assert.Equal(99, (await db.Flights.SingleAsync(x => x.FlightId == 2)).EconomySeats);
+        // Combined charge = (onward 500 + return 400) with 21-day advance discount 10% => 810.
+        Assert.Equal(810m, result.Booking!.TotalPrice);
+    }
+
+    [Fact]
+    public async Task CreateAsync_RoundTrip_RejectsReturnThatDepartsBeforeOnward()
+    {
+        var onward = DateTime.Today.AddDays(30);
+        var back = onward.AddDays(-7); // return before onward — invalid
+        await using var db = CreateDb(User(), Flight(onward), ReturnFlight(back));
+        var service = CreateService(db);
+        var request = new BookingRequest
+        {
+            FlightId = 1, ReturnFlightId = 2, NumberOfAdults = 1, SeatClassId = 1,
+            TripType = TripType.RoundTrip, IdempotencyKey = Guid.NewGuid().ToString("N"),
+            Passengers = { new PassengerInput { FirstName = "Ada", LastName = "Lovelace" } }
+        };
+
+        var result = await service.CreateAsync(1, request, block: false);
+
+        Assert.False(result.Success);
+        Assert.Empty(await db.Bookings.ToListAsync());
+    }
+
+    [Fact]
+    public async Task CancelAsync_RoundTrip_RestoresSeatsOnBothLegsAndCancelsBoth()
+    {
+        var onward = DateTime.Today.AddDays(30);
+        var back = onward.AddDays(7);
+        await using var db = CreateDb(User(), Flight(onward), ReturnFlight(back),
+            new CancellationRule { CancellationRuleId = 1, MinimumDaysBeforeDeparture = 14, RefundPercentage = 100 });
+        var service = CreateService(db);
+        var request = new BookingRequest
+        {
+            FlightId = 1, ReturnFlightId = 2, NumberOfAdults = 1, SeatClassId = 1,
+            TripType = TripType.RoundTrip, IdempotencyKey = Guid.NewGuid().ToString("N"),
+            Passengers = { new PassengerInput { FirstName = "Ada", LastName = "Lovelace" } }
+        };
+        var created = await service.CreateAsync(1, request, block: false);
+        Assert.True(created.Success);
+
+        var result = await service.CancelAsync(1, created.Booking!.BookingId);
+
+        Assert.True(result.Success);
+        // Both legs cancelled and both flights' seats restored to 100.
+        Assert.All(await db.Bookings.ToListAsync(), b => Assert.Equal(BookingStatus.Cancelled, b.BookingStatus));
+        Assert.Equal(100, (await db.Flights.SingleAsync(x => x.FlightId == 1)).EconomySeats);
+        Assert.Equal(100, (await db.Flights.SingleAsync(x => x.FlightId == 2)).EconomySeats);
     }
 }

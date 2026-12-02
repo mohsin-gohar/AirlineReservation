@@ -15,18 +15,36 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
         if (count <= 0) return (false, "At least one passenger is required.", null);
         if (block && flight.Departure <= DateTime.Now.AddDays(14)) return (false, "Tickets cannot be blocked within two weeks of departure.", null);
         if (flight.Departure <= DateTime.Now) return (false, "This flight has already departed.", null);
+
+        // Round-trip: resolve and validate the return leg up-front so both directions are priced and
+        // reserved together. A return flight equal to the onward, or one that departs before the
+        // onward, is rejected so the itinerary stays chronologically valid.
+        Flight? returnFlight = null;
+        if (request.ReturnFlightId.HasValue)
+        {
+            returnFlight = await db.Flights.SingleOrDefaultAsync(x => x.FlightId == request.ReturnFlightId.Value, ct);
+            if (returnFlight is null) return (false, "The selected return flight was not found.", null);
+            if (returnFlight.FlightId == flight.FlightId) return (false, "The return flight must differ from the onward flight.", null);
+            if (returnFlight.Departure <= flight.Departure) return (false, "The return flight must depart after the onward flight.", null);
+            if (block && returnFlight.Departure <= DateTime.Now.AddDays(14)) return (false, "The return ticket cannot be blocked within two weeks of its departure.", null);
+            if (returnFlight.Departure <= DateTime.Now) return (false, "The return flight has already departed.", null);
+        }
+
         // Normalise the cabin server-side; an unknown id falls back to Economy rather than trusting the client.
         var seatClassId = request.SeatClassId == FareCalculator.BusinessSeatClassId
             ? FareCalculator.BusinessSeatClassId
             : FareCalculator.EconomySeatClassId;
         if (!FareCalculator.SeatsAvailable(flight, seatClassId, count))
-            return (false, $"There are not enough available {CabinName(seatClassId)} seats.", null);
+            return (false, $"There are not enough available {CabinName(seatClassId)} seats on the onward flight.", null);
+        if (returnFlight is not null && !FareCalculator.SeatsAvailable(returnFlight, seatClassId, count))
+            return (false, $"There are not enough available {CabinName(seatClassId)} seats on the return flight.", null);
         // Require a name for every traveller on the manifest.
         if (request.Passengers.Count < count) return (false, "Please provide details for every passenger.", null);
 
         // Price from the same fare source the search page used, so the charged total matches the quote.
         var farePerTraveler = await FareCalculator.GetFareAsync(db, flight, seatClassId, ct);
-        var total = decimal.Round(farePerTraveler * count, 2);
+        var returnFarePerTraveler = returnFlight is not null ? await FareCalculator.GetFareAsync(db, returnFlight, seatClassId, ct) : 0m;
+        var total = decimal.Round((farePerTraveler + returnFarePerTraveler) * count, 2);
         PaymentResult? charge = null;
         if (!block)
         {
@@ -36,9 +54,34 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
             if (!charge.Success) return (false, charge.FailureReason ?? "Payment was declined.", null);
         }
 
+        // Reserve inventory on every leg before persisting so a failure cannot leave seats half-taken.
         FareCalculator.AdjustSeats(flight, seatClassId, -count);
-        var booking = new Booking { UserId = userId, FlightId = flight.FlightId, BookingType = block ? BookingType.Blocked : BookingType.Confirmed,
-            BlockingNumber = block ? await NewBlockingNumberAsync(ct) : null, ConfirmationNumber = block ? null : await NewConfirmationNumberAsync(ct),
+        if (returnFlight is not null) FareCalculator.AdjustSeats(returnFlight, seatClassId, -count);
+
+        var reference = block ? await NewBlockingNumberAsync(ct) : await NewConfirmationNumberAsync(ct);
+
+        // Round-trip: one Itinerary row owns both legs; two Booking rows share it and the reference so
+        // the whole journey is confirmed, cancelled and refunded as a single unit.
+        Itinerary? itinerary = null;
+        if (returnFlight is not null)
+        {
+            itinerary = new Itinerary
+            {
+                UserId = userId,
+                TripType = TripType.RoundTrip,
+                OnwardLegIds = flight.FlightId.ToString(),
+                ReturnLegIds = returnFlight.FlightId.ToString(),
+                Adults = request.NumberOfAdults,
+                Children = request.NumberOfChildren,
+                Seniors = request.NumberOfSeniors,
+                SeatClassId = seatClassId
+            };
+            db.Itineraries.Add(itinerary);
+        }
+
+        var booking = new Booking { UserId = userId, FlightId = flight.FlightId, Itinerary = itinerary,
+            BookingType = block ? BookingType.Blocked : BookingType.Confirmed,
+            BlockingNumber = block ? reference : null, ConfirmationNumber = block ? null : reference,
             NumberOfAdults = request.NumberOfAdults, NumberOfChildren = request.NumberOfChildren, NumberOfSeniors = request.NumberOfSeniors,
             SeatClassId = seatClassId, TotalPrice = total, BookingDate = DateTime.UtcNow, DepartureDate = flight.Departure,
             EmergencyContactName = request.EmergencyContactName, EmergencyContactPhone = request.EmergencyContactPhone };
@@ -55,9 +98,25 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
         {
             db.Notifications.Add(new Notification { UserId = userId, Booking = booking, Type = NotificationType.BlockingReminder, ScheduledSendDate = flight.Departure.ToUniversalTime().AddDays(-21) });
         }
+
+        // The return leg is a second Booking row sharing the itinerary. It carries its own leg fare
+        // for reporting but is settled by the single combined charge on the onward booking, and it
+        // leaves the reference columns null (the unique reference indexes allow nulls) so the pair
+        // is identified by ItineraryId rather than duplicating the primary's reference.
+        if (returnFlight is not null)
+        {
+            var returnBooking = new Booking { UserId = userId, FlightId = returnFlight.FlightId, Itinerary = itinerary,
+                BookingType = block ? BookingType.Blocked : BookingType.Confirmed,
+                BlockingNumber = null, ConfirmationNumber = null,
+                NumberOfAdults = request.NumberOfAdults, NumberOfChildren = request.NumberOfChildren, NumberOfSeniors = request.NumberOfSeniors,
+                SeatClassId = seatClassId, TotalPrice = decimal.Round(returnFarePerTraveler * count, 2), BookingDate = DateTime.UtcNow, DepartureDate = returnFlight.Departure,
+                EmergencyContactName = request.EmergencyContactName, EmergencyContactPhone = request.EmergencyContactPhone };
+            db.Bookings.Add(returnBooking);
+        }
+
         try
         {
-            // Single save keeps booking + payment + notification + seat decrement atomic.
+            // Single save keeps booking(s) + itinerary + payment + notification + seat decrements atomic.
             await db.SaveChangesAsync(ct);
         }
         catch (DbUpdateConcurrencyException)
@@ -70,17 +129,30 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
 
     public async Task<(bool Success, string Message)> ConfirmAsync(int userId, string blockingNumber, CancellationToken ct = default)
     {
-        var booking = await db.Bookings.Include(x => x.Flight).SingleOrDefaultAsync(x => x.UserId == userId && x.BlockingNumber == blockingNumber && x.BookingStatus == BookingStatus.Active, ct);
-        if (booking is null || booking.BookingType != BookingType.Blocked) return (false, "Valid blocked booking not found.");
-        if (booking.Flight.Departure <= DateTime.Now) return (false, "This flight has already departed; the blocked ticket can no longer be confirmed.");
-        var chargeKey = $"confirm:{booking.BookingId}";
-        var charge = await payments.ChargeAsync(new PaymentRequest(booking.TotalPrice, chargeKey, "****", PaymentTransactionType.Charge), ct);
+        // The reference lives on the primary (onward) leg; a round-trip hold has a second leg linked
+        // by ItineraryId. Confirm the whole journey together and keep the reference on the primary only.
+        var primary = await db.Bookings.Include(x => x.Flight).Include(x => x.Itinerary)
+            .SingleOrDefaultAsync(x => x.UserId == userId && x.BlockingNumber == blockingNumber && x.BookingStatus == BookingStatus.Active, ct);
+        if (primary is null || primary.BookingType != BookingType.Blocked) return (false, "Valid blocked booking not found.");
+        var group = primary.ItineraryId.HasValue
+            ? await db.Bookings.Include(x => x.Flight).Where(x => x.UserId == userId && x.ItineraryId == primary.ItineraryId && x.BookingStatus == BookingStatus.Active).ToListAsync(ct)
+            : new List<Booking> { primary };
+        if (!group.Contains(primary)) group.Add(primary);
+        if (group.Any(x => x.Flight.Departure <= DateTime.Now)) return (false, "A flight in this booking has already departed; the blocked ticket can no longer be confirmed.");
+        var chargeKey = $"confirm:{primary.BookingId}";
+        var charge = await payments.ChargeAsync(new PaymentRequest(primary.TotalPrice, chargeKey, "****", PaymentTransactionType.Charge), ct);
         if (!charge.Success) return (false, charge.FailureReason ?? "Payment was declined; the fare hold is still active.");
-        booking.BookingType = BookingType.Confirmed; booking.ConfirmationNumber = await NewConfirmationNumberAsync(ct); booking.UpdatedAt = DateTime.UtcNow;
-        db.Payments.Add(new Payment { BookingId = booking.BookingId, Amount = booking.TotalPrice, CreditCardNumberMasked = "****", TransactionType = PaymentTransactionType.Charge, Status = PaymentStatus.Completed,
+        var confirmation = await NewConfirmationNumberAsync(ct);
+        foreach (var b in group)
+        {
+            b.BookingType = BookingType.Confirmed;
+            if (b.BookingId == primary.BookingId) b.ConfirmationNumber = confirmation; // reference stays unique on the primary
+            b.UpdatedAt = DateTime.UtcNow;
+        }
+        db.Payments.Add(new Payment { BookingId = primary.BookingId, Amount = primary.TotalPrice, CreditCardNumberMasked = "****", TransactionType = PaymentTransactionType.Charge, Status = PaymentStatus.Completed,
             IdempotencyKey = chargeKey, GatewayTransactionId = charge.GatewayTransactionId, FailureReason = charge.FailureReason });
-        await AddMilesAsync(userId, booking, ct);
-        db.Notifications.Add(new Notification { UserId = userId, BookingId = booking.BookingId, Type = NotificationType.ConfirmationNotice, ScheduledSendDate = DateTime.UtcNow });
+        await AddMilesAsync(userId, primary, ct);
+        db.Notifications.Add(new Notification { UserId = userId, BookingId = primary.BookingId, Type = NotificationType.ConfirmationNotice, ScheduledSendDate = DateTime.UtcNow });
         try
         {
             await db.SaveChangesAsync(ct);
@@ -95,38 +167,56 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
 
     public async Task<(bool Success, string Message, decimal Refund)> CancelAsync(int userId, int bookingId, CancellationToken ct = default)
     {
-        var booking = await db.Bookings.Include(x => x.Flight).SingleOrDefaultAsync(x => x.BookingId == bookingId && x.UserId == userId, ct);
+        var booking = await db.Bookings.Include(x => x.Flight).Include(x => x.Itinerary)
+            .SingleOrDefaultAsync(x => x.BookingId == bookingId && x.UserId == userId, ct);
         if (booking is null || booking.BookingStatus != BookingStatus.Active) return (false, "Active booking not found.", 0);
-        if (booking.Flight.Departure <= DateTime.Now) return (false, "This flight has already departed; the booking can no longer be cancelled.", 0m);
-        var days = (booking.Flight.Departure - DateTime.Now).TotalDays;
-        var rule = await db.CancellationRules.Where(x => days >= x.MinimumDaysBeforeDeparture && (x.MaximumDaysBeforeDeparture == null || days <= x.MaximumDaysBeforeDeparture)).OrderByDescending(x => x.MinimumDaysBeforeDeparture).FirstOrDefaultAsync(ct);
-        // Refund can never exceed the net amount actually charged for this booking.
-        var charged = await db.Payments.Where(x => x.BookingId == bookingId && x.TransactionType == PaymentTransactionType.Charge && x.Status == PaymentStatus.Completed).SumAsync(x => x.Amount, ct);
-        var previouslyRefunded = await db.Payments.Where(x => x.BookingId == bookingId && x.TransactionType == PaymentTransactionType.Refund && x.Status == PaymentStatus.Completed).SumAsync(x => x.Amount, ct);
+        // Round-trip: cancelling one leg cancels the whole journey — gather every active leg sharing
+        // the itinerary so all seats are restored and the single combined charge is refunded once.
+        var group = booking.ItineraryId.HasValue
+            ? await db.Bookings.Include(x => x.Flight)
+                .Where(x => x.UserId == userId && x.ItineraryId == booking.ItineraryId && x.BookingStatus == BookingStatus.Active)
+                .ToListAsync(ct)
+            : new List<Booking> { booking };
+        if (group.Any(x => x.Flight.Departure <= DateTime.Now)) return (false, "A flight in this booking has already departed; it can no longer be cancelled.", 0m);
+        // The combined charge lives on the onward (primary) leg; refund is capped at the net amount
+        // actually collected across the whole journey, minus anything already refunded.
+        var charged = await db.Payments.Where(x => group.Select(g => g.BookingId).Contains(x.BookingId) && x.TransactionType == PaymentTransactionType.Charge && x.Status == PaymentStatus.Completed).SumAsync(x => x.Amount, ct);
+        var previouslyRefunded = await db.Payments.Where(x => group.Select(g => g.BookingId).Contains(x.BookingId) && x.TransactionType == PaymentTransactionType.Refund && x.Status == PaymentStatus.Completed).SumAsync(x => x.Amount, ct);
         var netCharged = Math.Max(0m, charged - previouslyRefunded);
+        var groupTotal = group.Sum(x => x.TotalPrice);
+        var isConfirmed = group.All(x => x.BookingType == BookingType.Confirmed);
+        // Use the earliest departure to pick the governing cancellation rule for the journey.
+        var earliestDeparture = group.Min(x => x.Flight.Departure);
+        var days = (earliestDeparture - DateTime.Now).TotalDays;
+        var rule = await db.CancellationRules.Where(x => days >= x.MinimumDaysBeforeDeparture && (x.MaximumDaysBeforeDeparture == null || days <= x.MaximumDaysBeforeDeparture)).OrderByDescending(x => x.MinimumDaysBeforeDeparture).FirstOrDefaultAsync(ct);
         // Blocked tickets were never paid for — nothing to refund.
-        var refund = booking.BookingType == BookingType.Confirmed
-            ? Math.Min(netCharged, booking.TotalPrice * (rule?.RefundPercentage ?? 0) / 100m)
+        var refund = isConfirmed
+            ? Math.Min(netCharged, groupTotal * (rule?.RefundPercentage ?? 0) / 100m)
             : 0m;
         PaymentResult? refundResult = null;
-        var refundKey = $"refund:{booking.BookingId}";
+        // The charge (and therefore the refund) is recorded against the onward/primary leg.
+        var primary = group.OrderBy(x => x.Flight.Departure).First();
+        var refundKey = $"refund:{primary.BookingId}";
         if (refund > 0m)
         {
             refundResult = await payments.RefundAsync(new PaymentRequest(refund, refundKey, "****", PaymentTransactionType.Refund), ct);
             if (!refundResult.Success) return (false, refundResult.FailureReason ?? "Refund failed; the booking was not cancelled.", 0m);
         }
-        booking.BookingStatus = BookingStatus.Cancelled;
-        booking.CancellationNumber = await NewCancellationNumberAsync(ct);
-        booking.UpdatedAt = DateTime.UtcNow;
-        FareCalculator.AdjustSeats(booking.Flight, booking.SeatClassId, booking.PassengerCount);
-        if (booking.BookingType == BookingType.Confirmed && refund > 0m && booking.TotalPrice > 0m)
+        var cancellationNumber = await NewCancellationNumberAsync(ct);
+        foreach (var b in group)
         {
-            var earnedMiles = (int)booking.TotalPrice;
-            var milesToReverse = (int)Math.Round(earnedMiles * (refund / booking.TotalPrice), MidpointRounding.AwayFromZero);
-            await DeductMilesAsync(userId, booking, milesToReverse, ct);
+            b.BookingStatus = BookingStatus.Cancelled;
+            if (b.BookingId == primary.BookingId) b.CancellationNumber = cancellationNumber; // unique reference stays on the primary
+            b.UpdatedAt = DateTime.UtcNow;
+            FareCalculator.AdjustSeats(b.Flight, b.SeatClassId, b.PassengerCount);
+        }
+        if (isConfirmed && refund > 0m && groupTotal > 0m)
+        {
+            var milesToReverse = (int)Math.Round(groupTotal * (refund / groupTotal), MidpointRounding.AwayFromZero);
+            await DeductMilesAsync(userId, primary, milesToReverse, ct);
         }
         // Record the policy refund so admin revenue/refund reports stay accurate.
-        if (refund > 0m) db.Payments.Add(new Payment { BookingId = booking.BookingId, Amount = refund, CreditCardNumberMasked = "****", TransactionType = PaymentTransactionType.Refund, Status = PaymentStatus.Completed,
+        if (refund > 0m) db.Payments.Add(new Payment { BookingId = primary.BookingId, Amount = refund, CreditCardNumberMasked = "****", TransactionType = PaymentTransactionType.Refund, Status = PaymentStatus.Completed,
             IdempotencyKey = refundKey, GatewayTransactionId = refundResult!.GatewayTransactionId, FailureReason = refundResult.FailureReason });
         try
         {

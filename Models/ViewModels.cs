@@ -24,6 +24,9 @@ public class FlightSearchViewModel
 public class BookingRequest
 {
     [Required] public int FlightId { get; set; }
+    // Round-trip: the selected return flight. Null for one-way bookings. When set, the
+    // booking reserves seats on both legs atomically and persists them under one Itinerary.
+    public int? ReturnFlightId { get; set; }
     [Range(1, 99)] public int NumberOfAdults { get; set; } = 1;
     [Range(0, 99)] public int NumberOfChildren { get; set; }
     [Range(0, 99)] public int NumberOfSeniors { get; set; }
@@ -40,7 +43,10 @@ public class BookingRequest
     [NotMapped] public string SeatClassName => SeatClassId == 2 ? "Business" : "Economy";
     // Authoritative per-traveler fare, resolved server-side on every step. Never trusted from the client.
     [NotMapped] public decimal FarePerTraveler { get; set; }
-    [NotMapped] public decimal TotalPrice => decimal.Round(FarePerTraveler * PassengerCount, 2);
+    // Round-trip return-leg per-traveler fare (0 for one-way). Resolved server-side.
+    [NotMapped] public decimal ReturnFarePerTraveler { get; set; }
+    [NotMapped] public bool IsRoundTrip => ReturnFlightId.HasValue;
+    [NotMapped] public decimal TotalPrice => decimal.Round((FarePerTraveler + ReturnFarePerTraveler) * PassengerCount, 2);
 }
 public class PassengerInput
 {

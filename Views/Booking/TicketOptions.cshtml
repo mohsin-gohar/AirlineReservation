@@ -41,6 +41,7 @@
                     }
                     <form asp-action="Block" method="post">
                         <input asp-for="Request.FlightId" type="hidden" />
+                        <input asp-for="Request.ReturnFlightId" type="hidden" />
                         <input asp-for="Request.NumberOfAdults" type="hidden" />
                         <input asp-for="Request.NumberOfChildren" type="hidden" />
                         <input asp-for="Request.NumberOfSeniors" type="hidden" />
@@ -64,6 +65,7 @@
                     </ul>
                     <form asp-action="Buy" method="post">
                         <input asp-for="Request.FlightId" type="hidden" />
+                        <input asp-for="Request.ReturnFlightId" type="hidden" />
                         <input asp-for="Request.NumberOfAdults" type="hidden" />
                         <input asp-for="Request.NumberOfChildren" type="hidden" />
                         <input asp-for="Request.NumberOfSeniors" type="hidden" />
@@ -104,7 +106,11 @@
             </div>
             <div class="aside-card">
                 <h3>Fare breakdown</h3>
-                <div class="fare-row"><span>@req.FarePerTraveler.ToString("C") × @pax</span><span>@total.ToString("C")</span></div>
+                <div class="fare-row"><span>Onward · @req.FarePerTraveler.ToString("C") × @pax</span><span>@((req.FarePerTraveler * pax).ToString("C"))</span></div>
+                @if (req.ReturnFarePerTraveler > 0)
+                {
+                    <div class="fare-row"><span>Return · @req.ReturnFarePerTraveler.ToString("C") × @pax</span><span>@((req.ReturnFarePerTraveler * pax).ToString("C"))</span></div>
+                }
                 <div class="fare-row"><span>Taxes &amp; fees</span><span>Included</span></div>
                 <div class="fare-row total"><span>Total</span><span>@total.ToString("C")</span></div>
             </div>

@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 namespace AirlineReservation.Controllers;
-public class BookingController(ApplicationDbContext db, ReservationService reservations, IPaymentGateway payments) : Controller
+public class BookingController(ApplicationDbContext db, ReservationService reservations, IPaymentGateway payments, FlightSearchService flightSearch) : Controller
 {
     private int? UserId => HttpContext.Session.GetInt32("UserId");
     private IActionResult Login() => RedirectToAction("Login", "Account");
@@ -14,7 +14,7 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
         await db.Flights.Include(x => x.OriginCity).Include(x => x.DestinationCity).SingleOrDefaultAsync(x => x.FlightId == flightId);
 
     // Step 2 of 4 — passenger details (Stitch "Passenger Telemetry & Travel Documents").
-    public async Task<IActionResult> Create(int flightId, int adults = 1, int children = 0, int seniors = 0, int seatClassId = 0, TripType tripType = TripType.OneWay)
+    public async Task<IActionResult> Create(int flightId, int adults = 1, int children = 0, int seniors = 0, int seatClassId = 0, TripType tripType = TripType.OneWay, DateTime? returnDate = null, int? returnFlightId = null)
     {
         if (UserId is null) return Login();
         var flight = await GetFlightAsync(flightId);
@@ -24,21 +24,42 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
             TempData["Error"] = $"Flight {flight.FlightNumber} is {flight.FlightStatus.ToString().ToLowerInvariant()} and cannot be booked.";
             return RedirectToAction("Results", "Flight", new { OriginCityId = flight.OriginCityId, DestinationCityId = flight.DestinationCityId, DepartureDate = flight.DepartureDate.ToString("yyyy-MM-dd"), Adults = adults, Children = children, Seniors = seniors, SeatClassId = seatClassId, TripType = tripType });
         }
-        var request = BuildRequest(flightId, adults, children, seniors, seatClassId, tripType);
+        var request = BuildRequest(flightId, adults, children, seniors, seatClassId, tripType, returnFlightId);
         if (!FareCalculator.SeatsAvailable(flight, request.SeatClassId, request.PassengerCount))
         {
             TempData["Error"] = $"Only {FareCalculator.SeatsFor(flight, request.SeatClassId)} {request.SeatClassName.ToLowerInvariant()} seat(s) remain on this flight. Please adjust your search.";
             return RedirectToAction("Results", "Flight", new { OriginCityId = flight.OriginCityId, DestinationCityId = flight.DestinationCityId, DepartureDate = flight.DepartureDate.ToString("yyyy-MM-dd"), Adults = adults, Children = children, Seniors = seniors, SeatClassId = request.SeatClassId, TripType = tripType });
         }
         request.FarePerTraveler = await FareCalculator.GetFareAsync(db, flight, request.SeatClassId);
+        // Round-trip: offer the return legs for the return date so the traveller picks both directions
+        // before the passenger step. A pre-selected return card id is validated and priced here.
+        if (request.ReturnFlightId.HasValue)
+        {
+            var returnFlight = await GetFlightAsync(request.ReturnFlightId.Value);
+            if (returnFlight is null || returnFlight.Departure <= flight.Departure || !FareCalculator.SeatsAvailable(returnFlight, request.SeatClassId, request.PassengerCount))
+            {
+                request.ReturnFlightId = null; // drop an invalid/expired return selection
+            }
+            else
+            {
+                request.ReturnFarePerTraveler = await FareCalculator.GetFareAsync(db, returnFlight, request.SeatClassId);
+                ViewBag.ReturnFlight = returnFlight;
+            }
+        }
+        if (request.TripType == TripType.RoundTrip && returnDate.HasValue)
+        {
+            ViewBag.ReturnDate = returnDate.Value;
+            ViewBag.ReturnFlights = await flightSearch.SearchAsync(flight.DestinationCityId, flight.OriginCityId, returnDate.Value, null, request.SeatClassId, request.PassengerCount, request.NumberOfAdults, request.NumberOfChildren, request.NumberOfSeniors);
+        }
         return View((request, flight));
     }
 
-    private static BookingRequest BuildRequest(int flightId, int adults, int children, int seniors, int seatClassId, TripType tripType)
+    private static BookingRequest BuildRequest(int flightId, int adults, int children, int seniors, int seatClassId, TripType tripType, int? returnFlightId = null)
     {
         var request = new BookingRequest
         {
             FlightId = flightId,
+            ReturnFlightId = returnFlightId,
             NumberOfAdults = Math.Clamp(adults, 1, 99),
             NumberOfChildren = Math.Clamp(children, 0, 99),
             NumberOfSeniors = Math.Clamp(seniors, 0, 99),
@@ -95,6 +116,23 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
         if (!FareCalculator.SeatsAvailable(flight, request.SeatClassId, request.PassengerCount))
             ModelState.AddModelError("", $"Only {FareCalculator.SeatsFor(flight, request.SeatClassId)} {request.SeatClassName.ToLowerInvariant()} seat(s) remain on this flight. Please adjust your search.");
 
+        // Round-trip: validate the return leg the same way and price it so the charged total covers both directions.
+        if (request.ReturnFlightId.HasValue)
+        {
+            var returnFlight = await GetFlightAsync(request.ReturnFlightId.Value);
+            if (returnFlight is null) ModelState.AddModelError("", "The selected return flight was not found. Please choose another return flight.");
+            else if (returnFlight.FlightId == flight.FlightId || returnFlight.Departure <= flight.Departure) ModelState.AddModelError("", "The return flight must differ from and depart after the onward flight.");
+            else
+            {
+                if (returnFlight.FlightStatus != FlightStatus.Scheduled) ModelState.AddModelError("", "The return flight is no longer available.");
+                if (returnFlight.Departure <= DateTime.Now) ModelState.AddModelError("", "The return flight has already departed.");
+                if (!FareCalculator.SeatsAvailable(returnFlight, request.SeatClassId, request.PassengerCount))
+                    ModelState.AddModelError("", $"Only {FareCalculator.SeatsFor(returnFlight, request.SeatClassId)} {request.SeatClassName.ToLowerInvariant()} seat(s) remain on the return flight.");
+                request.ReturnFarePerTraveler = await FareCalculator.GetFareAsync(db, returnFlight, request.SeatClassId);
+            }
+        }
+        else request.ReturnFarePerTraveler = 0m;
+
         request.FarePerTraveler = await FareCalculator.GetFareAsync(db, flight, request.SeatClassId);
         if (!ModelState.IsValid) return View("Create", (request, flight));
         HttpContext.Session.SetString("BookingDraft", System.Text.Json.JsonSerializer.Serialize(request));
@@ -121,6 +159,13 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
         request.SeatClassId = NormalizeSeatClass(request.SeatClassId);
         if (!IsValidIdempotencyKey(request.IdempotencyKey)) request.IdempotencyKey = NewIdempotencyKey();
         request.FarePerTraveler = await FareCalculator.GetFareAsync(db, flight, request.SeatClassId);
+        // Re-resolve the return-leg fare (if any) so the review total stays authoritative.
+        if (request.ReturnFlightId.HasValue)
+        {
+            var returnFlight = await GetFlightAsync(request.ReturnFlightId.Value);
+            request.ReturnFarePerTraveler = returnFlight is not null ? await FareCalculator.GetFareAsync(db, returnFlight, request.SeatClassId) : 0m;
+        }
+        else request.ReturnFarePerTraveler = 0m;
         // Refresh the draft so the fare and sanitised fields remain authoritative for the final submit.
         HttpContext.Session.SetString("BookingDraft", System.Text.Json.JsonSerializer.Serialize(request));
         return View((request, flight));

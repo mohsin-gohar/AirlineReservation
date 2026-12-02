@@ -4,6 +4,7 @@
     ViewData["Title"] = "Flight Results";
     var flights = Model.Flights;
     var returnFlights = Model.ReturnFlights;
+    ViewData["ReturnDate"] = Model.ReturnDate;
 }
 
 <section class="results-head">
@@ -45,8 +46,14 @@
             {
                 @await Html.PartialAsync("_FlightCard", f)
             }
-            @if (Model.TripType == TripType.RoundTrip)
+            @if (Model.TripType == TripType.RoundTrip && returnFlights.Any())
             {
+                <div class="section-head reveal" style="margin-top:var(--s4)">
+                    <div>
+                        <span class="eyebrow">Return · @Model.ReturnDate?.ToString("ddd, MMM dd, yyyy")</span>
+                        <h2 style="font-size:1.3rem;margin:0">Choose your return after the onward flight</h2>
+                    </div>
+                </div>
                 foreach (var f in returnFlights)
                 {
                     @await Html.PartialAsync("_FlightCard", f)
