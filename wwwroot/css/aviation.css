@@ -1,4 +1,4 @@
-/* ============================================================
+﻿/* ============================================================
    AERO LUXE — Premium International Airline design system
    Authoritative override layer (loaded last).
    Maps legacy variable names to the Aero Luxe palette so every
@@ -186,3 +186,13 @@ body.admin-body{background:var(--bg)}
   .hero-grid{grid-template-columns:1fr;gap:28px;padding:48px 20px 32px}
   .hero-visual{order:-1}
 }
+
+/* Skeleton overlay must not render as page content / black curved artifact at bottom. */
+#skeletonOverlay{position:fixed;inset:0;z-index:9998;display:none;align-items:center;justify-content:center;padding:24px;background:rgba(244,247,251,.72);backdrop-filter:blur(2px);pointer-events:none}
+#skeletonOverlay.on{display:flex}
+#skeletonOverlay .sk-card{width:min(560px,100%);background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:var(--shadow-md)}
+#skeletonOverlay .skeleton{background:linear-gradient(90deg,#E8F2FC 0%,#f1f5f9 50%,#E8F2FC 100%);background-size:200% 100%}
+/* Footer after auth content; no trailing blank space. */
+body main#main:has(.auth-wrap){min-height:0}
+.site-footer{margin-top:0}
+.site-footer::before,.site-footer::after{content:none}

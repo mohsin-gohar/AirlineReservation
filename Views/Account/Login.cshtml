@@ -15,26 +15,26 @@
     <div class="auth-main">
         <div class="auth-card">
             <span class="eyebrow">Member portal</span>
-            <h1 style="font-size:1.9rem">Welcome back</h1>
+            <h1>Welcome back</h1>
             <p class="text-muted">Sign in to manage bookings, fare holds, and SkyMiles.</p>
             <div class="panel">
                 <form asp-action="Login" method="post">
                     <div asp-validation-summary="All" class="validation-summary-errors"></div>
-                    <div class="field mb-3" style="margin-bottom:16px">
+                    <div class="field">
                         <label for="email">Email</label>
                         <input class="input" id="email" name="email" type="email" required autocomplete="email" placeholder="you@example.com" />
                     </div>
-                    <div class="field" style="margin-bottom:20px">
+                    <div class="field">
                         <label for="password">Password</label>
-                        <input class="input" id="password" name="password" type="password" required autocomplete="current-password" placeholder="••••••••" />
+                        <input class="input" id="password" name="password" type="password" required autocomplete="current-password" placeholder="Enter your password" />
                     </div>
-                    <button class="btn btn-primary" type="submit" style="width:100%">Sign in</button>
+                    <button class="btn btn-primary" type="submit">Sign in</button>
                 </form>
             </div>
             <p class="auth-alt">New to SkyPulse? <a asp-action="Register">Create an account</a></p>
             @if (HostEnvironment.IsDevelopment())
             {
-                <p class="auth-alt" style="margin-top:-8px"><span class="hint">Development demo admin: demo&#64;example.com · ChangeMe123!</span></p>
+                <p class="auth-alt"><span class="hint">Development demo admin: demo&#64;example.com · ChangeMe123!</span></p>
             }
         </div>
     </div>
