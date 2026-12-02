@@ -1,0 +1,21 @@
+@model dynamic
+@{ ViewData["Title"] = "Reports"; }
+
+<div class="kpi-grid">
+    <div class="kpi reveal"><span><small>Total flights</small></span><b>@Model.TotalFlights</b></div>
+    <div class="kpi reveal"><span><small>Active bookings</small></span><b>@Model.ActiveBookings</b></div>
+    <div class="kpi reveal"><span><small>Blocked holds</small></span><b>@Model.Blocked</b></div>
+    <div class="kpi reveal"><span><small>Cancelled</small></span><b>@Model.Cancelled</b></div>
+    <div class="kpi reveal"><span><small>Registered users</small></span><b>@Model.RegisteredUsers</b></div>
+    <div class="kpi reveal"><span><small>Revenue</small></span><b>@Model.Revenue.ToString("C")</b></div>
+    <div class="kpi reveal"><span><small>Refunds</small></span><b>@Model.Refunds.ToString("C")</b></div>
+    <div class="kpi reveal"><span><small>Economy seats vacant</small></span><b>@Model.EconomySeats</b></div>
+    <div class="kpi reveal"><span><small>Business seats vacant</small></span><b>@Model.BusinessSeats</b></div>
+</div>
+
+<div class="admin-panel reveal in" style="margin-top:24px">
+    <div class="panel-head"><h3>Programmatic reports</h3></div>
+    <div class="panel-body">
+        <p class="hint">Detailed JSON reports are available to Admin/Clerk via <code>/api/admin/reports/occupancy</code>, <code>/revenue</code>, <code>/vacant-seats</code>, <code>/frequent-travelers</code>, <code>/cancellations</code>. Real database values only; no fabricated metrics.</p>
+    </div>
+</div>

@@ -1,87 +1,157 @@
 /* SkyPulse — Additional premium components (extras) */
-:root{--gold-500:#b99a5e;--gold-50:#f8f2e7;--accent-gold:var(--gold-500)}
-.badge-arrived{background:var(--green-50);color:var(--green-600)}
-.nav-divider{width:1px;height:26px;background:var(--line);margin:0 2px;align-self:center;flex:0 0 auto}
-.nav-accent{color:var(--sky-300);font-weight:600}
-.nav-accent.active,.nav-accent:hover{color:#fff}
-/* Flight Status page */
-.status-card{background:#fff;border:1px solid var(--line);border-radius:var(--r-xl);box-shadow:var(--shadow-md);overflow:hidden}
-.status-head{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--s3);padding:var(--s4) var(--s3);background:linear-gradient(135deg,var(--navy-800),var(--navy-600))}
-.status-head .eyebrow{color:var(--sky-300)}
-.status-head .eyebrow::before{background:var(--sky-300)}
-.status-head h2{color:#fff;font-size:1.45rem}
+/* ==========================================================================
+   COLORS - Aero Luxe Palette
+   ========================================================================== */
+:root{
+  --accent-burnished:#A76D45;
+  --accent-champagne:#D1B17A;
+  --accent-soft-copper:#F2E8DF;
+  --accent-warm-stone:#DEDCD5;
+  --accent-main-text:#18202A;
+  --accent-secondary-text:#556273;
+  --accent-muted-text:#7E8995;
+  --accent-deep-ink:#111E2B;
+  --accent-midnight-ink:#172536;
+  --accent-warm-pearl:#F5F3EE;
+  --accent-pure-white:#FFFFFF;
+}
+
+/* ==========================================================================
+   BADGES
+   ========================================================================== */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:99px;font-size:.68rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase}
+.badge-status{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:var(--r-md);font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.badge-status::before{content:"";width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.badge-confirmed{background:rgba(var(--burnished-copper),.15);color:var(--burnished-copper)}
+.badge-blocked{background:rgba(var(--soft-copper),.2);color:var(--secondary-text)}
+.badge-cancelled{background:rgba(var(--muted-text),.15);color:var(--muted-text)}
+.badge-rescheduled{background:rgba(var(--burnished-copper),.15);color:var(--burnished-copper)}
+.badge-scheduled{background:rgba(var(--soft-copper),.2);color:var(--main-text)}
+.badge-neutral{background:rgba(var(--soft-copper),.2);color:var(--secondary-text)}
+.badge-neutral::before{background:var(--secondary-text)}
+/* Status badges */
+.badge-delayed{background:rgba(167,109,69,.15);color:var(--burnished-copper);padding:4px 8px;border-radius:var(--r-md);font-size:.72rem;font-weight:600}
+.badge-cancelled{background:rgba(219,39,32,.15);color:#b91c1c;padding:4px 8px;border-radius:var(--r-md);font-size:.72rem;font-weight:600}
+.badge-arrived{background:rgba(14,159,110,.15);color:#0e9f6e;padding:4px 8px;border-radius:var(--r-md);font-size:.72rem;font-weight:600}
+.badge-status{background:rgba(23,37,54,.15);color:var(--midnight-ink);padding:4px 8px;border-radius:var(--r-md);font-size:.72rem;font-weight:600}
+/* Offer tags */
+.offer-tag{display:inline-block;padding:2px 8px;border-radius:10px;font-size:.66rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.offer-tag.limit-time{background:rgba(var(--burnished-copper),.1);color:var(--burnished-copper)}
+.offer-tag.zero-risk{background:rgba(var(--champagne-brass),.1);color:var(--champagne-brass)}
+/* Chip */
+.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:var(--r-md);background:var(--pure-white);border:1px solid var(--border);font-size:.8rem;font-weight:600;color:var(--main-text)}
+.chip svg{width:14px;height:14px;fill:var(--burnished-copper)}
+/* ==========================================================================
+   PANELS AND CARDS
+   ========================================================================== */
+.panel{background:var(--pure-white);border:1px solid var(--border);border-radius:var(--r-lg);padding:var(--s3);box-shadow:var(--shadow-xs)}
+/* KPI Card */
+.kpi{background:var(--pure-white);border:1px solid var(--border);border-radius:var(--r-lg);padding:var(--s3);box-shadow:var(--shadow-xs);display:flex;gap:14px;align-items:center}
+.kpi .ico{width:46px;height:46px;border-radius:var(--r-md);background:var(--soft-copper);display:grid;place-items:center;flex-shrink:0}
+.kpi .ico svg{width:22px;height:22px;fill:var(--burnished-copper)}
+.kpi b{font-family:var(--font-display);font-size:1.55rem;font-weight:800;display:block;line-height:1.15;color:var(--main-text)}
+.kpi small{font-size:.68rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--secondary-text)}
+/* Chart Card */
+.chart-card{background:var(--pure-white);border:1px solid var(--border);border-radius:var(--r-lg);padding:var(--s3);box-shadow:var(--shadow-xs)}
+.chart-card h3{font-size:.98rem;margin-bottom:var(--s3)}
+/* Empty State */
+.empty-state{background:var(--warm-pearl);border:1px solid var(--border);border-radius:var(--r-lg);padding:var(--s4);text-align:center}
+.empty-state .icon{width:64px;height:64px;margin:0 auto var(--s2)}
+.empty-state .icon svg{width:48px;height:48px;fill:var(--secondary-text)}
+.empty-state h3{color:var(--main-text);font-size:1.25rem;margin:var(--s2) 0 0}
+.empty-state p{color:var(--secondary-text);font-size:.95rem;margin:var(--s2) 0 0}
+/* Status Card */
+.status-card{background:var(--pure-white);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow-md);overflow:hidden}
+.status-head{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--s3);padding:var(--s4) var(--s3);background:var(--soft-copper)}
+.status-head .eyebrow{color:var(--midnight-ink)}
+.status-head .eyebrow::before{background:var(--midnight-ink)}
+.status-head h2{color:var(--main-text);font-size:1.45rem}
 .status-route{display:grid;grid-template-columns:1fr minmax(220px,auto) 1fr;gap:var(--s3);align-items:center;padding:var(--s6) var(--s3)}
 .status-route .pt{display:flex;flex-direction:column;gap:4px}
 .status-route .pt b{font-size:1.7rem;font-weight:800;font-family:var(--font-display)}
-.status-route .pt strong{font-size:1.05rem;font-weight:800;font-family:var(--font-display);color:var(--ink-900);margin-top:8px}
-.status-route .pt small{color:var(--ink-500);font-size:.82rem}
-.status-route .pt .sub-line{color:var(--ink-400);font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;font-weight:600}
-.status-route .mid{display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--ink-400);font-size:.78rem}
-.status-route .mid .line{width:48%;height:2px;background:var(--grad-primary);border-radius:2px;position:relative}
-.status-route .mid .line .plane{position:absolute;top:-7px;left:0;width:16px;height:16px;fill:var(--blue-600)}
-.status-notes{padding:var(--s2) var(--s3);border-top:1px solid var(--line)}
-.note{display:flex;align-items:center;gap:10px;background:var(--sky-50);color:var(--ink-700);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:.9rem}
-.note svg{width:17px;height:17px;fill:var(--blue-500);flex-shrink:0}
-.note.warn{background:var(--amber-50);color:var(--amber-600);border-color:#f3d9b8}
-.note.warn svg{fill:var(--amber-600)}
-.note.danger{background:var(--red-50);color:var(--red-600);border-color:#f6caca}
-.note.danger svg{fill:var(--red-600)}
-.bp-actions{display:flex;gap:12px;flex-wrap:wrap;padding:var(--s2) var(--s3);border-top:1px solid var(--line)}
-/* Check-in page */
-.checkin-list{display:grid;gap:var(--s3)}
-.checkin-card{display:grid;grid-template-columns:1.2fr 1.6fr 1fr;gap:var(--s4);background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);padding:var(--s4) var(--s3);box-shadow:var(--shadow-xs);align-items:center}
-.checkin-route{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.checkin-route .code{font-family:var(--font-display);font-size:1.5rem;font-weight:800}
-.checkin-route .dash{width:34px;height:2px;background:var(--grad-primary);border-radius:2px}
-.checkin-route .badge-status{margin-left:auto}
-.checkin-meta{display:grid;grid-template-columns:repeat(2,1fr);gap:10px 14px}
-.checkin-meta div{display:flex;flex-direction:column;gap:2px}
-.checkin-meta span{font-size:.7rem;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-400);font-weight:600}
-.checkin-meta b{font-size:.95rem;color:var(--ink-900)}
-.checkin-action{display:flex;flex-direction:column;gap:10px;align-items:center;text-align:center}
-.checkin-action .note{font-size:.82rem;justify-content:center;max-width:100%}
-/* Destinations page */
-.dest-head{display:flex;flex-direction:column;gap:6px;color:#fff}
+.status-route .pt strong{font-size:1.05rem;font-weight:800;font-family:var(--font-display);color:var(--main-text);margin-top:8px}
+.status-route .pt small{color:var(--secondary-text);font-size:.82rem}
+.status-route .pt .sub-line{color:var(--muted-text);font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;font-weight:600}
+.status-route .mid{display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--secondary-text);font-size:.78rem}
+.status-route .mid .line{width:48%;height:2px;background:var(--soft-copper);border-radius:2px;position:relative}
+.status-route .mid .line .plane{position:absolute;top:-7px;left:0;width:16px;height:16px;color:var(--burnished-copper)}
+.status-notes{padding:var(--s2) var(--s3);border-top:1px solid var(--border)}
+.note{display:flex;align-items:center;gap:10px;background:var(--soft-copper);color:var(--main-text);border:1px solid var(--border);border-radius:var(--r-md);padding:10px 14px;font-size:.9rem}
+.note svg{width:17px;height:17px;fill:var(--burnished-copper);flex-shrink:0}
+.note.warn{background:rgba(var(--burnished-copper),.1);color:var(--burnished-copper);border-color:rgba(var(--burnished-copper),.2)}
+.note.warn svg{fill:var(--burnished-copper)}
+.note.danger{background:rgba(185,28,28,.1);color:#b91c1c;border-color:rgba(185,28,28,.2)}
+.note.danger svg{fill:#b91c1c}
+.note{transition:background .2s}
+/* Booking actions */
+.bp-actions{display:flex;gap:12px;flex-wrap:wrap;padding:var(--s2) var(--s3);border-top:1px solid var(--border)}
+/* ==========================================================================
+   DESTINATIONS PAGE
+   ========================================================================== */
+.dest-head{display:flex;flex-direction:column;gap:6px;color:var(--main-text)}
 .dest-head .code{font-family:var(--font-display);font-size:1.9rem;font-weight:800}
-.dest-head .eyebrow{color:var(--sky-300);font-size:.7rem;font-weight:700;letter-spacing:.12em}
-.dest-head h3{color:#fff;font-size:1.35rem}
-.dest-meta{color:rgba(255,255,255,.8);font-size:.86rem}
-.dest-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.2)}
-/* Offers page */
+.dest-head .eyebrow{color:var(--secondary-text);font-size:.7rem;font-weight:700;letter-spacing:.12em}
+.dest-head h3{color:var(--main-text);font-size:1.35rem}
+.dest-meta{color:var(--secondary-text);font-size:.86rem}
+.dest-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--border)}
+/* ==========================================================================
+   OFFERS PAGE
+   ========================================================================== */
 .offer-deals{display:grid;gap:var(--s2)}
-.offer-footer{display:flex;justify-content:space-between;gap:10px;padding-top:10px;border-top:1px solid var(--line);color:var(--ink-500);font-size:.84rem;flex-wrap:wrap}
-/* Home: featured fares */
+.offer-footer{display:flex;justify-content:space-between;gap:10px;padding-top:10px;border-top:1px solid var(--border);color:var(--secondary-text);font-size:.84rem;flex-wrap:wrap}
+.offer-tag.limit-time{background:rgba(var(--burnished-copper),.1);color:var(--burnished-copper)}
+.offer-tag.zero-risk{background:rgba(var(--champagne-brass),.1);color:var(--champagne-brass)}
+/* ==========================================================================
+   HOME: FEATURED FARES
+   ========================================================================== */
 .featured-fares{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--s2)}
-.fare-card{background:#fff;border:1px solid var(--line);border-radius:var(--r-lg);padding:var(--s3);box-shadow:var(--shadow-xs);transition:transform .3s,box-shadow .3s,border-color .3s;display:flex;flex-direction:column}
-.fare-card:hover{transform:translateY(-4px);box-shadow:var(--shadow-md);border-color:var(--sky-300)}
-.fare-code{font-size:.7rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--blue-600);background:var(--sky-100);padding:3px 9px;border-radius:99px;width:max-content;margin-bottom:10px}
+.fare-card{background:var(--pure-white);border:1px solid var(--border);border-radius:var(--r-lg);padding:var(--s3);box-shadow:var(--shadow-xs);transition:transform .3s,box-shadow .3s,border-color .3s;display:flex;flex-direction:column}
+.fare-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-sm);border-color:rgba(var(--burnished-copper),.15)}
+.fare-code{font-size:.7rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--burnished-copper);background:var(--soft-copper);padding:3px 9px;border-radius:var(--r-md);width:max-content;margin-bottom:10px}
 .fare-card h3{font-size:1.05rem;margin-bottom:6px}
-.fare-card p{color:var(--ink-500);font-size:.82rem;margin-bottom:14px}
+.fare-card p{color:var(--secondary-text);font-size:.82rem;margin-bottom:14px}
 .fare-price{display:flex;justify-content:space-between;align-items:center;margin-top:10px}
 .fare-price span{display:flex;flex-direction:column;gap:0}
-.fare-price small{color:var(--ink-400);font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;font-weight:600}
+.fare-price small{color:var(--muted-text);font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;font-weight:600}
 .fare-price b{font-family:var(--font-display);font-size:1.25rem;font-weight:800}
-/* Home: premium experience */
+/* ==========================================================================
+   HOME: PREMIUM EXPERIENCE
+   ========================================================================== */
 .experience-grid{display:grid;grid-template-columns:1.15fr 1fr;gap:var(--s8);align-items:center}
-.experience-media{border-radius:var(--r-xl);aspect-ratio:4/3;background-color:var(--navy-900,#0b1f3a);background-size:cover;background-position:center;box-shadow:var(--shadow-lg);border:1px solid var(--line-strong)}
+.experience-media{border-radius:var(--r-lg);aspect-ratio:4/3;background:var(--soft-copper);background-size:cover;background-position:center;box-shadow:var(--shadow-lg);border:1px solid var(--border)}
 .experience-body .option-feats{margin-bottom:var(--s3)}
-/* Home: newsletter */
-.newsletter-section{background:var(--navy-950);padding:var(--s8) 0;overflow:hidden;position:relative}
-.newsletter-section::before{content:"";position:absolute;inset:0;background:radial-gradient(900px 420px at 82% 10%,rgba(124,192,255,.18),transparent 65%)}
-.newsletter{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.14);border-radius:var(--r-xl);padding:var(--s6) var(--s5);backdrop-filter:blur(6px);color:#fff;text-align:center}
-.newsletter .eyebrow{color:var(--sky-300);margin-inline:auto}
-.newsletter .eyebrow::before{background:var(--sky-300)}
-.newsletter h2{color:#fff}
-.newsletter p{color:rgba(255,255,255,.78)}
+/* ==========================================================================
+   HOME: NEWSLETTER
+   ========================================================================== */
+.newsletter-section{background:var(--warm-pearl);padding:var(--s8) 0;overflow:hidden;position:relative}
+.newsletter-section::before{content:"";position:absolute;inset:0;background:radial-gradient(900px 420px at 82% 10%,rgba(167,109,69,.15),transparent 65%)}
+.newsletter{background:var(--pure-white);border:1px solid var(--border);border-radius:var(--r-lg);padding:var(--s6) var(--s5);backdrop-filter:blur(6px);color:var(--main-text);text-align:center}
+.newsletter .eyebrow{color:var(--secondary-text);margin-inline:auto}
+.newsletter .eyebrow::before{background:var(--secondary-text)}
+.newsletter h2{color:var(--main-text)}
+.newsletter p{color:var(--secondary-text)}
 .newsletter form{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;max-width:520px;margin:var(--s2) auto 0}
-.newsletter .input{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.3);color:#fff}
-.newsletter .input::placeholder{color:rgba(255,255,255,.55)}
+.newsletter .input{width:100%;padding:12px 16px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--pure-white);color:var(--main-text)}
+.newsletter .input::placeholder{color:var(--muted-text)}
 .newsletter .btn-primary{flex:0 0 auto}
-.newsletter .hint{color:rgba(255,255,255,.55)}
-/* Results cabin filter */
-.sortbar .sort-select{border:1.5px solid var(--line-strong);border-radius:9px;padding:7px 10px;font-size:.85rem;font-family:var(--font-body);background:#fff;color:var(--ink-900);cursor:pointer}
-.flight-price .amount-alt{display:block;font-family:var(--font-display);font-size:.82rem;font-weight:700;color:var(--ink-500);margin-top:2px}
-.skeleton{background:linear-gradient(90deg,#e8effa 0%,#cfddfd 50%,#e8effa 100%);background-size:200% 100%;animation:shimmer 1.4s linear infinite;border-radius:6px;height:14px;flex-shrink:0}
+.newsletter .hint{font-size:.8rem;color:var(--muted-text);margin-top:8px}
+/* ==========================================================================
+   RESULTS CABIN FILTER
+   ========================================================================== */
+.sortbar .sort-select{border:1px solid var(--border);border-radius:var(--r-md);padding:7px 10px;font-size:.85rem;font-family:var(--font-body);background:var(--pure-white);color:var(--main-text);cursor:pointer}
+.sortbar .sort-select:focus{outline:2px solid var(--burnished-copper);outline-offset:2px}
+/* ==========================================================================
+   FLIGHT PRICE ALTERNATE
+   ========================================================================== */
+.flight-price .amount-alt{display:block;font-family:var(--font-display);font-size:.82rem;font-weight:700;color:var(--secondary-text);margin-top:2px}
+/* ==========================================================================
+   SKELETON LOADERS
+   ========================================================================== */
+.skeleton{background:linear-gradient(90deg,rgba(245,243,238,.3) 0%,rgba(245,243,238,.15) 50%,rgba(245,243,238,.3) 100%);background-size:200% 100%;animation:shimmer 1.4s linear infinite;border-radius:var(--r-md);height:14px;flex-shrink:0}
 @keyframes shimmer{to{background-position:-200% 0}}
-@media (max-width:991px){.checkin-card{grid-template-columns:1fr;gap:var(--s2)}.featured-fares{grid-template-columns:1fr 1fr}.experience-grid{grid-template-columns:1fr;gap:var(--s6)}.status-route{grid-template-columns:1fr}}
-@media (max-width:575px){.featured-fares{grid-template-columns:1fr}.checkin-route{flex-wrap:wrap}.status-route{grid-template-columns:1fr;text-align:center}}
+@media (prefers-reduced-motion:reduce){.skeleton{animation-duration:1.8s}}
+/* ==========================================================================
+   RESPONSIVE
+   ========================================================================== */
+@media (max-width:991px){.checkin-card{grid-template-columns:1fr;gap:var(--s2)}.featured-fares{grid-template-columns:1fr 1fr}.experience-grid{grid-template-columns:1fr;gap:var(--s6)}.status-route{grid-template-columns:1fr}.featured-fares .fare-card{margin-bottom:var(--s2)}}
+@media (max-width:575px){.featured-fares{grid-template-columns:1fr}.checkin-route{flex-wrap:wrap}.status-route{grid-template-columns:1fr;text-align:center}.newsletter .input{max-width:100%}}

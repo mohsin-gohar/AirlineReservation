@@ -16,7 +16,7 @@
 /* Boarding pass */
 .boarding-pass{max-width:860px;margin:0 auto;background:#fff;border-radius:var(--r-xl);box-shadow:var(--shadow-lg);overflow:hidden;border:1px solid var(--line)}
 .bp-top{background:var(--grad-hero),var(--grad-primary);color:#fff;padding:var(--s3) var(--s4);display:flex;justify-content:space-between;align-items:center;gap:var(--s2);flex-wrap:wrap;position:relative;overflow:hidden}
-.bp-top::after{content:"";position:absolute;inset:0;background:radial-gradient(500px 160px at 85% -40px,rgba(124,192,255,.35),transparent 70%);pointer-events:none}
+.bp-top::after{content:"";position:absolute;inset:0;background:radial-gradient(500px 160px at 85% -40px,rgba(209,177,122,.35),transparent 70%);pointer-events:none}
 .bp-top>*{position:relative;z-index:2}
 .bp-brand{display:flex;align-items:center;gap:10px;font-family:var(--font-display);font-weight:800}
 .bp-top .badge-status{background:rgba(255,255,255,.16);color:#fff;backdrop-filter:blur(4px)}

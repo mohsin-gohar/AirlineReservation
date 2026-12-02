@@ -77,6 +77,11 @@ public class FlightsController(ApplicationDbContext db) : Controller
 
     private async Task ValidateFlight(Flight flight, bool isNew)
     {
+        // Navigation properties are populated by EF from the foreign keys and are never
+        // posted by the form. Non-nullable reference types attract an implicit [Required]
+        // rule, so drop those synthetic errors and keep validation on the scalar FK fields.
+        ModelState.Remove(nameof(Flight.OriginCity));
+        ModelState.Remove(nameof(Flight.DestinationCity));
         if (flight.OriginCityId == flight.DestinationCityId) ModelState.AddModelError("DestinationCityId", "Destination must differ from origin.");
         if (isNew && await db.Flights.AnyAsync(x => x.FlightNumber == flight.FlightNumber)) ModelState.AddModelError("FlightNumber", "That flight number already exists.");
         if (flight.DepartureDate.Date < DateTime.Today) ModelState.AddModelError("DepartureDate", "Departure date cannot be in the past.");
