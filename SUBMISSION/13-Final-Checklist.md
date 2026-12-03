@@ -12,8 +12,10 @@
 - [x] Search: single-date boundary, inclusive range end, stopover city name, serviced = scheduled/future, duplicate city names allowed.
 - [x] Reschedule rejects blocked bookings.
 - [x] SMTP email adapter + clearly-marked preview/log adapter (never claims real delivery).
-- [x] EF migration for schema changes (CityName index + seed scenarios).
-- [x] 33/33 unit tests pass; build 0 warnings / 0 errors.
+- [x] **Connecting / multi-leg booking** with normalized persisted `ItineraryLeg` rows (reserve all legs, combined fare, one reference, cancel all together).
+- [x] Security headers (nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy, HSTS over HTTPS).
+- [x] EF migrations (CityName index + seed scenarios + ItineraryLeg table).
+- [x] 36/36 unit tests pass; build 0 warnings / 0 errors.
 - [x] SUBMISSION docs (20) created.
 - [x] README Windows setup.
 - [x] Committed locally on compliance branch (not pushed).
@@ -23,8 +25,8 @@
 - [ ] CI / PR run (no push/remote permitted).
 - [ ] Real SMTP delivery (no SMTP credentials).
 - [ ] Real-device responsive / browser-console E2E (no browser automation here).
-- [ ] Connecting multi-leg **booking** normalisation into persisted legs (search returns connecting itineraries; the booking path still books the first leg — see limitations).
 - [ ] First/Club/smoking cabin inventory (current inventory is Economy/Business; assignment's extended classes are documented as a known gap).
+- [ ] Round-trip **rescheduling both directions** (single-booking reschedule works; full round-trip two-direction reschedule is not implemented).
 
 ## Verdict
 Conditionally ready for academic submission: all executed mandatory checks pass; the items above are explicitly unverified or scoped out and must not be claimed as passed.

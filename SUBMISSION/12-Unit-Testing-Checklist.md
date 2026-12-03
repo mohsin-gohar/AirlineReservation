@@ -23,6 +23,9 @@ Framework: xUnit + EF Core InMemory. Command: `dotnet test AirlineReservation.sl
 | **Overnight** | Search_OvernightFlightFoundOnDepartureDate | Pass |
 | **Masking** | PaymentMask_KeepsOnlyLastFourDigits | Pass |
 | **Registration** | Register_PersistsAllProfileFields_MasksPayment_StartsAtZeroMiles | Pass |
+| **Connecting reserve** | ConnectingBooking_ReservesAllLegs_PersistsNormalizedLegs_SharesItineraryAndReference | Pass |
+| **Connecting cancel** | ConnectingBooking_CancelsAllLegsTogether_AndRestoresEverySeat | Pass |
+| **Connecting min-connect** | ConnectingBooking_RejectsTooShortConnection | Pass |
 | Search direct | FindsDirectFlightWithAvailableSeats | Pass |
 | Search none | ReturnsEmptyWhenNoFlightSchedulesOnDate | Pass |
 | Search seats | RequiresSufficientSeatInventory | Pass |
@@ -33,4 +36,4 @@ Framework: xUnit + EF Core InMemory. Command: `dotnet test AirlineReservation.sl
 | Payment idempotency | (PaymentGatewayTests) | Pass |
 | Phase13 remediation | (Phase13RemediationTests) | Pass |
 
-**Total: 33 passed, 0 failed.**
+**Total: 36 passed, 0 failed.**

@@ -1,6 +1,17 @@
 @model IEnumerable<AirlineReservation.Models.Booking>
 @using AirlineReservation.Models
-@{ ViewData["Title"] = "My Bookings"; }
+@{
+    ViewData["Title"] = "My Bookings";
+    var groups = (Model ?? Enumerable.Empty<Booking>())
+        .GroupBy(b => b.ItineraryId.HasValue ? $"IT{b.ItineraryId.Value}" : $"BK{b.BookingId}")
+        .Select(g =>
+        {
+            var ordered = g.OrderBy(b => b.DepartureDate).ToList();
+            return new { Key = g.Key, Legs = ordered, Primary = ordered.First(), IsJourney = g.Key.StartsWith("IT") };
+        })
+        .OrderByDescending(x => x.Primary.BookingDate)
+        .ToList();
+}
 <section class="dark-banner compact">
     <div class="banner-inner">
         <span class="eyebrow on-dark">Passenger portal</span>
@@ -10,10 +21,10 @@
 </section>
 <div class="page">
     <div class="section-head reveal">
-        <div><span class="eyebrow">Your reservations</span><h2 style="font-size:1.4rem;margin:0">@(Model?.Count() ?? 0) booking(s)</h2></div>
+        <div><span class="eyebrow">Your reservations</span><h2 style="font-size:1.4rem;margin:0">@groups.Count journey(s)</h2></div>
         <a class="btn btn-primary btn-sm" asp-controller="Flight" asp-action="Search">Book a flight</a>
     </div>
-    @if (Model == null || !Model.Any())
+    @if (!groups.Any())
     {
         <div class="empty-state reveal in">
             <div class="icon"><svg viewBox="0 0 24 24"><path d="M21.5 15.5l-8.1-4.7V4.8c0-.9-.6-2.3-1.4-2.3s-1.4 1.4-1.4 2.3v6L2.5 15.5v2.1l8.1-2.5v4.6l-2.2 1.6v1.5l3.6-1 3.6 1v-1.5l-2.2-1.6v-4.6l8.1 2.5v-2.1z"/></svg></div>
@@ -25,9 +36,10 @@
     else
     {
         <div class="booking-cards">
-            @foreach (var b in Model)
+            @foreach (var grp in groups)
             {
-                var reference = b.ConfirmationNumber ?? b.BlockingNumber ?? (b.ItineraryId.HasValue ? "Round trip · return" : $"#{b.BookingId}");
+                var b = grp.Primary;
+                var reference = b.ConfirmationNumber ?? b.BlockingNumber ?? (grp.IsJourney ? $"Journey · {grp.Legs.Count} legs" : $"#{b.BookingId}");
                 var badge = b.BookingStatus switch
                 {
                     BookingStatus.Active => b.BookingType == BookingType.Blocked ? "badge-blocked" : "badge-confirmed",
@@ -39,19 +51,28 @@
                         <div class="bcard-route">
                             <span class="code">@(b.Flight?.OriginAirport?.Code ?? b.Flight?.OriginCity?.CityName)</span>
                             <span class="dash"><svg viewBox="0 0 24 24"><path d="M21.5 15.5l-8.1-4.7V4.8c0-.9-.6-2.3-1.4-2.3s-1.4 1.4-1.4 2.3v6L2.5 15.5v2.1l8.1-2.5v4.6l-2.2 1.6v1.5l3.6-1 3.6 1v-1.5l-2.2-1.6v-4.6l8.1 2.5v-2.1z"/></svg></span>
-                            <span class="code">@(b.Flight?.DestinationAirport?.Code ?? b.Flight?.DestinationCity?.CityName)</span>
+                            <span class="code">@(grp.Legs.Last().Flight?.DestinationAirport?.Code ?? grp.Legs.Last().Flight?.DestinationCity?.CityName)</span>
                             <span class="badge-status @badge">@b.BookingStatus@(b.BookingType == BookingType.Blocked && b.BookingStatus == BookingStatus.Active ? " · hold" : "")</span>
-                            @if (b.ItineraryId.HasValue)
+                            @if (grp.IsJourney)
                             {
-                                <span class="badge-status badge-scheduled">Round trip</span>
+                                <span class="badge-status badge-scheduled">@(grp.Legs.Count > 2 ? "Connecting" : "Return") · @grp.Legs.Count legs</span>
                             }
                         </div>
                         <div class="bcard-meta">
                             <div><span>Reference</span><b><span class="ref-chip">@reference</span></b></div>
-                            <div><span>Flight</span><b>SkyPulse @b.Flight?.FlightNumber</b></div>
+                            <div><span>Flight</span><b>SkyPulse @b.Flight?.FlightNumber@(grp.Legs.Count > 1 ? $" +{grp.Legs.Count - 1}" : "")</b></div>
                             <div><span>Departs</span><b>@b.DepartureDate.ToString("ddd, MMM dd, yyyy")</b></div>
                             <div><span>Travelers</span><b>@b.PassengerCount</b></div>
                         </div>
+                        @if (grp.Legs.Count > 1)
+                        {
+                            <ol class="leg-list" style="margin:8px 0 0;padding-left:18px;font-size:.85rem">
+                                @foreach (var leg in grp.Legs)
+                                {
+                                    <li>SkyPulse @leg.Flight?.FlightNumber · @(leg.Flight?.OriginCity?.CityName) → @(leg.Flight?.DestinationCity?.CityName) · @leg.DepartureDate.ToString("MMM dd")</li>
+                                }
+                            </ol>
+                        }
                     </div>
                     <div class="bcard-side">
                         <span class="amount">@(b.BookingType == BookingType.Blocked && b.BookingStatus == BookingStatus.Active ? "Hold" : b.TotalPrice.ToString("C"))</span>
@@ -67,7 +88,7 @@
                             @if (b.BookingStatus == BookingStatus.Active)
                             {
                                 <a class="btn btn-ghost btn-sm" asp-action="Reschedule" asp-route-id="@b.BookingId">Reschedule</a>
-                                <form asp-action="Cancel" method="post" asp-route-id="@b.BookingId" data-confirm data-confirm-message="Cancel booking @reference? Policy-based refunds apply and seats will be released.">
+                                <form asp-action="Cancel" method="post" asp-route-id="@b.BookingId" data-confirm data-confirm-message="Cancel journey @reference? Policy-based refunds apply and seats will be released on every leg.">
                                     <button class="btn btn-danger btn-sm" type="submit">Cancel</button>
                                 </form>
                             }

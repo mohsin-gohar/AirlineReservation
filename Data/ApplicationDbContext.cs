@@ -19,6 +19,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<FlightFare> FlightFares => Set<FlightFare>();
     public DbSet<AirlineReservation.Models.Route> Routes => Set<AirlineReservation.Models.Route>();
     public DbSet<Itinerary> Itineraries => Set<Itinerary>();
+    public DbSet<ItineraryLeg> ItineraryLegs => Set<ItineraryLeg>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<SkyMilesTransaction> SkyMilesTransactions => Set<SkyMilesTransaction>();
@@ -54,6 +55,10 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         modelBuilder.Entity<FlightFare>().HasOne(x => x.SeatClass).WithMany(x => x.Fares).HasForeignKey(x => x.SeatClassId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<Itinerary>().HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.SetNull);
         modelBuilder.Entity<Booking>().HasOne(x => x.Itinerary).WithMany(x => x.Bookings).HasForeignKey(x => x.ItineraryId).OnDelete(DeleteBehavior.SetNull);
+        // Normalized itinerary legs: a journey owns ordered legs; a leg references its flight.
+        modelBuilder.Entity<ItineraryLeg>().HasOne(x => x.Itinerary).WithMany(x => x.Legs).HasForeignKey(x => x.ItineraryId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<ItineraryLeg>().HasOne(x => x.Flight).WithMany().HasForeignKey(x => x.FlightId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<ItineraryLeg>().HasIndex(x => new { x.ItineraryId, x.Sequence });
         modelBuilder.Entity<Payment>().HasOne(x => x.Booking).WithMany(x => x.Payments).HasForeignKey(x => x.BookingId).OnDelete(DeleteBehavior.Cascade);
         // Phase 7 — durable idempotency: a key can only ever be recorded once, even across processes.
         modelBuilder.Entity<Payment>().HasIndex(x => x.IdempotencyKey).IsUnique().HasFilter("[IdempotencyKey] IS NOT NULL");

@@ -24,6 +24,10 @@ public class FlightSearchViewModel
 public class BookingRequest
 {
     [Required] public int FlightId { get; set; }
+    // Connecting / multi-leg journey: every flight id in travel order. When it has more than one
+    // entry the booking reserves all legs atomically and persists them as normalized ItineraryLeg rows.
+    // FlightId remains the first leg for backward compatibility with one-way / round-trip flows.
+    public List<int> LegFlightIds { get; set; } = new();
     // Round-trip: the selected return flight. Null for one-way bookings. When set, the
     // booking reserves seats on both legs atomically and persists them under one Itinerary.
     public int? ReturnFlightId { get; set; }

@@ -176,6 +176,8 @@ public class Itinerary
     public int SeatClassId { get; set; }
     public User? User { get; set; }
     public ICollection<Booking> Bookings { get; set; } = new List<Booking>();
+    // Normalized persisted legs (connecting / multi-leg journeys). One row per flight in travel order.
+    public ICollection<ItineraryLeg> Legs { get; set; } = new List<ItineraryLeg>();
 }
 
 public class Payment

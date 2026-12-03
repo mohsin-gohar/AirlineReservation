@@ -255,6 +255,106 @@ public class Phase17ComplianceTests
         Assert.NotEqual("Secret123!", user.PasswordHash);
     }
 
+    // ---- Connecting / multi-leg booking ----
+
+    private static Flight ConnectingFlight(int id, int origin, int dest, DateTime date, TimeSpan dep, TimeSpan arr, decimal price) => new()
+    {
+        FlightId = id, FlightNumber = $"AR{id:000}", OriginCityId = origin, DestinationCityId = dest,
+        DepartureDate = date, DepartureTime = dep, ArrivalTime = arr, Duration = "2h 0m",
+        EconomySeats = 100, BusinessSeats = 10, TicketPrice = price, FlightStatus = FlightStatus.Scheduled
+    };
+
+    [Fact]
+    public async Task ConnectingBooking_ReservesAllLegs_PersistsNormalizedLegs_SharesItineraryAndReference()
+    {
+        var day = DateTime.Today.AddDays(30);
+        await using var db = CreateDb(User(),
+            new City { CityId = 1, CityName = "New York" },
+            new City { CityId = 2, CityName = "Chicago" },
+            new City { CityId = 4, CityName = "Miami" },
+            ConnectingFlight(1, 1, 2, day, new TimeSpan(10, 0, 0), new TimeSpan(12, 0, 0), 200m),
+            ConnectingFlight(2, 2, 4, day, new TimeSpan(14, 0, 0), new TimeSpan(17, 0, 0), 250m));
+        var service = CreateService(db);
+        var request = new BookingRequest
+        {
+            FlightId = 1,
+            LegFlightIds = { 1, 2 },
+            NumberOfAdults = 1, SeatClassId = 1, TripType = TripType.OneWay,
+            IdempotencyKey = Guid.NewGuid().ToString("N"),
+            Passengers = { new PassengerInput { FirstName = "Ada", LastName = "Lovelace" } }
+        };
+
+        var result = await service.CreateAsync(1, request, block: false);
+
+        Assert.True(result.Success);
+        var bookings = await db.Bookings.Include(x => x.Itinerary).ToListAsync();
+        Assert.Equal(2, bookings.Count); // one booking per leg
+        Assert.Single(bookings.Select(b => b.ItineraryId).Distinct());
+        // Normalized legs persisted in order with the stopover city NAME.
+        var legs = await db.ItineraryLegs.OrderBy(x => x.Sequence).ToListAsync();
+        Assert.Equal(2, legs.Count);
+        Assert.Equal(1, legs[0].FlightId);
+        Assert.Equal(2, legs[1].FlightId);
+        Assert.Equal("Chicago", legs[1].StopoverCity);
+        // Seats decremented on BOTH legs.
+        Assert.Equal(99, (await db.Flights.SingleAsync(x => x.FlightId == 1)).EconomySeats);
+        Assert.Equal(99, (await db.Flights.SingleAsync(x => x.FlightId == 2)).EconomySeats);
+        // Combined charge = (200 + 250) * 0.9 = 405.
+        Assert.Equal(405m, result.Booking!.TotalPrice);
+        // Only the primary carries the unique reference.
+        Assert.Single(bookings.Where(b => b.ConfirmationNumber != null));
+    }
+
+    [Fact]
+    public async Task ConnectingBooking_CancelsAllLegsTogether_AndRestoresEverySeat()
+    {
+        var day = DateTime.Today.AddDays(30);
+        await using var db = CreateDb(User(),
+            ConnectingFlight(1, 1, 2, day, new TimeSpan(10, 0, 0), new TimeSpan(12, 0, 0), 200m),
+            ConnectingFlight(2, 2, 4, day, new TimeSpan(14, 0, 0), new TimeSpan(17, 0, 0), 250m),
+            new CancellationRule { CancellationRuleId = 1, MinimumDaysBeforeDeparture = 14, RefundPercentage = 100 });
+        var service = CreateService(db);
+        var request = new BookingRequest
+        {
+            FlightId = 1, LegFlightIds = { 1, 2 }, NumberOfAdults = 1, SeatClassId = 1,
+            TripType = TripType.OneWay, IdempotencyKey = Guid.NewGuid().ToString("N"),
+            Passengers = { new PassengerInput { FirstName = "Ada", LastName = "Lovelace" } }
+        };
+        var created = await service.CreateAsync(1, request, block: false);
+        Assert.True(created.Success);
+
+        var result = await service.CancelAsync(1, created.Booking!.BookingId);
+
+        Assert.True(result.Success);
+        Assert.All(await db.Bookings.ToListAsync(), b => Assert.Equal(BookingStatus.Cancelled, b.BookingStatus));
+        Assert.Equal(100, (await db.Flights.SingleAsync(x => x.FlightId == 1)).EconomySeats);
+        Assert.Equal(100, (await db.Flights.SingleAsync(x => x.FlightId == 2)).EconomySeats);
+        // 100% of the actual 405 charge refunded once (no per-leg double count).
+        Assert.Equal(405m, result.Refund);
+    }
+
+    [Fact]
+    public async Task ConnectingBooking_RejectsTooShortConnection()
+    {
+        var day = DateTime.Today.AddDays(30);
+        await using var db = CreateDb(User(),
+            ConnectingFlight(1, 1, 2, day, new TimeSpan(10, 0, 0), new TimeSpan(12, 0, 0), 200m),
+            ConnectingFlight(2, 2, 4, day, new TimeSpan(12, 30, 0), new TimeSpan(15, 0, 0), 250m)); // 30m < 60m min
+        var service = CreateService(db);
+        var request = new BookingRequest
+        {
+            FlightId = 1, LegFlightIds = { 1, 2 }, NumberOfAdults = 1, SeatClassId = 1,
+            TripType = TripType.OneWay, IdempotencyKey = Guid.NewGuid().ToString("N"),
+            Passengers = { new PassengerInput { FirstName = "Ada", LastName = "Lovelace" } }
+        };
+
+        var result = await service.CreateAsync(1, request, block: false);
+
+        Assert.False(result.Success);
+        Assert.Empty(await db.Bookings.ToListAsync());
+        Assert.Equal(100, (await db.Flights.SingleAsync(x => x.FlightId == 1)).EconomySeats); // no seats taken
+    }
+
     // Minimal in-memory ISession so the controller's StartSession works without a server.
     private sealed class FakeSession : ISession
     {

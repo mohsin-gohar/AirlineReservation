@@ -1,6 +1,24 @@
 namespace AirlineReservation.Models;
 
 /// <summary>
+/// A single normalized, persisted leg of a journey (connecting / multi-leg). Unlike the legacy
+/// comma-separated <see cref="Itinerary.OnwardLegIds"/>, each leg is its own row so a journey can
+/// be queried, cancelled, rescheduled and displayed leg-by-leg without string parsing.
+/// </summary>
+public class ItineraryLeg
+{
+    public int ItineraryLegId { get; set; }
+    public int ItineraryId { get; set; }
+    public int FlightId { get; set; }
+    /// <summary>0-based travel order (0 = first leg).</summary>
+    public int Sequence { get; set; }
+    /// <summary>Stopover city name for this leg (null for the first leg).</summary>
+    public string? StopoverCity { get; set; }
+    public Itinerary Itinerary { get; set; } = null!;
+    public Flight Flight { get; set; } = null!;
+}
+
+/// <summary>
 /// A single flight leg of a journey. For connecting itineraries the leg may carry the
 /// city where the previous flight was scheduled to arrive (the stopover).
 /// </summary>

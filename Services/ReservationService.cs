@@ -9,6 +9,10 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
 {
     public async Task<(bool Success, string Message, Booking? Booking)> CreateAsync(int userId, BookingRequest request, bool block, CancellationToken ct = default)
     {
+        // Connecting / multi-leg journey: reserve every leg atomically and persist normalized legs.
+        if (request.LegFlightIds is { Count: > 1 })
+            return await CreateConnectingAsync(userId, request, block, ct);
+
         var flight = await db.Flights.SingleOrDefaultAsync(x => x.FlightId == request.FlightId, ct);
         if (flight is null) return (false, "Flight was not found.", null);
         var count = request.PassengerCount;
@@ -125,6 +129,138 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
             return (false, "Flight inventory changed while your booking was being placed. Please run a new search and try again.", null);
         }
         return (true, "Booking created.", booking);
+    }
+
+    // Connecting / multi-leg booking: one Itinerary owns ordered ItineraryLeg rows and one Booking
+    // per leg; seats are reserved on every leg, the combined fare is charged once, and a single
+    // journey reference is issued. Cancellation/confirmation operate on the whole group via ItineraryId.
+    private async Task<(bool Success, string Message, Booking? Booking)> CreateConnectingAsync(int userId, BookingRequest request, bool block, CancellationToken ct)
+    {
+        var legIds = request.LegFlightIds.Distinct().ToList();
+        var count = request.PassengerCount;
+        if (count <= 0) return (false, "At least one passenger is required.", null);
+
+        var flights = new List<Flight>();
+        foreach (var id in legIds)
+        {
+            var f = await db.Flights.SingleOrDefaultAsync(x => x.FlightId == id, ct);
+            if (f is null) return (false, "A flight in the connecting journey was not found.", null);
+            flights.Add(f);
+        }
+
+        // Validate status, departure and chronological connection on every leg.
+        for (var i = 0; i < flights.Count; i++)
+        {
+            var f = flights[i];
+            if (f.FlightStatus != FlightStatus.Scheduled) return (false, $"Flight {f.FlightNumber} is not available.", null);
+            if (f.Departure <= DateTime.Now) return (false, $"Flight {f.FlightNumber} has already departed.", null);
+            if (block && f.Departure <= DateTime.Now.AddDays(14)) return (false, "Tickets cannot be blocked within two weeks of departure.", null);
+            if (i > 0)
+            {
+                var prev = flights[i - 1];
+                var prevArrival = prev.DepartureDate.Date + prev.ArrivalTime;
+                if (f.OriginCityId != prev.DestinationCityId) return (false, "The connecting flights do not share a stopover city.", null);
+                if (f.Departure < prevArrival + TimeSpan.FromMinutes(FlightSearchService.MinConnectionMinutes))
+                    return (false, $"The connection in {prev.DestinationCity?.CityName ?? "the stopover"} is shorter than the minimum connection time.", null);
+            }
+        }
+
+        var seatClassId = request.SeatClassId == FareCalculator.BusinessSeatClassId
+            ? FareCalculator.BusinessSeatClassId
+            : FareCalculator.EconomySeatClassId;
+
+        foreach (var f in flights)
+            if (!FareCalculator.SeatsAvailable(f, seatClassId, count))
+                return (false, $"There are not enough available {CabinName(seatClassId)} seats on flight {f.FlightNumber}.", null);
+        if (request.Passengers.Count < count) return (false, "Please provide details for every passenger.", null);
+
+        // Combined price = sum of every leg's effective fare × travelers.
+        var perTraveler = 0m;
+        foreach (var f in flights) perTraveler += await FareCalculator.GetFareAsync(db, f, seatClassId, ct);
+        var total = decimal.Round(perTraveler * count, 2);
+
+        PaymentResult? charge = null;
+        if (!block)
+        {
+            charge = await payments.ChargeAsync(new PaymentRequest(total, $"buy:{request.IdempotencyKey}", Mask(request.CreditCardNumber), PaymentTransactionType.Charge), ct);
+            if (!charge.Success) return (false, charge.FailureReason ?? "Payment was declined.", null);
+        }
+
+        // Reserve inventory on every leg before persisting.
+        foreach (var f in flights) FareCalculator.AdjustSeats(f, seatClassId, -count);
+        var reference = block ? await NewBlockingNumberAsync(ct) : await NewConfirmationNumberAsync(ct);
+
+        var itinerary = new Itinerary
+        {
+            UserId = userId,
+            TripType = TripType.OneWay,
+            OnwardLegIds = string.Join(",", legIds),
+            Adults = request.NumberOfAdults,
+            Children = request.NumberOfChildren,
+            Seniors = request.NumberOfSeniors,
+            SeatClassId = seatClassId
+        };
+        db.Itineraries.Add(itinerary);
+
+        Booking? primary = null;
+        for (var i = 0; i < flights.Count; i++)
+        {
+            var f = flights[i];
+            var legFare = await FareCalculator.GetFareAsync(db, f, seatClassId, ct);
+            itinerary.Legs.Add(new ItineraryLeg
+            {
+                Itinerary = itinerary,
+                FlightId = f.FlightId,
+                Sequence = i,
+                StopoverCity = i > 0 ? await GetCityNameAsync(f.OriginCityId, ct) : null
+            });
+            var booking = new Booking
+            {
+                UserId = userId, FlightId = f.FlightId, Itinerary = itinerary,
+                BookingType = block ? BookingType.Blocked : BookingType.Confirmed,
+                BlockingNumber = block && i == 0 ? reference : null,
+                ConfirmationNumber = !block && i == 0 ? reference : null,
+                NumberOfAdults = request.NumberOfAdults, NumberOfChildren = request.NumberOfChildren, NumberOfSeniors = request.NumberOfSeniors,
+                SeatClassId = seatClassId,
+                // The primary (first) leg carries the combined journey charge; other legs carry their own
+                // leg fare for reporting. Cancellation always refunds from the actual charge (netCharged).
+                TotalPrice = i == 0 ? total : decimal.Round(legFare * count, 2),
+                BookingDate = DateTime.UtcNow, DepartureDate = f.Departure,
+                EmergencyContactName = request.EmergencyContactName, EmergencyContactPhone = request.EmergencyContactPhone
+            };
+            foreach (var p in request.Passengers.Take(count))
+                booking.Passengers.Add(new Passenger { FirstName = p.FirstName.Trim(), LastName = p.LastName.Trim(), PassengerType = p.PassengerType, PassportNumber = p.PassportNumber });
+            db.Bookings.Add(booking);
+            if (i == 0) primary = booking;
+        }
+
+        if (!block)
+        {
+            db.Payments.Add(new Payment
+            {
+                Booking = primary!, Amount = total, CreditCardNumberMasked = Mask(request.CreditCardNumber),
+                TransactionType = PaymentTransactionType.Charge, Status = PaymentStatus.Completed,
+                IdempotencyKey = $"buy:{request.IdempotencyKey}", GatewayTransactionId = charge!.GatewayTransactionId, FailureReason = charge.FailureReason
+            });
+            await AddMilesAsync(userId, primary!, ct);
+            db.Notifications.Add(new Notification { UserId = userId, Booking = primary!, Type = NotificationType.ConfirmationNotice, ScheduledSendDate = DateTime.UtcNow });
+        }
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return (false, "Flight inventory changed while your booking was being placed. Please run a new search and try again.", null);
+        }
+        return (true, "Connecting booking created.", primary);
+    }
+
+    private async Task<string?> GetCityNameAsync(int cityId, CancellationToken ct)
+    {
+        var city = await db.Cities.AsNoTracking().FirstOrDefaultAsync(x => x.CityId == cityId, ct);
+        return city?.CityName;
     }
 
     public async Task<(bool Success, string Message)> ConfirmAsync(int userId, string blockingNumber, CancellationToken ct = default)

@@ -12,6 +12,7 @@
     var seatsLeft = isBusiness ? first.BusinessSeats : first.EconomySeats;
     var returnDate = ViewData["ReturnDate"] as DateTime?;
     var returnDateStr = returnDate?.ToString("yyyy-MM-dd");
+    var legIdsCsv = f.Legs.Count > 1 ? string.Join(",", f.Legs.Select(l => l.Flight.FlightId)) : null;
 }
 <article class="flight-card reveal" data-price="@f.PricePerTraveler" data-price-eco="@f.PricePerTraveler" data-duration="@mins" data-dep="@dep" data-cabin="@(isBusiness ? "biz" : "eco")">
     <div>
@@ -41,7 +42,7 @@
         @if (f.IsReturnLeg){
             <button type="button" class="btn btn-ghost btn-sm" disabled title="Choose an onward flight first — you will pick your return on the next step">Return option · pick onward first</button>
         } else {
-            <a class="btn btn-primary btn-sm" asp-controller="Booking" asp-action="Create" asp-route-flightId="@first.FlightId" asp-route-adults="@f.Adults" asp-route-children="@f.Children" asp-route-seniors="@f.Seniors" asp-route-seatClassId="@f.SeatClassId" asp-route-tripType="@f.TripType" asp-route-returnDate="@returnDateStr">Select flight</a>
+            <a class="btn btn-primary btn-sm" asp-controller="Booking" asp-action="Create" asp-route-flightId="@first.FlightId" asp-route-adults="@f.Adults" asp-route-children="@f.Children" asp-route-seniors="@f.Seniors" asp-route-seatClassId="@f.SeatClassId" asp-route-tripType="@f.TripType" asp-route-returnDate="@returnDateStr" asp-route-legFlightIds="@legIdsCsv">Select flight</a>
         }
     </div>
 </article>

@@ -796,6 +796,35 @@ namespace AirlineReservation.Migrations
                     b.ToTable("Itineraries");
                 });
 
+            modelBuilder.Entity("AirlineReservation.Models.ItineraryLeg", b =>
+                {
+                    b.Property<int>("ItineraryLegId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ItineraryLegId"));
+
+                    b.Property<int>("FlightId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ItineraryId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("int");
+
+                    b.Property<string>("StopoverCity")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("ItineraryLegId");
+
+                    b.HasIndex("FlightId");
+
+                    b.HasIndex("ItineraryId", "Sequence");
+
+                    b.ToTable("ItineraryLegs");
+                });
+
             modelBuilder.Entity("AirlineReservation.Models.NewsletterSubscription", b =>
                 {
                     b.Property<int>("SubscriptionId")
@@ -1278,6 +1307,25 @@ namespace AirlineReservation.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("AirlineReservation.Models.ItineraryLeg", b =>
+                {
+                    b.HasOne("AirlineReservation.Models.Flight", "Flight")
+                        .WithMany()
+                        .HasForeignKey("FlightId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AirlineReservation.Models.Itinerary", "Itinerary")
+                        .WithMany("Legs")
+                        .HasForeignKey("ItineraryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Flight");
+
+                    b.Navigation("Itinerary");
+                });
+
             modelBuilder.Entity("AirlineReservation.Models.Notification", b =>
                 {
                     b.HasOne("AirlineReservation.Models.Booking", "Booking")
@@ -1393,6 +1441,8 @@ namespace AirlineReservation.Migrations
             modelBuilder.Entity("AirlineReservation.Models.Itinerary", b =>
                 {
                     b.Navigation("Bookings");
+
+                    b.Navigation("Legs");
                 });
 
             modelBuilder.Entity("AirlineReservation.Models.SeatClass", b =>
