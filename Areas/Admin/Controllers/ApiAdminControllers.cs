@@ -83,8 +83,18 @@ public class AdminReportsController(ApplicationDbContext db) : ControllerBase
 {
     /// <summary>Returns occupancy by flight.</summary>
     [HttpGet("occupancy")] public async Task<IActionResult> Occupancy()=>Ok(await db.Flights.Select(x=>new{x.FlightId,x.FlightNumber,x.EconomySeats,x.BusinessSeats,Booked=db.Bookings.Where(b=>b.FlightId==x.FlightId&&b.BookingStatus==BookingStatus.Active).Sum(b=>b.NumberOfAdults+b.NumberOfChildren+b.NumberOfSeniors)}).ToListAsync());
-    /// <summary>Returns confirmed booking revenue.</summary>
-    [HttpGet("revenue")] public async Task<IActionResult> Revenue()=>Ok(await db.Bookings.Where(x=>x.BookingType==BookingType.Confirmed&&x.BookingStatus==BookingStatus.Active).SumAsync(x=>(decimal?)x.TotalPrice)??0);
+    /// <summary>Returns revenue from the completed payment ledger (never summed per-leg booking totals).</summary>
+    [HttpGet("revenue")]
+    public async Task<IActionResult> Revenue()
+    {
+        var grossCharges = await db.Payments
+            .Where(x => x.TransactionType == PaymentTransactionType.Charge && x.Status == PaymentStatus.Completed)
+            .SumAsync(x => (decimal?)x.Amount) ?? 0m;
+        var refunds = await db.Payments
+            .Where(x => x.TransactionType == PaymentTransactionType.Refund && x.Status == PaymentStatus.Completed)
+            .SumAsync(x => (decimal?)x.Amount) ?? 0m;
+        return Ok(new { grossCharges, refunds, netRevenue = grossCharges - refunds });
+    }
     /// <summary>Returns flights with available seats.</summary>
     [HttpGet("vacant-seats")] public async Task<IActionResult> VacantSeats()=>Ok(await db.Flights.Where(x=>x.EconomySeats>0||x.BusinessSeats>0).ToListAsync());
     /// <summary>Returns users ranked by SkyMiles.</summary>

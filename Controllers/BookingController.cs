@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 namespace AirlineReservation.Controllers;
-public class BookingController(ApplicationDbContext db, ReservationService reservations, IPaymentGateway payments, FlightSearchService flightSearch) : Controller
+public class BookingController(ApplicationDbContext db, ReservationService reservations, FlightSearchService flightSearch) : Controller
 {
     private int? UserId => HttpContext.Session.GetInt32("UserId");
     private IActionResult Login() => RedirectToAction("Login", "Account");
@@ -121,10 +121,11 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
     private static string NewIdempotencyKey() => Guid.NewGuid().ToString("N");
 
     // Validate passenger details, park the draft in session, continue to Block vs Buy.
+    // The Create view is a tuple model, so its fields post as "Request.*"; bind that prefix explicitly
+    // (the parameter name must not be "Request", which would shadow ControllerBase.Request).
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> PassengerDetails(BookingRequest item1)
+    public async Task<IActionResult> PassengerDetails([Bind(Prefix = "Request")] BookingRequest request)
     {
-        var request = item1;
         if (UserId is null) return Login();
         var flight = await GetFlightAsync(request.FlightId);
         if (flight is null) return NotFound();
@@ -395,74 +396,46 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
             PassengerCount = passengerCount,
             FaresByFlightId = faresByFlightId
         };
+        // Round trip: also offer return-direction alternatives so BOTH legs move together.
+        ViewBag.IsRoundTrip = false;
+        if (booking.ItineraryId.HasValue)
+        {
+            var group = await db.Bookings.Include(x => x.Flight)
+                .Where(x => x.ItineraryId == booking.ItineraryId && x.BookingStatus == BookingStatus.Active)
+                .OrderBy(x => x.DepartureDate).ToListAsync();
+            if (group.Count == 2)
+            {
+                ViewBag.IsRoundTrip = true;
+                var retLeg = group[1];
+                var returnAlternatives = await db.Flights.Include(x => x.OriginCity).Include(x => x.DestinationCity)
+                    .Where(x => x.OriginCityId == retLeg.Flight.OriginCityId && x.DestinationCityId == retLeg.Flight.DestinationCityId
+                                && x.FlightId != retLeg.FlightId && x.FlightStatus == FlightStatus.Scheduled
+                                && (x.DepartureDate.Date > now.Date || (x.DepartureDate.Date == now.Date && x.DepartureTime > now.TimeOfDay))
+                                && (isBusiness ? x.BusinessSeats : x.EconomySeats) >= passengerCount)
+                    .OrderBy(x => x.DepartureDate).ThenBy(x => x.DepartureTime).ToListAsync();
+                var returnFares = new Dictionary<int, decimal>();
+                foreach (var f in returnAlternatives) returnFares[f.FlightId] = await FareCalculator.GetFareAsync(db, f, seatClassId);
+                ViewBag.ReturnAlternatives = returnAlternatives;
+                ViewBag.ReturnFares = returnFares;
+            }
+        }
         return View(model);
     }
 
-    // POST — move the booking to the selected alternative flight, adjusting seats and price.
+    // POST — reschedule via the authoritative service. A grouped (round-trip) itinerary moves both
+    // legs atomically; a single leg of a group is never moved alone. Connecting (>2) is rejected.
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Reschedule(int id, int newFlightId)
+    public async Task<IActionResult> Reschedule(int id, int newFlightId, int? returnFlightId = null)
     {
         if (UserId is null) return Login();
-        var booking = await db.Bookings.Include(x => x.Flight).Include(x => x.Passengers)
-            .FirstOrDefaultAsync(x => x.BookingId == id && x.UserId == UserId && x.BookingStatus == BookingStatus.Active);
-        if (booking is null) { TempData["Error"] = "Active booking not found."; return RedirectToAction(nameof(MyBookings)); }
-        if (booking.BookingType != BookingType.Confirmed) { TempData["Error"] = "Only confirmed tickets can be rescheduled. Please confirm your fare hold first."; return RedirectToAction(nameof(MyBookings)); }
-        var newFlight = await db.Flights.FindAsync(newFlightId);
-        if (newFlight is null || newFlight.FlightId == booking.FlightId) { TempData["Error"] = "Please choose a different flight."; return RedirectToAction(nameof(Reschedule), new { id }); }
-        if (newFlight.FlightStatus != FlightStatus.Scheduled || newFlight.Departure <= DateTime.Now) { TempData["Error"] = "That flight is not available for rescheduling."; return RedirectToAction(nameof(Reschedule), new { id }); }
-        if (!FareCalculator.SeatsAvailable(newFlight, booking.SeatClassId, booking.PassengerCount)) { TempData["Error"] = "Not enough seats in your cabin on the selected flight."; return RedirectToAction(nameof(Reschedule), new { id }); }
-
-        // Phase 8 — settle the fare difference through the gateway before moving the booking.
-        var newFare = await FareCalculator.GetFareAsync(db, newFlight, booking.SeatClassId);
-        var newTotal = decimal.Round(newFare * booking.PassengerCount, 2);
-        var delta = newTotal - booking.TotalPrice;
-        PaymentResult? adjustment = null;
-        var adjustmentKey = $"resched:{booking.BookingId}:{newFlight.FlightId}";
-        if (delta != 0m && booking.BookingType == BookingType.Confirmed)
+        var result = await reservations.RescheduleAsync(UserId.Value, id, newFlightId, returnFlightId);
+        if (!result.Success)
         {
-            adjustment = delta > 0m
-                ? await payments.ChargeAsync(new PaymentRequest(delta, adjustmentKey, "****", PaymentTransactionType.Charge))
-                : await payments.RefundAsync(new PaymentRequest(-delta, adjustmentKey, "****", PaymentTransactionType.Refund));
-            if (!adjustment.Success)
-            {
-                TempData["Error"] = adjustment.FailureReason ?? "Payment adjustment failed; the reschedule was not applied.";
-                return RedirectToAction(nameof(Reschedule), new { id });
-            }
-        }
-
-        // Release the old seats and mark the original booking rescheduled.
-        FareCalculator.AdjustSeats(booking.Flight, booking.SeatClassId, booking.PassengerCount);
-        booking.BookingStatus = BookingStatus.Rescheduled;
-        booking.UpdatedAt = DateTime.UtcNow;
-        // Carry the passengers to a fresh record on the new flight.
-        FareCalculator.AdjustSeats(newFlight, booking.SeatClassId, -booking.PassengerCount);
-        var carried = new Booking
-        {
-            UserId = booking.UserId, FlightId = newFlight.FlightId, BookingType = booking.BookingType,
-            ConfirmationNumber = booking.BookingType == BookingType.Confirmed ? await reservations.NewConfirmationNumberAsync() : null,
-            BlockingNumber = booking.BookingType == BookingType.Blocked ? await reservations.NewBlockingNumberAsync() : null,
-            NumberOfAdults = booking.NumberOfAdults, NumberOfChildren = booking.NumberOfChildren, NumberOfSeniors = booking.NumberOfSeniors,
-            SeatClassId = booking.SeatClassId, TotalPrice = newTotal, DepartureDate = newFlight.Departure, BookingDate = DateTime.UtcNow,
-            EmergencyContactName = booking.EmergencyContactName, EmergencyContactPhone = booking.EmergencyContactPhone
-        };
-        foreach (var p in booking.Passengers) carried.Passengers.Add(new Passenger { FirstName = p.FirstName, LastName = p.LastName, PassengerType = p.PassengerType, PassportNumber = p.PassportNumber });
-        db.Bookings.Add(carried);
-        db.Notifications.Add(new Notification { UserId = booking.UserId, Booking = carried, Type = NotificationType.ScheduleChange, ScheduledSendDate = DateTime.UtcNow });
-        if (adjustment is not null) db.Payments.Add(new Payment { BookingId = booking.BookingId, Amount = Math.Abs(delta), CreditCardNumberMasked = "****",
-            TransactionType = delta > 0m ? PaymentTransactionType.Charge : PaymentTransactionType.Refund, Status = PaymentStatus.Completed,
-            IdempotencyKey = adjustmentKey, GatewayTransactionId = adjustment.GatewayTransactionId, FailureReason = adjustment.FailureReason });
-        try
-        {
-            // Single save keeps the release-and-rebook seat swap atomic.
-            await db.SaveChangesAsync();
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            TempData["Error"] = "The flight inventory changed while rescheduling this booking. Please retry.";
+            TempData["Error"] = result.Message;
             return RedirectToAction(nameof(Reschedule), new { id });
         }
-        TempData["Message"] = "Ticket rescheduled. Your new itinerary is confirmed below.";
-        return RedirectToAction(nameof(Status), new { id = carried.BookingId });
+        TempData["Message"] = $"{result.Message} New reference: {result.ConfirmationNumber}";
+        return RedirectToAction(nameof(MyBookings));
     }
 }
 

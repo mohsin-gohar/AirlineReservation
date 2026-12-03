@@ -1171,20 +1171,6 @@ namespace AirlineReservation.Migrations
                         .IsUnique();
 
                     b.ToTable("Users");
-
-                    b.HasData(
-                        new
-                        {
-                            UserId = 1,
-                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Email = "demo@example.com",
-                            FirstName = "Demo",
-                            LastName = "Traveler",
-                            Password = "ChangeMe123!",
-                            Role = 2,
-                            SkyMiles = 2500,
-                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
-                        });
                 });
 
             modelBuilder.Entity("AirlineReservation.Models.Airport", b =>

@@ -54,10 +54,29 @@ public class CityController(ApplicationDbContext db) : ControllerBase
 }
 
 [ApiController, Route("api/flights")]
-public class FlightSearchController(ApplicationDbContext db) : ControllerBase
+public class FlightSearchController(ApplicationDbContext db, FlightSearchService search) : ControllerBase
 {
-    /// <summary>Searches scheduled flights and validates trip dates and passenger counts.</summary>
-    [HttpPost("search")] public async Task<IActionResult> Search(FlightSearchRequest request) { if(request.DepartureDate.Date<DateTime.Today)return BadRequest("Departure date cannot be in the past.");if(request.ReturnDate<request.DepartureDate)return BadRequest("Return date cannot precede departure date.");var flights=await db.Flights.Include(x=>x.OriginCity).Include(x=>x.DestinationCity).Where(x=>x.OriginCity.CityName==request.Origin&&x.DestinationCity.CityName==request.Destination&&x.DepartureDate.Date==request.DepartureDate.Date&&x.FlightStatus==FlightStatus.Scheduled).Select(x=>new {x.FlightNumber,x.DepartureDate,x.DepartureTime,x.ArrivalTime,x.Duration,x.EconomySeats,x.BusinessSeats,x.TicketPrice}).ToListAsync();return Ok(flights); }
+    /// <summary>Searches operational itineraries (direct + connecting) via the authoritative service.</summary>
+    [HttpPost("search")]
+    public async Task<IActionResult> Search(FlightSearchRequest request)
+    {
+        if (request.DepartureDate.Date < DateTime.Today) return BadRequest("Departure date cannot be in the past.");
+        if (request.ReturnDate.HasValue && request.ReturnDate.Value.Date < request.DepartureDate.Date) return BadRequest("Return date cannot precede departure date.");
+        var origin = await db.Cities.AsNoTracking().FirstOrDefaultAsync(x => x.CityName == request.Origin);
+        var destination = await db.Cities.AsNoTracking().FirstOrDefaultAsync(x => x.CityName == request.Destination);
+        if (origin is null || destination is null) return BadRequest("Unknown origin or destination city.");
+        var seatClassId = request.SeatClass.Equals("Business", StringComparison.OrdinalIgnoreCase) ? 2 : 1;
+        var travelers = request.Adults + request.Children + request.Seniors;
+        var itineraries = await search.SearchAsync(origin.CityId, destination.CityId, request.DepartureDate, request.ReturnDate, seatClassId, travelers, request.Adults, request.Children, request.Seniors);
+        var results = itineraries.Select(it => new
+        {
+            it.IsDirect,
+            it.StopCount,
+            it.TotalPrice,
+            Legs = it.Legs.Select(l => new { l.Flight.FlightNumber, l.Flight.DepartureDate, l.Flight.DepartureTime, l.Flight.ArrivalTime, l.StopoverCity })
+        }).ToList();
+        return Ok(results);
+    }
     /// <summary>Returns public arrival and departure details for a flight date.</summary>
     [HttpGet("{flightNumber}/details")] public async Task<IActionResult> Details(string flightNumber,DateTime date)=>Ok(await db.Flights.Where(x=>x.FlightNumber==flightNumber&&x.DepartureDate.Date==date.Date).Select(x=>new{x.FlightNumber,x.DepartureTime,x.ArrivalTime,x.Duration,x.FlightStatus}).SingleOrDefaultAsync());
 }

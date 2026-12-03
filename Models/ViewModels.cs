@@ -7,8 +7,10 @@ public class FlightSearchViewModel
 {
     public int OriginCityId { get; set; }
     public int DestinationCityId { get; set; }
-    [Required, StringLength(100)] public string OriginText { get; set; } = string.Empty;
-    [Required, StringLength(100)] public string DestinationText { get; set; } = string.Empty;
+    // Origin/destination may be supplied either as a selected city id (homepage dropdowns) or as
+    // free text (search page). At least one of id/text must resolve to a city — validated in the controller.
+    [StringLength(100)] public string? OriginText { get; set; }
+    [StringLength(100)] public string? DestinationText { get; set; }
     [Required, DataType(DataType.Date)] public DateTime DepartureDate { get; set; }
     [DataType(DataType.Date)] public DateTime? ReturnDate { get; set; }
     [NotMapped] public DateTime? RangeEndDate { get; set; }

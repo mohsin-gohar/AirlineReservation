@@ -263,6 +263,137 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
         return city?.CityName;
     }
 
+    // Reschedules a confirmed, active booking. A grouped itinerary (round trip) is rescheduled as a
+    // whole — both directions move atomically with fare difference settled and inventory moved on
+    // every leg; a single leg of a group is never moved alone. Connecting (>2 legs) is rejected.
+    public async Task<(bool Success, string Message, string? ConfirmationNumber)> RescheduleAsync(
+        int userId, int bookingId, int newFlightId, int? returnFlightId, CancellationToken ct = default)
+    {
+        var booking = await db.Bookings.Include(x => x.Flight)
+            .SingleOrDefaultAsync(x => x.BookingId == bookingId && x.UserId == userId, ct);
+        if (booking is null) return (false, "Active booking not found.", null);
+        if (booking.BookingType != BookingType.Confirmed) return (false, "Only confirmed tickets can be rescheduled.", null);
+        if (booking.BookingStatus != BookingStatus.Active) return (false, "Only active bookings can be rescheduled.", null);
+
+        var newFlight = await db.Flights.SingleOrDefaultAsync(x => x.FlightId == newFlightId, ct);
+        if (newFlight is null) return (false, "The new flight was not found.", null);
+        if (newFlight.FlightStatus != FlightStatus.Scheduled || newFlight.Departure <= DateTime.Now)
+            return (false, "That flight is not available for rescheduling.", null);
+
+        var seatClassId = booking.SeatClassId == FareCalculator.BusinessSeatClassId
+            ? FareCalculator.BusinessSeatClassId
+            : FareCalculator.EconomySeatClassId;
+
+        if (booking.ItineraryId.HasValue)
+        {
+            var group = await db.Bookings.Include(x => x.Flight)
+                .Where(x => x.ItineraryId == booking.ItineraryId && x.BookingStatus == BookingStatus.Active)
+                .OrderBy(x => x.DepartureDate).ToListAsync(ct);
+            if (group.Count > 2)
+                return (false, "Connecting itineraries cannot be rescheduled online yet; please contact support.", null);
+            if (group.Count == 2)
+            {
+                // A 2-leg journey is a round trip only when the itinerary was created as RoundTrip;
+                // a 2-leg connecting journey (OneWay) must not be rescheduled as if it were a round trip.
+                var itinerary = await db.Itineraries.AsNoTracking().FirstOrDefaultAsync(x => x.ItineraryId == booking.ItineraryId, ct);
+                if (itinerary?.TripType == TripType.RoundTrip)
+                    return await RescheduleRoundTripAsync(group, newFlight, returnFlightId, seatClassId, ct);
+                return (false, "Connecting itineraries cannot be rescheduled online yet; please contact support.", null);
+            }
+        }
+
+        return await RescheduleSingleAsync(booking, newFlight, seatClassId, ct);
+    }
+
+    private async Task<(bool Success, string Message, string? ConfirmationNumber)> RescheduleSingleAsync(
+        Booking booking, Flight newFlight, int seatClassId, CancellationToken ct)
+    {
+        if (newFlight.FlightId == booking.FlightId) return (false, "Please choose a different flight.", null);
+        var count = booking.PassengerCount;
+        if (!FareCalculator.SeatsAvailable(newFlight, seatClassId, count)) return (false, "Insufficient seats in your cabin.", null);
+        var newTotal = decimal.Round(await FareCalculator.GetFareAsync(db, newFlight, seatClassId, ct) * count, 2);
+        var delta = newTotal - booking.TotalPrice;
+        PaymentResult? adjustment = null;
+        var key = $"resched:{booking.BookingId}:{newFlight.FlightId}";
+        if (delta != 0m)
+        {
+            adjustment = delta > 0m
+                ? await payments.ChargeAsync(new PaymentRequest(delta, key, "****", PaymentTransactionType.Charge), ct)
+                : await payments.RefundAsync(new PaymentRequest(-delta, key, "****", PaymentTransactionType.Refund), ct);
+            if (!adjustment.Success) return (false, adjustment.FailureReason ?? "Payment adjustment failed.", null);
+        }
+        var oldFlight = booking.Flight;
+        FareCalculator.AdjustSeats(oldFlight, seatClassId, count);
+        FareCalculator.AdjustSeats(newFlight, seatClassId, -count);
+        var newRef = $"CNF-{Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(12))}";
+        booking.FlightId = newFlight.FlightId;
+        booking.Flight = newFlight;
+        booking.DepartureDate = newFlight.Departure;
+        booking.TotalPrice = newTotal;
+        booking.ConfirmationNumber = newRef;
+        booking.UpdatedAt = DateTime.UtcNow;
+        db.Notifications.Add(new Notification { UserId = booking.UserId, BookingId = booking.BookingId, Type = NotificationType.ScheduleChange, ScheduledSendDate = DateTime.UtcNow });
+        if (adjustment is not null)
+            db.Payments.Add(new Payment { BookingId = booking.BookingId, Amount = Math.Abs(delta), CreditCardNumberMasked = "****",
+                TransactionType = delta > 0m ? PaymentTransactionType.Charge : PaymentTransactionType.Refund, Status = PaymentStatus.Completed,
+                IdempotencyKey = key, GatewayTransactionId = adjustment.GatewayTransactionId, FailureReason = adjustment.FailureReason });
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateConcurrencyException) { return (false, "Flight inventory changed while rescheduling. Please retry.", null); }
+        return (true, "Booking rescheduled.", newRef);
+    }
+
+    private async Task<(bool Success, string Message, string? ConfirmationNumber)> RescheduleRoundTripAsync(
+        List<Booking> group, Flight newOnward, int? returnFlightId, int seatClassId, CancellationToken ct)
+    {
+        if (!returnFlightId.HasValue) return (false, "Please choose a new return flight to reschedule the round trip.", null);
+        var newReturn = await db.Flights.SingleOrDefaultAsync(x => x.FlightId == returnFlightId, ct);
+        if (newReturn is null || newReturn.FlightStatus != FlightStatus.Scheduled || newReturn.Departure <= DateTime.Now)
+            return (false, "The new return flight is not available.", null);
+        if (newOnward.FlightId == newReturn.FlightId) return (false, "Onward and return must be different flights.", null);
+        if (newReturn.Departure <= newOnward.Departure) return (false, "The return flight must depart after the onward flight.", null);
+
+        var onward = group[0];
+        var ret = group[1];
+        var count = onward.PassengerCount;
+        if (ret.PassengerCount != count) return (false, "Inconsistent passenger count across the itinerary.", null);
+        if (!FareCalculator.SeatsAvailable(newOnward, seatClassId, count)) return (false, "Insufficient seats on the new onward flight.", null);
+        if (!FareCalculator.SeatsAvailable(newReturn, seatClassId, count)) return (false, "Insufficient seats on the new return flight.", null);
+
+        var newOnwardFare = await FareCalculator.GetFareAsync(db, newOnward, seatClassId, ct);
+        var newReturnFare = await FareCalculator.GetFareAsync(db, newReturn, seatClassId, ct);
+        var newTotal = decimal.Round((newOnwardFare + newReturnFare) * count, 2);
+        var delta = newTotal - onward.TotalPrice; // primary leg carries the combined charge
+        PaymentResult? adjustment = null;
+        var key = $"resched:{onward.BookingId}:{newOnward.FlightId}:{newReturn.FlightId}";
+        if (delta != 0m)
+        {
+            adjustment = delta > 0m
+                ? await payments.ChargeAsync(new PaymentRequest(delta, key, "****", PaymentTransactionType.Charge), ct)
+                : await payments.RefundAsync(new PaymentRequest(-delta, key, "****", PaymentTransactionType.Refund), ct);
+            if (!adjustment.Success) return (false, adjustment.FailureReason ?? "Payment adjustment failed.", null);
+        }
+
+        // Release the old cabin on both legs, then reserve the new cabin on both legs.
+        FareCalculator.AdjustSeats(onward.Flight, seatClassId, count);
+        FareCalculator.AdjustSeats(ret.Flight, seatClassId, count);
+        FareCalculator.AdjustSeats(newOnward, seatClassId, -count);
+        FareCalculator.AdjustSeats(newReturn, seatClassId, -count);
+
+        var newRef = $"CNF-{Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(12))}";
+        onward.FlightId = newOnward.FlightId; onward.Flight = newOnward; onward.DepartureDate = newOnward.Departure;
+        onward.TotalPrice = newTotal; onward.ConfirmationNumber = newRef; onward.UpdatedAt = DateTime.UtcNow;
+        ret.FlightId = newReturn.FlightId; ret.Flight = newReturn; ret.DepartureDate = newReturn.Departure;
+        ret.TotalPrice = decimal.Round(newReturnFare * count, 2); ret.UpdatedAt = DateTime.UtcNow;
+        if (adjustment is not null)
+            db.Payments.Add(new Payment { BookingId = onward.BookingId, Amount = Math.Abs(delta), CreditCardNumberMasked = "****",
+                TransactionType = delta > 0m ? PaymentTransactionType.Charge : PaymentTransactionType.Refund, Status = PaymentStatus.Completed,
+                IdempotencyKey = key, GatewayTransactionId = adjustment.GatewayTransactionId, FailureReason = adjustment.FailureReason });
+        db.Notifications.Add(new Notification { UserId = onward.UserId, BookingId = onward.BookingId, Type = NotificationType.ScheduleChange, ScheduledSendDate = DateTime.UtcNow });
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateConcurrencyException) { return (false, "Flight inventory changed while rescheduling. Please retry.", null); }
+        return (true, "Round trip rescheduled.", newRef);
+    }
+
     public async Task<(bool Success, string Message)> ConfirmAsync(int userId, string blockingNumber, CancellationToken ct = default)
     {
         // The reference lives on the primary (onward) leg; a round-trip hold has a second leg linked

@@ -74,3 +74,20 @@ Branch `submission/aptech-compliance-final` (from `submission/aptech-final` @ c2
 
 **Not executed (honest):** SQL Server migration run, CI/PR, real SMTP delivery, browser/device E2E. Extended cabin classes (First/Club/smoking) and normalized connecting-booking legs remain gaps (see SUBMISSION/13-Final-Checklist.md).
 
+## Phase 18 (2026-12-03) — Final compliance & defect repair
+Branch `submission/aptech-compliance-final`. Build 0/0; **42/42 tests**.
+
+| Area | Change | Evidence |
+|---|---|---|
+| A. Homepage search | Text fields optional; ID-first resolution (homepage dropdowns) + text ambiguity | `FlightSearchViewModel`, `FlightController.Results`, `HomepageSearch_*` |
+| B. Connecting form binding | `[Bind(Prefix="Request")]`; ordered `LegFlightIds` preserved; every leg re-validated | `BookingController.PassengerDetails`, `ConnectingBooking_*` |
+| C. Round-trip reschedule | `RescheduleAsync` moves both legs atomically (inventory + fare delta + new ref); connecting rejected | `ReservationService.RescheduleAsync`, `RoundTrip_Reschedule_*`, `Connecting_Reschedule_IsRejected` |
+| D. Financial reports | Revenue from completed payment ledger (charges − refunds) | `ReportsController`, `AdminReportsController.Revenue`, `Revenue_FromLedger_*` |
+| E. Demo seeding | Safe horizon refresh (in-memory or `Seed:DemoFlights=true`), never overwrites booked flights | `DbInitializer.EnsureDemoFlightsInHorizonAsync` |
+| F. Admin provisioning | Demo user removed from HasData; secure env-based production admin | `Phase18SecureAdminProvisioning`, `DbInitializer.ProvisionAdminsAsync` |
+| G. Payment provider | Arbitrary provider fails Production; sandbox never in Production | `ServiceCollectionExtensions` |
+| H. API parity | DTO return/connecting; API search via authoritative service; guest blocked | `ApiDtos`, `ApiBookingControllers`, `FlightSearchController` |
+| P2. Logout | POST + antiforgery | `_Layout.cshtml` |
+
+**Not executed (honest):** SQL Server fresh-DB migration, CI/PR, real SMTP, browser/device E2E, MVC WebApplicationFactory integration. Extended cabins (First/Club/smoking) remain a gap. See SUBMISSION/18-Known-Limitations.md.
+

@@ -51,16 +51,20 @@ namespace AirlineReservation.Extensions
 
             services.AddScoped<ReservationService>();
             services.AddScoped<FlightSearchService>();
-            // Sandbox payment is NOT a real production provider; require real Payment:Provider in Production.
+            // Sandbox payment is NOT a real production provider. In Production, require an
+            // IMPLEMENTED real provider; an arbitrary string must NOT satisfy readiness, and the
+            // sandbox gateway must never be registered as a production gateway.
+            var implementedProviders = new HashSet<string>(StringComparer.OrdinalIgnoreCase); // no real gateway adapter implemented yet
             if (environment.IsProduction())
             {
                 var paymentProvider = configuration["Payment:Provider"];
-                if (string.IsNullOrWhiteSpace(paymentProvider) || paymentProvider.Equals("sandbox", StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException("Payment:Provider must configure a real payment provider in Production (sandbox is not production).");
+                if (string.IsNullOrWhiteSpace(paymentProvider) || !implementedProviders.Contains(paymentProvider))
+                    throw new InvalidOperationException("Payment:Provider must name an implemented real payment provider in Production. No real gateway adapter is configured; sandbox and arbitrary provider strings are not production-ready.");
                 var notificationProvider = configuration["Notifications:Provider"];
                 if (string.IsNullOrWhiteSpace(notificationProvider) || notificationProvider.Equals("logging", StringComparison.OrdinalIgnoreCase))
                     throw new InvalidOperationException("Notifications:Provider must configure a real notification provider in Production (logging is not production).");
             }
+            // Sandbox gateway is registered only outside Production (Development/Staging demo checkout).
             services.AddSingleton<IPaymentGateway, SandboxPaymentGateway>();
             // Notification transport: use a real SMTP adapter when configured, otherwise a clearly
             // identified development preview/log adapter (which never claims a real email was sent).

@@ -36,8 +36,29 @@
                     </div>
                 </label>
             }
+            @if (ViewBag.IsRoundTrip is true)
+            {
+                var returnAlternatives = ViewBag.ReturnAlternatives as List<Flight> ?? new List<Flight>();
+                var returnFares = ViewBag.ReturnFares as Dictionary<int, decimal> ?? new Dictionary<int, decimal>();
+                <h3 style="margin-top:20px">Return flight</h3>
+                <p class="hint">This is a round trip — choose a new return flight too. Both legs move together.</p>
+                @foreach (var f in returnAlternatives)
+                {
+                    <label class="alt-option reveal">
+                        <input type="radio" name="returnFlightId" value="@f.FlightId" required />
+                        <div class="alt-row">
+                            <span class="radio-dot" aria-hidden="true"></span>
+                            <div>
+                                <b style="font-family:var(--font-display)">SkyPulse @f.FlightNumber</b>
+                                <small style="display:block;color:var(--ink-500);font-size:.82rem">@f.DepartureDate.ToString("ddd, MMM dd, yyyy") · @f.DepartureTime.ToString(@"hh\:mm") → @f.ArrivalTime.ToString(@"hh\:mm") · @f.Duration</small>
+                            </div>
+                            <span class="price">@returnFares.GetValueOrDefault(f.FlightId).ToString("C")</span>
+                        </div>
+                    </label>
+                }
+            }
             <div style="display:flex;gap:12px;flex-wrap:wrap">
-                <button class="btn btn-primary" type="submit" id="rescheduleSubmit" disabled>Confirm new flight</button>
+                <button class="btn btn-primary" type="submit" id="rescheduleSubmit" disabled>Confirm new flight(s)</button>
                 <a class="btn btn-ghost" asp-action="MyBookings">Keep current flight</a>
             </div>
         </form>

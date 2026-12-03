@@ -39,7 +39,7 @@
                         <div class="field-error">
                             <b>Did you mean?</b>
                             <div class="chip-list">
-                                @foreach (var c in originSuggestions) { <a class="chip" href="/Flight/Results?OriginText=@Uri.EscapeDataString(c.CityName)&DestinationText=@Uri.EscapeDataString(Model.DestinationText)&DepartureDate=@Model.DepartureDate.ToString("yyyy-MM-dd")">@c.CityName</a> }
+                                @foreach (var c in originSuggestions) { <a class="chip" href="/Flight/Results?OriginText=@Uri.EscapeDataString(c.CityName)&DestinationText=@Uri.EscapeDataString(Model.DestinationText ?? "")&DepartureDate=@Model.DepartureDate.ToString("yyyy-MM-dd")">@c.CityName</a> }
                             </div>
                         </div>
                     }
@@ -56,7 +56,7 @@
                         <div class="field-error">
                             <b>Did you mean?</b>
                             <div class="chip-list">
-                                @foreach (var c in destinationSuggestions) { <a class="chip" href="/Flight/Results?OriginText=@Uri.EscapeDataString(Model.OriginText)&DestinationText=@Uri.EscapeDataString(c.CityName)&DepartureDate=@Model.DepartureDate.ToString("yyyy-MM-dd")">@c.CityName</a> }
+                                @foreach (var c in destinationSuggestions) { <a class="chip" href="/Flight/Results?OriginText=@Uri.EscapeDataString(Model.OriginText ?? "")&DestinationText=@Uri.EscapeDataString(c.CityName)&DepartureDate=@Model.DepartureDate.ToString("yyyy-MM-dd")">@c.CityName</a> }
                             </div>
                         </div>
                     }

@@ -49,7 +49,7 @@ public class FlightController(ApplicationDbContext db, FlightSearchService fligh
         var originId = model.OriginCityId;
         if (originId <= 0)
         {
-            var originMatches = await flightSearch.ResolveCitiesAsync(model.OriginText);
+            var originMatches = await flightSearch.ResolveCitiesAsync(model.OriginText ?? string.Empty);
             if (originMatches.Count == 0) { ModelState.AddModelError("OriginText", "No city matched the origin entered. Please check the spelling."); return View("Search", model); }
             if (originMatches.Count > 1) { ViewBag.OriginSuggestions = originMatches; ModelState.AddModelError("OriginText", "Multiple cities matched the origin. Please select the correct one."); return View("Search", model); }
             originId = originMatches[0].CityId;
@@ -58,7 +58,7 @@ public class FlightController(ApplicationDbContext db, FlightSearchService fligh
         var destinationId = model.DestinationCityId;
         if (destinationId <= 0)
         {
-            var destinationMatches = await flightSearch.ResolveCitiesAsync(model.DestinationText);
+            var destinationMatches = await flightSearch.ResolveCitiesAsync(model.DestinationText ?? string.Empty);
             if (destinationMatches.Count == 0) { ModelState.AddModelError("DestinationText", "No city matched the destination entered. Please check the spelling."); return View("Search", model); }
             if (destinationMatches.Count > 1) { ViewBag.DestinationSuggestions = destinationMatches; ModelState.AddModelError("DestinationText", "Multiple cities matched the destination. Please select the correct one."); return View("Search", model); }
             destinationId = destinationMatches[0].CityId;

@@ -98,7 +98,8 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             new City { CityId = 6, CityName = "Springfield", StateOrRegion = "Massachusetts", Country = "USA" },
             // Unserviced city with a nearest serviced city + distance — fallback scenario (FR-05).
             new City { CityId = 7, CityName = "Lahore", StateOrRegion = "Punjab", Country = "Pakistan", NearestServicedCityId = 1, DistanceToNearestServicedCity = 320m });
-        modelBuilder.Entity<User>().HasData(new User { UserId = 1, Email = "demo@example.com", Password = "ChangeMe123!", FirstName = "Demo", LastName = "Traveler", SkyMiles = 2500, Role = UserRole.Admin, CreatedAt = SeedDate, UpdatedAt = SeedDate });
+        // Demo administrator is NOT seeded (no plaintext password in seed/migration paths).
+        // Development provisions a demo admin at runtime; Production provisions admins securely.
         modelBuilder.Entity<Airport>().HasData(
             new Airport { AirportId = 1, Code = "JFK", Name = "John F. Kennedy International", CityId = 1 },
             new Airport { AirportId = 2, Code = "LAX", Name = "Los Angeles International", CityId = 2 },
