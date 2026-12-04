@@ -72,6 +72,14 @@ public class Flight
     public City DestinationCity { get; set; } = null!;
     public ICollection<Booking> Bookings { get; set; } = new List<Booking>();
     [NotMapped] public DateTime Departure => DepartureDate.Date + DepartureTime;
+    /// <summary>
+    /// Reliable arrival instant. When the scheduled arrival clock time is earlier than the
+    /// departure clock time the flight crosses midnight, so the arrival falls on the following
+    /// day (overnight / midnight-crossing flights). All duration, connection and display logic
+    /// must use this instead of DepartureDate.Date + ArrivalTime.
+    /// </summary>
+    [NotMapped] public DateTime Arrival => ArrivalDate;
+    [NotMapped] public DateTime ArrivalDate => DepartureDate.Date + ArrivalTime + (ArrivalTime < DepartureTime ? TimeSpan.FromDays(1) : TimeSpan.Zero);
     public Airport? OriginAirport { get; set; }
     public Airport? DestinationAirport { get; set; }
     public ICollection<FlightSchedule> Schedules { get; set; } = new List<FlightSchedule>();

@@ -30,6 +30,10 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
             if (returnFlight is null) return (false, "The selected return flight was not found.", null);
             if (returnFlight.FlightId == flight.FlightId) return (false, "The return flight must differ from the onward flight.", null);
             if (returnFlight.Departure <= flight.Departure) return (false, "The return flight must depart after the onward flight.", null);
+            // The return leg must be the reverse direction of the onward leg (origin/destination swapped).
+            if (returnFlight.OriginCityId != flight.DestinationCityId || returnFlight.DestinationCityId != flight.OriginCityId)
+                return (false, "The return flight must depart from the onward destination and arrive at the onward origin.", null);
+            if (returnFlight.FlightStatus != FlightStatus.Scheduled) return (false, "The return flight is no longer available.", null);
             if (block && returnFlight.Departure <= DateTime.Now.AddDays(14)) return (false, "The return ticket cannot be blocked within two weeks of its departure.", null);
             if (returnFlight.Departure <= DateTime.Now) return (false, "The return flight has already departed.", null);
         }
@@ -174,7 +178,7 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
             if (i > 0)
             {
                 var prev = flights[i - 1];
-                var prevArrival = prev.DepartureDate.Date + prev.ArrivalTime;
+                var prevArrival = prev.Arrival;
                 if (f.OriginCityId != prev.DestinationCityId) return (false, "The connecting flights do not share a stopover city.", null);
                 if (f.Departure < prevArrival + TimeSpan.FromMinutes(FlightSearchService.MinConnectionMinutes))
                     return (false, $"The connection in {prev.DestinationCity?.CityName ?? "the stopover"} is shorter than the minimum connection time.", null);
@@ -400,6 +404,23 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
         onward.TotalPrice = newTotal; onward.ConfirmationNumber = newRef; onward.UpdatedAt = DateTime.UtcNow;
         ret.FlightId = newReturn.FlightId; ret.Flight = newReturn; ret.DepartureDate = newReturn.Departure;
         ret.TotalPrice = decimal.Round(newReturnFare * count, 2); ret.UpdatedAt = DateTime.UtcNow;
+        // Keep the normalized itinerary (leg rows + leg-id strings) in sync so Status, MyBookings,
+        // boarding pass and admin views all show the new flights — not the original ones.
+        if (onward.ItineraryId is int itineraryId)
+        {
+            var itinerary = await db.Itineraries.Include(i => i.Legs)
+                .FirstOrDefaultAsync(i => i.ItineraryId == itineraryId, ct);
+            if (itinerary is not null)
+            {
+                itinerary.OnwardLegIds = newOnward.FlightId.ToString();
+                itinerary.ReturnLegIds = newReturn.FlightId.ToString();
+                foreach (var leg in itinerary.Legs)
+                {
+                    if (leg.Sequence == 0) leg.FlightId = newOnward.FlightId;
+                    else if (leg.Sequence == 1) leg.FlightId = newReturn.FlightId;
+                }
+            }
+        }
         if (adjustment is not null)
             db.Payments.Add(new Payment { BookingId = onward.BookingId, Amount = Math.Abs(delta), CreditCardNumberMasked = "****",
                 TransactionType = delta > 0m ? PaymentTransactionType.Charge : PaymentTransactionType.Refund, Status = PaymentStatus.Completed,
@@ -517,6 +538,68 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
             return (false, "The flight inventory changed while cancelling this booking. Please retry.", 0m);
         }
         return (true, "Booking cancelled.", refund);
+    }
+
+    // Authoritative, itinerary-aware administrative status override. Both the MVC and API admin
+    // controllers call this so a round-trip / connecting journey is never moved leg-by-leg with
+    // divergent inventory, refund or SkyMiles effects. Only Active <-> Cancelled is supported.
+    public async Task<(bool Success, string Message, decimal Refund)> OverrideStatusAsync(
+        int bookingId, BookingStatus newStatus, string actor, CancellationToken ct = default)
+    {
+        var booking = await db.Bookings.Include(x => x.Flight).Include(x => x.Itinerary)
+            .SingleOrDefaultAsync(x => x.BookingId == bookingId, ct);
+        if (booking is null) return (false, "Booking not found.", 0m);
+        var old = booking.BookingStatus;
+        if (old == newStatus) return (true, "No change.", 0m);
+
+        if (old == BookingStatus.Active && newStatus == BookingStatus.Cancelled)
+        {
+            // Reuse the authoritative cancellation: group-aware seat release, policy refund and
+            // SkyMiles reversal all happen exactly as a customer-initiated cancellation would.
+            var cancel = await CancelAsync(booking.UserId, bookingId, ct);
+            if (!cancel.Success) return (false, cancel.Message, 0m);
+            db.Notifications.Add(new Notification
+            {
+                UserId = booking.UserId, BookingId = booking.BookingId, Type = NotificationType.ScheduleChange,
+                ScheduledSendDate = DateTime.UtcNow,
+                LastError = $"Administrative override by {actor}: Active -> Cancelled"
+            });
+            await db.SaveChangesAsync(ct);
+            return (true, $"Booking cancelled by {actor}.", cancel.Refund);
+        }
+
+        if (old == BookingStatus.Cancelled && newStatus == BookingStatus.Active)
+        {
+            // Group-aware reinstatement: re-reserve inventory on EVERY leg of the journey.
+            var group = booking.ItineraryId.HasValue
+                ? await db.Bookings.Include(x => x.Flight)
+                    .Where(x => x.ItineraryId == booking.ItineraryId && x.BookingStatus == BookingStatus.Cancelled)
+                    .ToListAsync(ct)
+                : new List<Booking> { booking };
+            foreach (var b in group)
+            {
+                if (!FareCalculator.SeatsAvailable(b.Flight, b.SeatClassId, b.PassengerCount))
+                    return (false, $"Not enough seats in the booked cabin on flight {b.Flight.FlightNumber} to reinstate this booking.", 0m);
+            }
+            foreach (var b in group)
+            {
+                FareCalculator.AdjustSeats(b.Flight, b.SeatClassId, -b.PassengerCount);
+                b.BookingStatus = BookingStatus.Active;
+                b.CancellationNumber = null;
+                b.UpdatedAt = DateTime.UtcNow;
+            }
+            db.Notifications.Add(new Notification
+            {
+                UserId = booking.UserId, BookingId = booking.BookingId, Type = NotificationType.ScheduleChange,
+                ScheduledSendDate = DateTime.UtcNow,
+                LastError = $"Administrative override by {actor}: Cancelled -> Active"
+            });
+            try { await db.SaveChangesAsync(ct); }
+            catch (DbUpdateConcurrencyException) { return (false, "Inventory changed while reinstating this booking. Please retry.", 0m); }
+            return (true, $"Booking reinstated by {actor}.", 0m);
+        }
+
+        return (false, "Unsupported status transition.", 0m);
     }
 
     // Adjust the SkyMiles balance and keep an auditable transaction entry for the member's history.

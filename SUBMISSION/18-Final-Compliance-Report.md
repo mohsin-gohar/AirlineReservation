@@ -15,7 +15,7 @@ Stack: .NET 8 / ASP.NET Core MVC / Razor / EF Core / SQL Server (unchanged).
 | Home trip tabs | Homepage search keeps a single trip-type tab block; the Return date field is gated by `data-trip-field="ReturnDate"` | view + `wwwroot/js/site.js` |
 | Connecting legs | `Views/Booking/Create.cshtml` posts every ordered `LegFlightIds` hidden input for connecting journeys | view |
 
-Final verification: `dotnet build AirlineReservation.sln` -> Build succeeded, 0 Warning(s), 0 Error(s); `dotnet test AirlineReservation.sln --no-build` -> Passed! Failed: 0, Passed: 42, Total: 42.
+Final verification: `dotnet build AirlineReservation.sln` -> Build succeeded, 0 Warning(s), 0 Error(s); `dotnet test AirlineReservation.sln --no-build` -> Passed! Failed: 0, Passed: 52, Total: 52.
 
 ## Implemented and tested (executed here)
 | Area | Change | Evidence |
@@ -69,6 +69,6 @@ Final verification: `dotnet build AirlineReservation.sln` -> Build succeeded, 0 
 | Navbar stacking | `.site-nav` changed from `position:fixed` to `position:sticky;top:0` (no negative margins); `main` nav offset padding removed | CSS |
 | Marketing | Removed 24/7 claims, support phone, `.example` emails, "Best-price promise", "4.9 guest rating", "PCI-DSS and GDPR compliant" claim, "ZERO RISK" tag | view source |
 
-Final verification: `dotnet restore AirlineReservation.sln`; `dotnet build AirlineReservation.sln --no-restore --nologo` -> Build succeeded, 0 Warning(s), 0 Error(s); `dotnet test AirlineReservation.sln --nologo` -> Passed! Failed: 0, Passed: 46, Total: 46.
+Final verification: `dotnet restore AirlineReservation.sln`; `dotnet build AirlineReservation.sln --no-restore --nologo` -> Build succeeded, 0 Warning(s), 0 Error(s); `dotnet test AirlineReservation.sln --nologo` -> Passed! Failed: 0, Passed: 52, Total: 52.
 
 Not executed: browser tests at 1440/1280/1024/768/430/390/375/360px (no browser automation in this environment); SQL Server runtime (unavailable).

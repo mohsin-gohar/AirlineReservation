@@ -31,37 +31,22 @@ public class AdminFlightController(ApplicationDbContext db) : ControllerBase
     }
 }
 [ApiController, Area("Admin"), Authorize(Policy="AdminClerk"), Route("api/admin/bookings")]
-public class AdminBookingController(ApplicationDbContext db) : ControllerBase
+public class AdminBookingController(ApplicationDbContext db, ReservationService reservations) : ControllerBase
 {
     /// <summary>Lists bookings with optional status filtering.</summary>
     [HttpGet] public async Task<IActionResult> List(BookingStatus? status)=>Ok(await db.Bookings.Include(x=>x.Flight).Where(x=>status==null||x.BookingStatus==status).ToListAsync());
     /// <summary>Returns full booking details.</summary>
     [HttpGet("{id:int}")] public async Task<IActionResult> Get(int id)=>Ok(await db.Bookings.Include(x=>x.Passengers).Include(x=>x.Payments).SingleOrDefaultAsync(x=>x.BookingId==id));
-    /// <summary>Overrides the status of a booking, keeping seat inventory consistent.</summary>
+    /// <summary>Overrides the status of a booking via the authoritative, itinerary-aware service.</summary>
     [HttpPut("{id:int}/override-status")]
     public async Task<IActionResult> Override(int id, OverrideStatusRequest request)
     {
-        var b = await db.Bookings.Include(x => x.Flight).SingleOrDefaultAsync(x => x.BookingId == id);
+        var b = await db.Bookings.FindAsync(id);
         if (b is null) return NotFound();
-        var oldStatus = b.BookingStatus;
-        if (oldStatus == request.Status) return Ok(b);
-        var seats = b.PassengerCount;
-        if (oldStatus == BookingStatus.Active && request.Status == BookingStatus.Cancelled)
-        {
-            // Release seats to the cabin actually purchased (Business holds release Business seats).
-            FareCalculator.AdjustSeats(b.Flight, b.SeatClassId, seats);
-            b.CancellationNumber ??= $"CAN-{Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(8))}";
-        }
-        else if (oldStatus == BookingStatus.Cancelled && request.Status == BookingStatus.Active)
-        {
-            if (!FareCalculator.SeatsAvailable(b.Flight, b.SeatClassId, seats)) return BadRequest("Not enough seats in the booked cabin to reinstate this booking.");
-            FareCalculator.AdjustSeats(b.Flight, b.SeatClassId, -seats);
-            b.CancellationNumber = null;
-        }
-        b.BookingStatus = request.Status;
-        b.UpdatedAt = DateTime.UtcNow;
-        await db.SaveChangesAsync();
-        return Ok(b);
+        var actor = $"api-admin#{User.Identity?.Name ?? "unknown"}";
+        var result = await reservations.OverrideStatusAsync(id, request.Status, actor);
+        if (!result.Success) return BadRequest(result.Message);
+        return Ok(await db.Bookings.Include(x => x.Flight).SingleAsync(x => x.BookingId == id));
     }
 }
 

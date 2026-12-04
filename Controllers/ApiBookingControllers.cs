@@ -57,6 +57,21 @@ public class PaymentController(ApplicationDbContext db, IPaymentGateway payments
         if (booking is null) return NotFound();
         if (!CanAct(booking)) return Forbid();
         if (booking.BookingStatus != BookingStatus.Active) return BadRequest("Booking is not in a chargeable state.");
+        // Compute the authoritative outstanding payable on the server — never trust the caller's amount.
+        var charges = await db.Payments.Where(x => x.BookingId == r.BookingId && x.TransactionType == PaymentTransactionType.Charge && x.Status == PaymentStatus.Completed).SumAsync(x => x.Amount);
+        var refunded = await db.Payments.Where(x => x.BookingId == r.BookingId && x.TransactionType == PaymentTransactionType.Refund && x.Status == PaymentStatus.Completed).SumAsync(x => x.Amount);
+        var outstanding = booking.TotalPrice - (charges - refunded);
+        if (booking.ItineraryId.HasValue)
+        {
+            // A grouped journey settles its single combined charge on the primary (earliest) leg only;
+            // the other legs carry no independent payable, so they cannot be charged again.
+            var primaryId = await db.Bookings.Where(x => x.ItineraryId == booking.ItineraryId)
+                .OrderBy(x => x.DepartureDate).Select(x => x.BookingId).FirstAsync();
+            if (primaryId != booking.BookingId) outstanding = 0m;
+        }
+        if (outstanding <= 0m) return BadRequest("Booking has no outstanding balance.");
+        if (r.Amount > outstanding) return BadRequest($"Amount exceeds the outstanding balance of {outstanding}.");
+        if (r.Amount < outstanding) return BadRequest($"Amount is less than the outstanding balance of {outstanding}.");
         var scopedKey = $"charge:{r.BookingId}:{r.IdempotencyKey}";
         if (await db.Payments.AnyAsync(x => x.IdempotencyKey == scopedKey)) return Ok(); // repeating a key returns original result
         await using var tx = await db.Database.BeginTransactionAsync();

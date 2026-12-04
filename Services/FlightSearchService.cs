@@ -110,7 +110,7 @@ public class FlightSearchService(ApplicationDbContext db)
             var last = path[^1];
             var visited = new List<int> { path[0].OriginCityId };
             for (var i = 0; i < path.Count - 1; i++) visited.Add(path[i].DestinationCityId);
-            var minConnectionDepart = last.DepartureDate.Date + last.ArrivalTime + TimeSpan.FromMinutes(MinConnectionMinutes);
+            var minConnectionDepart = last.Arrival + TimeSpan.FromMinutes(MinConnectionMinutes);
             foreach (var next in usable
                 .Where(x => x.OriginCityId == last.DestinationCityId)
                 .Where(x => x.FlightId != last.FlightId)
@@ -150,7 +150,7 @@ public class FlightSearchService(ApplicationDbContext db)
                 Flight = leg,
                 // Show the real stopover city NAME (not the numeric id) for connecting legs.
                 StopoverCity = i > 0 ? (cityNames.TryGetValue(leg.OriginCityId, out var name) ? name : leg.OriginCityId.ToString()) : null,
-                StopoverMinutes = i > 0 ? (int)(leg.Departure - (legs[i - 1].DepartureDate.Date + legs[i - 1].ArrivalTime)).TotalMinutes : 0
+                StopoverMinutes = i > 0 ? (int)(leg.Departure - legs[i - 1].Arrival).TotalMinutes : 0
             });
             pricePerTraveler += await GetFareAsync(leg, seatClassId, ct);
         }

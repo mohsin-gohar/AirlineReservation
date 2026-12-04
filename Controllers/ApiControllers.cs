@@ -62,12 +62,28 @@ public class FlightSearchController(ApplicationDbContext db, FlightSearchService
     {
         if (request.DepartureDate.Date < DateTime.Today) return BadRequest("Departure date cannot be in the past.");
         if (request.ReturnDate.HasValue && request.ReturnDate.Value.Date < request.DepartureDate.Date) return BadRequest("Return date cannot precede departure date.");
-        var origin = await db.Cities.AsNoTracking().FirstOrDefaultAsync(x => x.CityName == request.Origin);
-        var destination = await db.Cities.AsNoTracking().FirstOrDefaultAsync(x => x.CityName == request.Destination);
-        if (origin is null || destination is null) return BadRequest("Unknown origin or destination city.");
+        // City identity: a stable CityId is authoritative. Legacy text names remain supported but an
+        // ambiguous duplicate name is rejected instead of silently selecting the first database row.
+        int originId, destinationId;
+        if (request.OriginCityId > 0) originId = request.OriginCityId;
+        else
+        {
+            var originMatches = await db.Cities.AsNoTracking().Where(x => x.CityName == request.Origin).ToListAsync();
+            if (originMatches.Count == 0) return BadRequest("Unknown origin city.");
+            if (originMatches.Count > 1) return BadRequest("Ambiguous origin city name; specify OriginCityId.");
+            originId = originMatches[0].CityId;
+        }
+        if (request.DestinationCityId > 0) destinationId = request.DestinationCityId;
+        else
+        {
+            var destinationMatches = await db.Cities.AsNoTracking().Where(x => x.CityName == request.Destination).ToListAsync();
+            if (destinationMatches.Count == 0) return BadRequest("Unknown destination city.");
+            if (destinationMatches.Count > 1) return BadRequest("Ambiguous destination city name; specify DestinationCityId.");
+            destinationId = destinationMatches[0].CityId;
+        }
         var seatClassId = request.SeatClass.Equals("Business", StringComparison.OrdinalIgnoreCase) ? 2 : 1;
         var travelers = request.Adults + request.Children + request.Seniors;
-        var itineraries = await search.SearchAsync(origin.CityId, destination.CityId, request.DepartureDate, request.ReturnDate, seatClassId, travelers, request.Adults, request.Children, request.Seniors);
+        var itineraries = await search.SearchAsync(originId, destinationId, request.DepartureDate, request.ReturnDate, seatClassId, travelers, request.Adults, request.Children, request.Seniors);
         var results = itineraries.Select(it => new
         {
             it.IsDirect,

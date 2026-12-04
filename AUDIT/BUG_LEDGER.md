@@ -60,3 +60,18 @@ CS0111: Type 'CheckInAndNewsletter' already defines a member called 'BuildTarget
 | BUG-015 | `.site-nav` fixed at top overlapped `.av-top-strip` in document flow | Medium | `wwwroot/css/navbar.css`, `wwwroot/css/base.css` | **FIXED** | `.site-nav` changed to `position:sticky;top:0` (no negative margins); `main` nav offset padding removed |
 | BUG-016 | Misleading marketing claims (24/7 support, support phone, `.example` emails, "Best-price promise", "4.9 guest rating", PCI-DSS/GDPR compliance claim, "ZERO RISK") | Medium | Public views | **FIXED** | Views cleaned; realistic wording retained |
 3. Phase incomplete → not declared complete.
+
+---
+
+## Phase 21 - Final remediation
+
+| ID | Title | Severity | File / Area | Status | Evidence |
+|---|---|---|---|---|---|
+| BUG-017 | TicketOptions did not populate ViewBag.Legs (connecting) / ViewBag.ReturnFlight (round trip); error re-renders showed only outbound | High | Controllers/BookingController.cs | **FIXED** | PopulateJourneyViewDataAsync on every render path; server-side re-validation |
+| BUG-018 | Round-trip validation missing route/same-flight/date checks | High | BookingController.cs, ReservationService.cs | **FIXED** | CreateAsync rejects same flight, non-swapped route, wrong date, no inventory |
+| BUG-019 | Round-trip reschedule left ItineraryLeg rows on old flights | High | ReservationService.cs | **FIXED** | RescheduleRoundTripAsync syncs ItineraryLeg + leg-id strings; RescheduleRoundTrip_UpdatesItineraryLegs test |
+| BUG-020 | Overnight arrival treated as same-day | High | Models/Entities.cs, FlightSearchService.cs, ReservationService.cs | **FIXED** | Flight.Arrival adds a day when ArrivalTime < DepartureTime; used everywhere |
+| BUG-021 | API search resolved duplicate city names ambiguously | Medium | ApiControllers.cs, DTOs/ApiDtos.cs | **FIXED** | CityId authoritative; ambiguous names rejected |
+| BUG-022 | API charge trusted caller amount | Critical | ApiBookingControllers.cs | **FIXED** | Server-computed outstanding payable; under/over rejected |
+| BUG-023 | Admin override updated one leg only | High | ReservationService.cs, Admin Bookings/ApiAdminControllers | **FIXED** | OverrideStatusAsync group-aware; both controllers delegate |
+| BUG-024 | MVC Reports used JWT policy while area uses session auth | High | ReportsController.cs | **FIXED** | Session AdminAuthorize(Admin, Clerk); ReportsController_UsesSessionAdminGate test |

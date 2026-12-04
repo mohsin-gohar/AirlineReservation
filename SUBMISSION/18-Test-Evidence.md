@@ -5,11 +5,11 @@
 dotnet clean AirlineReservation.sln            -> Build succeeded, 0 Warning(s), 0 Error(s)
 dotnet restore AirlineReservation.sln          -> All projects up to date
 dotnet build AirlineReservation.sln --no-restore --nologo -> Build succeeded, 0 Warning(s), 0 Error(s)
-dotnet test  AirlineReservation.sln --no-build --nologo   -> Passed! Failed: 0, Passed: 42, Total: 42
+dotnet test  AirlineReservation.sln --no-build --nologo   -> Passed! Failed: 0, Passed: 52, Total: 52
 ```
 
-## Test inventory (42)
-Phase 13/17/18 combined. Key Phase 18 additions:
+## Test inventory (52)
+Phase 13/17/18/20/21 combined. Key Phase 18 additions:
 - `HomepageSearch_ById_ResolvesAndReturnsResults` — homepage ID search no longer fails required-text validation.
 - `HomepageSearch_AmbiguousText_ReturnsSuggestions` — duplicate city names return suggestions.
 - `RoundTrip_Reschedule_MovesBothLegsAtomically_WithInventoryAndFareDifference` — both legs move, seats restored/reserved, delta charged.

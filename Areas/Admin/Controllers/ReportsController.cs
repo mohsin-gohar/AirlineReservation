@@ -1,13 +1,16 @@
 using AirlineReservation.Data;
 using AirlineReservation.Models;
-using Microsoft.AspNetCore.Authorization;
+using AirlineReservation.Areas.Admin;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace AirlineReservation.Areas.Admin.Controllers;
 
 [Area("Admin")]
-[Authorize(Policy = "AdminClerk")]
+// Session-based gate, consistent with the rest of the MVC Admin area. The previous
+// [Authorize(Policy = "AdminClerk")] used the JWT/role claim path, which a session-authenticated
+// MVC Admin/Clerk could not satisfy — locking legitimate operators out of Reports.
+[AdminAuthorize(UserRole.Admin, UserRole.Clerk)]
 public class ReportsController(ApplicationDbContext db) : Controller
 {
     public async Task<IActionResult> Index()

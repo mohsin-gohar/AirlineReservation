@@ -50,7 +50,7 @@ public class FlightItinerary
     public int StopCount => Math.Max(0, Legs.Count - 1);
 
     public DateTime DepartureDateTime => Legs[0].Flight.Departure;
-    public DateTime ArrivalDateTime => Legs[Legs.Count - 1].Flight.DepartureDate.Date + Legs[Legs.Count - 1].Flight.ArrivalTime;
+    public DateTime ArrivalDateTime => Legs[Legs.Count - 1].Flight.Arrival;
     public TimeSpan TotalDuration => ArrivalDateTime - DepartureDateTime;
 
     /// <summary>Price of a single traveler's ticket for the requested cabin.</summary>
