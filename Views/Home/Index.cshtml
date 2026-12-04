@@ -58,7 +58,7 @@
                     <label for="Depart">Depart</label>
                     <input class="input" id="Depart" type="date" name="DepartureDate" value="@DateTime.Today.ToString("yyyy-MM-dd")" data-min-today required />
                 </div>
-                <div class="field">
+                <div class="field" data-trip-field="ReturnDate">
                     <label for="ReturnDate">Return</label>
                     <input class="input" id="ReturnDate" type="date" name="ReturnDate" data-min-today />
                 </div>

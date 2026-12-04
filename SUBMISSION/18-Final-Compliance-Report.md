@@ -4,6 +4,19 @@ Branch: `submission/aptech-compliance-final`
 Baseline HEAD inspected: `01bbfd2d`
 Stack: .NET 8 / ASP.NET Core MVC / Razor / EF Core / SQL Server (unchanged).
 
+## Final remediation pass (this submission)
+| Area | Change | Evidence |
+|---|---|---|
+| Status e-ticket | `BookingController.Status` now loads the booking's itinerary legs (each leg's flight and cities) and `Views/Booking/Status.cshtml` lists every leg (sequence, route, times, stopovers) instead of claiming "non-stop" | code + clean build |
+| `SeedDate` | Removed the unused private field in `ApplicationDbContext` (CS0169) | clean build (0 warnings) |
+| CSS | Invalid `rgba(var(--token), a)` patterns rewritten as literal `rgba(r,g,b,a)` in admin.css, booking.css, extras.css, motion.css, navbar.css | static inspection |
+| Admin contrast | `.admin-user small` on the dark sidebar now uses a light muted color | static inspection |
+| Profile preferred card | `ProfileController.Update` masks the preferred card via `PaymentMask.Mask` (never persists a raw card) | code |
+| Home trip tabs | Homepage search keeps a single trip-type tab block; the Return date field is gated by `data-trip-field="ReturnDate"` | view + `wwwroot/js/site.js` |
+| Connecting legs | `Views/Booking/Create.cshtml` posts every ordered `LegFlightIds` hidden input for connecting journeys | view |
+
+Final verification: `dotnet build AirlineReservation.sln` -> Build succeeded, 0 Warning(s), 0 Error(s); `dotnet test AirlineReservation.sln --no-build` -> Passed! Failed: 0, Passed: 42, Total: 42.
+
 ## Implemented and tested (executed here)
 | Area | Change | Evidence |
 |---|---|---|

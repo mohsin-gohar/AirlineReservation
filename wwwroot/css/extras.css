@@ -22,12 +22,12 @@
 .badge{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:99px;font-size:.68rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase}
 .badge-status{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:var(--r-md);font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
 .badge-status::before{content:"";width:7px;height:7px;border-radius:50%;flex-shrink:0}
-.badge-confirmed{background:rgba(var(--burnished-copper),.15);color:var(--burnished-copper)}
-.badge-blocked{background:rgba(var(--soft-copper),.2);color:var(--secondary-text)}
-.badge-cancelled{background:rgba(var(--muted-text),.15);color:var(--muted-text)}
-.badge-rescheduled{background:rgba(var(--burnished-copper),.15);color:var(--burnished-copper)}
-.badge-scheduled{background:rgba(var(--soft-copper),.2);color:var(--main-text)}
-.badge-neutral{background:rgba(var(--soft-copper),.2);color:var(--secondary-text)}
+.badge-confirmed{background:rgba(167,109,69,.15);color:var(--burnished-copper)}
+.badge-blocked{background:rgba(242,232,223,.2);color:var(--secondary-text)}
+.badge-cancelled{background:rgba(126,137,149,.15);color:var(--muted-text)}
+.badge-rescheduled{background:rgba(167,109,69,.15);color:var(--burnished-copper)}
+.badge-scheduled{background:rgba(242,232,223,.2);color:var(--main-text)}
+.badge-neutral{background:rgba(242,232,223,.2);color:var(--secondary-text)}
 .badge-neutral::before{background:var(--secondary-text)}
 /* Status badges */
 .badge-delayed{background:rgba(167,109,69,.15);color:var(--burnished-copper);padding:4px 8px;border-radius:var(--r-md);font-size:.72rem;font-weight:600}
@@ -36,8 +36,8 @@
 .badge-status{background:rgba(23,37,54,.15);color:var(--midnight-ink);padding:4px 8px;border-radius:var(--r-md);font-size:.72rem;font-weight:600}
 /* Offer tags */
 .offer-tag{display:inline-block;padding:2px 8px;border-radius:10px;font-size:.66rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
-.offer-tag.limit-time{background:rgba(var(--burnished-copper),.1);color:var(--burnished-copper)}
-.offer-tag.zero-risk{background:rgba(var(--champagne-brass),.1);color:var(--champagne-brass)}
+.offer-tag.limit-time{background:rgba(167,109,69,.1);color:var(--burnished-copper)}
+.offer-tag.zero-risk{background:rgba(209,177,122,.1);color:var(--champagne-brass)}
 /* Chip */
 .chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:var(--r-md);background:var(--pure-white);border:1px solid var(--border);font-size:.8rem;font-weight:600;color:var(--main-text)}
 .chip svg{width:14px;height:14px;fill:var(--burnished-copper)}
@@ -78,7 +78,7 @@
 .status-notes{padding:var(--s2) var(--s3);border-top:1px solid var(--border)}
 .note{display:flex;align-items:center;gap:10px;background:var(--soft-copper);color:var(--main-text);border:1px solid var(--border);border-radius:var(--r-md);padding:10px 14px;font-size:.9rem}
 .note svg{width:17px;height:17px;fill:var(--burnished-copper);flex-shrink:0}
-.note.warn{background:rgba(var(--burnished-copper),.1);color:var(--burnished-copper);border-color:rgba(var(--burnished-copper),.2)}
+.note.warn{background:rgba(167,109,69,.1);color:var(--burnished-copper);border-color:rgba(167,109,69,.2)}
 .note.warn svg{fill:var(--burnished-copper)}
 .note.danger{background:rgba(185,28,28,.1);color:#b91c1c;border-color:rgba(185,28,28,.2)}
 .note.danger svg{fill:#b91c1c}
@@ -99,14 +99,14 @@
    ========================================================================== */
 .offer-deals{display:grid;gap:var(--s2)}
 .offer-footer{display:flex;justify-content:space-between;gap:10px;padding-top:10px;border-top:1px solid var(--border);color:var(--secondary-text);font-size:.84rem;flex-wrap:wrap}
-.offer-tag.limit-time{background:rgba(var(--burnished-copper),.1);color:var(--burnished-copper)}
-.offer-tag.zero-risk{background:rgba(var(--champagne-brass),.1);color:var(--champagne-brass)}
+.offer-tag.limit-time{background:rgba(167,109,69,.1);color:var(--burnished-copper)}
+.offer-tag.zero-risk{background:rgba(209,177,122,.1);color:var(--champagne-brass)}
 /* ==========================================================================
    HOME: FEATURED FARES
    ========================================================================== */
 .featured-fares{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--s2)}
 .fare-card{background:var(--pure-white);border:1px solid var(--border);border-radius:var(--r-lg);padding:var(--s3);box-shadow:var(--shadow-xs);transition:transform .3s,box-shadow .3s,border-color .3s;display:flex;flex-direction:column}
-.fare-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-sm);border-color:rgba(var(--burnished-copper),.15)}
+.fare-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-sm);border-color:rgba(167,109,69,.15)}
 .fare-code{font-size:.7rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--burnished-copper);background:var(--soft-copper);padding:3px 9px;border-radius:var(--r-md);width:max-content;margin-bottom:10px}
 .fare-card h3{font-size:1.05rem;margin-bottom:6px}
 .fare-card p{color:var(--secondary-text);font-size:.82rem;margin-bottom:14px}

@@ -5,8 +5,6 @@ namespace AirlineReservation.Data;
 
 public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : DbContext(options)
 {
-    // Static seed timestamp keeps the HasData model deterministic between builds (see PendingModelChangesWarning).
-    private static readonly DateTime SeedDate = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
     public DbSet<User> Users => Set<User>();
     public DbSet<City> Cities => Set<City>();
     public DbSet<Flight> Flights => Set<Flight>();

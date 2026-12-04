@@ -34,7 +34,9 @@ public class ProfileController(ApplicationDbContext db) : Controller
         // Update only the editable fields — never touch credentials or miles here.
         user.FirstName = model.FirstName; user.LastName = model.LastName; user.Email = model.Email;
         user.PhoneNumber = model.PhoneNumber; user.Address = model.Address;
-        user.Gender = model.Gender; user.Age = model.Age; user.PreferredCreditCard = model.PreferredCreditCard;
+        user.Gender = model.Gender; user.Age = model.Age;
+        // Never persist a raw card number: store only a masked preferred-payment reference.
+        user.PreferredCreditCard = Services.PaymentMask.Mask(model.PreferredCreditCard);
         user.UpdatedAt = DateTime.UtcNow;
         HttpContext.Session.SetString("UserName", $"{user.FirstName} {user.LastName}");
         await db.SaveChangesAsync();

@@ -125,7 +125,7 @@
         var field = f.getAttribute("data-trip-field");
         var on;
         if (field === "ReturnDate") on = (trip === "roundtrip");
-        else if (field === "RangeEndDate") on = (trip === "range");
+        else if (field === "RangeEndDate") on = (trip === "oneway");
         else on = (field === trip);
         f.style.display = on ? "" : "none";
         var input = f.querySelector("input, select");
@@ -134,8 +134,14 @@
     });
   });
 
-  /* Date fields: not in the past */
-  $$("input[data-min-today]").forEach(function (i) { i.min = new Date().toISOString().slice(0, 10); });
+  /* Date fields: not in the past. Use a local calendar date (not UTC) so the value matches the user. */
+  (function () {
+    function localToday() {
+      var d = new Date();
+      return (d.getFullYear()) + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+    }
+    $$("input[data-min-today]").forEach(function (i) { i.min = localToday(); });
+  })();
 
   /* Skeleton while searching */
   $$("form[data-skeleton]").forEach(function (f) {

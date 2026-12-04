@@ -29,6 +29,14 @@
         <input asp-for="Request.SeatClassId" type="hidden" />
         <input asp-for="Request.TripType" type="hidden" />
         <input asp-for="Request.IdempotencyKey" type="hidden" />
+        @if (req.LegFlightIds is { Count: > 1 })
+        {
+            // Preserve every ordered leg id for connecting journeys through the form POST.
+            @foreach (var legId in req.LegFlightIds)
+            {
+                <input type="hidden" name="Request.LegFlightIds" value="@legId" />
+            }
+        }
         @if (req.TripType == TripType.RoundTrip)
         {
             var returnItineraries = ViewBag.ReturnFlights as List<FlightItinerary>;

@@ -294,8 +294,10 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
             // A booking reference is not authentication. Require a signed-in owner and scope to their bookings.
             if (!userId.HasValue) return Login();
             var r = reference.Trim();
-            booking = await db.Bookings.Include(x => x.Flight).ThenInclude(f => f.OriginCity)
-                .Include(x => x.Flight).ThenInclude(f => f.DestinationCity).Include(x => x.Passengers)
+            booking = await db.Bookings
+                .Include(x => x.Flight).ThenInclude(f => f.OriginCity)
+                .Include(x => x.Flight).ThenInclude(f => f.DestinationCity)
+                .Include(x => x.Passengers)
                 .Where(x => x.UserId == userId.Value && (x.ConfirmationNumber == r || x.BlockingNumber == r))
                 .FirstOrDefaultAsync();
             if (booking is null) ModelState.AddModelError("", $"No booking found for reference '{r}'.");
@@ -303,15 +305,37 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
         else if (id.HasValue)
         {
             if (!userId.HasValue) return Login();
-            booking = await db.Bookings.Include(x => x.Flight).ThenInclude(f => f.OriginCity)
-                .Include(x => x.Flight).ThenInclude(f => f.DestinationCity).Include(x => x.Passengers)
-                .FirstOrDefaultAsync(x => x.BookingId == id.Value && x.UserId == userId.Value);
+            booking = await db.Bookings
+                .Include(x => x.Flight).ThenInclude(f => f.OriginCity)
+                .Include(x => x.Flight).ThenInclude(f => f.DestinationCity)
+                .Include(x => x.Passengers)
+                .Where(x => x.BookingId == id.Value && x.UserId == userId.Value)
+                .FirstOrDefaultAsync();
         }
         else if (userId.HasValue)
         {
-            booking = await db.Bookings.Include(x => x.Flight).ThenInclude(f => f.OriginCity)
-                .Include(x => x.Flight).ThenInclude(f => f.DestinationCity).Include(x => x.Passengers)
-                .Where(x => x.UserId == userId.Value).OrderByDescending(x => x.BookingDate).FirstOrDefaultAsync();
+            booking = await db.Bookings
+                .Include(x => x.Flight).ThenInclude(f => f.OriginCity)
+                .Include(x => x.Flight).ThenInclude(f => f.DestinationCity)
+                .Include(x => x.Passengers)
+                .Where(x => x.UserId == userId.Value)
+                .OrderByDescending(x => x.BookingDate)
+                .FirstOrDefaultAsync();
+        }
+        // Load the itinerary (with its normalized legs and each leg's flight and cities) for grouped journeys.
+        if (booking?.ItineraryId is int itId)
+        {
+            var itinerary = await db.Itineraries.FirstOrDefaultAsync(i => i.ItineraryId == itId);
+            if (itinerary is not null)
+            {
+                var legs = await db.ItineraryLegs
+                    .Include(l => l.Flight).ThenInclude(f => f.OriginCity)
+                    .Include(l => l.Flight).ThenInclude(f => f.DestinationCity)
+                    .Where(l => l.ItineraryId == itId)
+                    .ToListAsync();
+                foreach (var leg in legs) itinerary.Legs.Add(leg);
+                booking.Itinerary = itinerary;
+            }
         }
         return View(booking);
     }
