@@ -7,6 +7,9 @@ namespace AirlineReservation.Services;
 
 public class ReservationService(ApplicationDbContext db, IPaymentGateway payments)
 {
+    // Serializes reinstatement per booking so concurrent retries cannot double-charge or double-award
+    // SkyMiles. In-process only; the DB unique index on Payment.IdempotencyKey is the durable backstop.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<int, SemaphoreSlim> ReinstatementGates = new();
     public async Task<(bool Success, string Message, Booking? Booking)> CreateAsync(int userId, BookingRequest request, bool block, CancellationToken ct = default)
     {
         // Connecting / multi-leg journey: reserve every leg atomically and persist normalized legs.
@@ -581,60 +584,79 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
 
         if (old == BookingStatus.Cancelled && newStatus == BookingStatus.Active)
         {
-            // Group-aware reinstatement: re-reserve inventory on EVERY leg of the journey.
-            var group = booking.ItineraryId.HasValue
-                ? await db.Bookings.Include(x => x.Flight)
-                    .Where(x => x.ItineraryId == booking.ItineraryId && x.BookingStatus == BookingStatus.Cancelled)
-                    .ToListAsync(ct)
-                : new List<Booking> { booking };
-            if (group.Count == 0) group.Add(booking);
-            // Check inventory on every leg BEFORE any money moves, so a failed reinstatement never
-            // leaves a charge without a matching Active booking.
-            foreach (var b in group)
+            // Serialize reinstatement per booking; a concurrent retry must not double-charge or double-award.
+            var gate = ReinstatementGates.GetOrAdd(bookingId, _ => new SemaphoreSlim(1, 1));
+            await gate.WaitAsync(ct);
+            try
             {
-                if (!FareCalculator.SeatsAvailable(b.Flight, b.SeatClassId, b.PassengerCount))
-                    return (false, $"Not enough seats in the booked cabin on flight {b.Flight.FlightNumber} to reinstate this booking.", 0m);
-            }
-            // A cancelled journey was already refunded. Reinstating it must re-collect that amount
-            // (and re-award the proportional SkyMiles) or the booking would be Active with no payment.
-            var primary = group.OrderBy(x => x.Flight.Departure).First();
-            var groupIds = group.Select(g => g.BookingId).ToList();
-            var refunded = await db.Payments
-                .Where(x => groupIds.Contains(x.BookingId) && x.TransactionType == PaymentTransactionType.Refund && x.Status == PaymentStatus.Completed)
-                .SumAsync(x => x.Amount, ct);
-            PaymentResult? recharge = null;
-            var reinstateKey = $"reinstate:{primary.BookingId}";
-            if (refunded > 0m)
-            {
-                recharge = await payments.ChargeAsync(new PaymentRequest(refunded, reinstateKey, "****", PaymentTransactionType.Charge), ct);
-                if (!recharge.Success) return (false, recharge.FailureReason ?? "Reinstatement charge failed; the booking was not reinstated.", 0m);
-            }
-            foreach (var b in group)
-            {
-                FareCalculator.AdjustSeats(b.Flight, b.SeatClassId, -b.PassengerCount);
-                b.BookingStatus = BookingStatus.Active;
-                b.CancellationNumber = null;
-                b.UpdatedAt = DateTime.UtcNow;
-            }
-            if (refunded > 0m)
-            {
-                db.Payments.Add(new Payment
+                // Re-read status inside the gate: another request may have reinstated it already.
+                var fresh = await db.Bookings.AsNoTracking().FirstOrDefaultAsync(x => x.BookingId == bookingId, ct);
+                if (fresh is null) return (false, "Booking not found.", 0m);
+                if (fresh.BookingStatus == BookingStatus.Active) return (true, "No change.", 0m);
+
+                // Group-aware reinstatement: re-reserve inventory on EVERY leg of the journey.
+                var group = booking.ItineraryId.HasValue
+                    ? await db.Bookings.Include(x => x.Flight)
+                        .Where(x => x.ItineraryId == booking.ItineraryId && x.BookingStatus == BookingStatus.Cancelled)
+                        .ToListAsync(ct)
+                    : new List<Booking> { booking };
+                if (group.Count == 0) group.Add(booking);
+                // Check inventory on every leg BEFORE any money moves, so a failed reinstatement never
+                // leaves a charge without a matching Active booking.
+                foreach (var b in group)
                 {
-                    BookingId = primary.BookingId, Amount = refunded, CreditCardNumberMasked = "****",
-                    TransactionType = PaymentTransactionType.Charge, Status = PaymentStatus.Completed,
-                    IdempotencyKey = reinstateKey, GatewayTransactionId = recharge!.GatewayTransactionId, FailureReason = recharge.FailureReason
+                    if (!FareCalculator.SeatsAvailable(b.Flight, b.SeatClassId, b.PassengerCount))
+                        return (false, $"Not enough seats in the booked cabin on flight {b.Flight.FlightNumber} to reinstate this booking.", 0m);
+                }
+                // A cancelled journey was already refunded. Reinstating it must re-collect that amount
+                // (and re-award the proportional SkyMiles) or the booking would be Active with no payment.
+                var primary = group.OrderBy(x => x.Flight.Departure).First();
+                var groupIds = group.Select(g => g.BookingId).ToList();
+                var refunded = await db.Payments
+                    .Where(x => groupIds.Contains(x.BookingId) && x.TransactionType == PaymentTransactionType.Refund && x.Status == PaymentStatus.Completed)
+                    .SumAsync(x => x.Amount, ct);
+                PaymentResult? recharge = null;
+                var reinstateKey = $"reinstate:{primary.BookingId}";
+                if (refunded > 0m)
+                {
+                    recharge = await payments.ChargeAsync(new PaymentRequest(refunded, reinstateKey, "****", PaymentTransactionType.Charge), ct);
+                    if (!recharge.Success) return (false, recharge.FailureReason ?? "Reinstatement charge failed; the booking was not reinstated.", 0m);
+                }
+                foreach (var b in group)
+                {
+                    FareCalculator.AdjustSeats(b.Flight, b.SeatClassId, -b.PassengerCount);
+                    b.BookingStatus = BookingStatus.Active;
+                    b.CancellationNumber = null;
+                    b.UpdatedAt = DateTime.UtcNow;
+                }
+                if (refunded > 0m)
+                {
+                    db.Payments.Add(new Payment
+                    {
+                        BookingId = primary.BookingId, Amount = refunded, CreditCardNumberMasked = "****",
+                        TransactionType = PaymentTransactionType.Charge, Status = PaymentStatus.Completed,
+                        IdempotencyKey = reinstateKey, GatewayTransactionId = recharge!.GatewayTransactionId, FailureReason = recharge.FailureReason
+                    });
+                    await AddMilesAsync(booking.UserId, primary, ct);
+                }
+                db.Notifications.Add(new Notification
+                {
+                    UserId = booking.UserId, BookingId = booking.BookingId, Type = NotificationType.ScheduleChange,
+                    ScheduledSendDate = DateTime.UtcNow,
+                    LastError = $"Administrative override by {actor}: Cancelled -> Active"
                 });
-                await AddMilesAsync(booking.UserId, primary, ct);
+                try { await db.SaveChangesAsync(ct); }
+                catch (DbUpdateConcurrencyException) { return (false, "Inventory changed while reinstating this booking. Please retry.", 0m); }
+                catch (DbUpdateException)
+                {
+                    // A concurrent request already recorded the reinstatement charge (unique idempotency index).
+                    // The ledger is the source of truth: treat as an idempotent replay, never a double award.
+                    if (await db.Payments.AnyAsync(x => x.IdempotencyKey == reinstateKey)) return (true, "No change.", 0m);
+                    return (false, "The reinstatement could not be recorded. Please retry.", 0m);
+                }
+                return (true, $"Booking reinstated by {actor}.", 0m);
             }
-            db.Notifications.Add(new Notification
-            {
-                UserId = booking.UserId, BookingId = booking.BookingId, Type = NotificationType.ScheduleChange,
-                ScheduledSendDate = DateTime.UtcNow,
-                LastError = $"Administrative override by {actor}: Cancelled -> Active"
-            });
-            try { await db.SaveChangesAsync(ct); }
-            catch (DbUpdateConcurrencyException) { return (false, "Inventory changed while reinstating this booking. Please retry.", 0m); }
-            return (true, $"Booking reinstated by {actor}.", 0m);
+            finally { gate.Release(); }
         }
 
         return (false, "Unsupported status transition.", 0m);

@@ -25,3 +25,18 @@ Each item below was a confirmed code-review finding; each is fixed in code and c
 
 ## Not executed (unchanged blockers)
 Browser E2E, SQL Server migration, real payment/SMTP, FR-07/FR-11 brief verification — see `AUDIT/PHASE_21_REMAINING_BLOCKERS.md`.
+
+---
+
+## Phase 22 review pass (final)
+
+Additional hardening from the code-review follow-up, each with a regression test:
+
+| Area | Change | Test |
+|---|---|---|
+| Payment idempotency (changed payload) | A reused key with a different amount now returns **409 Conflict** instead of a silent replay (charge and refund) | `PaymentController_Charge_SameKeyDifferentAmount_ReturnsConflict` |
+| Admin reinstatement (retries/concurrency) | Per-booking `SemaphoreSlim` gate + re-read of status inside the gate + `DbUpdateException` idempotency-race handling → exactly one charge and one SkyMiles award | `OverrideStatus_RepeatedReinstatement_NoDoubleChargeOrMiles`, `OverrideStatus_ConcurrentReinstatement_SingleChargeAndAward` |
+| Database exceptions | Unrelated DB failures now return **500** (not a misleading 409); 409 is reserved for genuine idempotency-key/amount conflicts | covered by the conflict test + code |
+| Issue 6 re-render | Round-trip validation error re-render repopulates the return-flight dropdown and preserves the return date | `PassengerDetails_RoundTripError_RerenderPreservesReturnDropdownAndDate` |
+
+**Final tests:** 62 passed / 0 failed (58 + 4 new). Build 0 warnings / 0 errors.
