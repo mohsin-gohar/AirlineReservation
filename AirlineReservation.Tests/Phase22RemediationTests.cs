@@ -157,7 +157,7 @@ public class Phase22RemediationTests
 
         var user = await db.Users.FindAsync(1);
         Assert.Equal(1900, user!.SkyMiles); // miles re-awarded
-        var reinstateCharge = await db.Payments.SingleOrDefaultAsync(p => p.IdempotencyKey == $"reinstate:{primaryId}");
+        var reinstateCharge = await db.Payments.SingleOrDefaultAsync(p => p.IdempotencyKey == $"reinstate:cancel:{primaryId}:1");
         Assert.NotNull(reinstateCharge);
         Assert.Equal(900m, reinstateCharge!.Amount);
         var group = await db.Bookings.Where(b => b.ItineraryId != null).ToListAsync();

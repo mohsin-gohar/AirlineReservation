@@ -1,5 +1,7 @@
 # Phase 21 — Final Remediation Report
 
+> **HISTORICAL REPORT** — superseded by Phase 23. Test counts (52) are historical and not current.
+
 - **Branch:** `phase21-final-remediation`
 - **Base commit:** `92aaa54cc1e63cfeb9d74cad90e2727f7bcfcb2a` (phase20-repair)
 - **Stack:** .NET 8 / ASP.NET Core MVC / Razor / EF Core / SQL Server (unchanged)

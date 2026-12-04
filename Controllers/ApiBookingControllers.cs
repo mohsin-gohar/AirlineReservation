@@ -64,8 +64,9 @@ public class PaymentController(ApplicationDbContext db, IPaymentGateway payments
         var existingCharge = await db.Payments.FirstOrDefaultAsync(x => x.IdempotencyKey == scopedKey);
         if (existingCharge is not null)
         {
-            if (existingCharge.Amount != r.Amount) return Conflict("Idempotency key reused with different payment details.");
-            return Ok(); // same key + same amount → original result
+            if (existingCharge.Amount != r.Amount || existingCharge.TransactionType != PaymentTransactionType.Charge)
+                return Conflict("Idempotency key reused with different payment details.");
+            return Ok(); // same key + same details → original result
         }
         // Compute the authoritative outstanding payable on the server — never trust the caller's amount.
         var charges = await db.Payments.Where(x => x.BookingId == r.BookingId && x.TransactionType == PaymentTransactionType.Charge && x.Status == PaymentStatus.Completed).SumAsync(x => x.Amount);
@@ -90,7 +91,8 @@ public class PaymentController(ApplicationDbContext db, IPaymentGateway payments
             if (inFlight is not null)
             {
                 await tx.CommitAsync();
-                if (inFlight.Amount != r.Amount) return Conflict("Idempotency key reused with different payment details.");
+                if (inFlight.Amount != r.Amount || inFlight.TransactionType != PaymentTransactionType.Charge)
+                    return Conflict("Idempotency key reused with different payment details.");
                 return Ok();
             }
             var result = await payments.ChargeAsync(new PaymentRequest(r.Amount, scopedKey, "****", PaymentTransactionType.Charge));
@@ -104,8 +106,15 @@ public class PaymentController(ApplicationDbContext db, IPaymentGateway payments
         catch (Microsoft.EntityFrameworkCore.DbUpdateException)
         {
             await tx.RollbackAsync();
-            // A concurrent request with the same key won the race — the ledger is the source of truth.
-            if (await db.Payments.AnyAsync(x => x.IdempotencyKey == scopedKey)) return Ok();
+            // A concurrent request with the same key won the race. The ledger row is the
+            // source of truth: load it and compare the stored operation details with this request.
+            var existing = await db.Payments.FirstOrDefaultAsync(x => x.IdempotencyKey == scopedKey);
+            if (existing is not null)
+            {
+                if (existing.Amount != r.Amount || existing.TransactionType != PaymentTransactionType.Charge)
+                    return Conflict("Idempotency key reused with different payment details.");
+                return Ok();
+            }
             // The ledger row could NOT be saved and it is NOT an idempotency race: this is an
             // unrelated database failure, so surface a 500 (never a false success or a misleading 409).
             return StatusCode(500, "A database error occurred while recording the payment. Please retry; the charge may require reconciliation.");
@@ -125,7 +134,8 @@ public class PaymentController(ApplicationDbContext db, IPaymentGateway payments
         var existingRefund = await db.Payments.FirstOrDefaultAsync(x => x.IdempotencyKey == scopedKey);
         if (existingRefund is not null)
         {
-            if (existingRefund.Amount != r.Amount) return Conflict("Idempotency key reused with different refund details.");
+            if (existingRefund.Amount != r.Amount || existingRefund.TransactionType != PaymentTransactionType.Refund)
+                return Conflict("Idempotency key reused with different refund details.");
             return Ok();
         }
         var charges = await db.Payments.Where(x => x.BookingId == r.BookingId && x.TransactionType == PaymentTransactionType.Charge && x.Status == PaymentStatus.Completed).SumAsync(x => x.Amount);
@@ -139,7 +149,8 @@ public class PaymentController(ApplicationDbContext db, IPaymentGateway payments
             if (inFlight is not null)
             {
                 await tx.CommitAsync();
-                if (inFlight.Amount != r.Amount) return Conflict("Idempotency key reused with different refund details.");
+                if (inFlight.Amount != r.Amount || inFlight.TransactionType != PaymentTransactionType.Refund)
+                    return Conflict("Idempotency key reused with different refund details.");
                 return Ok();
             }
             var result = await payments.RefundAsync(new PaymentRequest(r.Amount, scopedKey, "****", PaymentTransactionType.Refund));
@@ -153,7 +164,15 @@ public class PaymentController(ApplicationDbContext db, IPaymentGateway payments
         catch (Microsoft.EntityFrameworkCore.DbUpdateException)
         {
             await tx.RollbackAsync();
-            if (await db.Payments.AnyAsync(x => x.IdempotencyKey == scopedKey)) return Ok();
+            // A concurrent request with the same key won the race. The ledger row is the
+            // source of truth: load it and compare the stored operation details with this request.
+            var existing = await db.Payments.FirstOrDefaultAsync(x => x.IdempotencyKey == scopedKey);
+            if (existing is not null)
+            {
+                if (existing.Amount != r.Amount || existing.TransactionType != PaymentTransactionType.Refund)
+                    return Conflict("Idempotency key reused with different refund details.");
+                return Ok();
+            }
             return StatusCode(500, "A database error occurred while recording the refund. Please retry; the refund may require reconciliation.");
         }
     }

@@ -483,11 +483,31 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
         return (true, "Booking confirmed.");
     }
 
-    public async Task<(bool Success, string Message, decimal Refund)> CancelAsync(int userId, int bookingId, CancellationToken ct = default)
+    public async Task<(bool Success, string Message, decimal Refund)> CancelAsync(int userId, int bookingId, string? cancellationOperationKey = null, CancellationToken ct = default)
     {
         var booking = await db.Bookings.Include(x => x.Flight).Include(x => x.Itinerary)
             .SingleOrDefaultAsync(x => x.BookingId == bookingId && x.UserId == userId, ct);
-        if (booking is null || booking.BookingStatus != BookingStatus.Active) return (false, "Active booking not found.", 0);
+        if (booking is null) return (false, "Active booking not found.", 0);
+        // Durable lifecycle operation identity: an explicitly supplied key is honoured for
+        // idempotent replay (the same operation must never cancel/refund twice); otherwise a
+        // new unique key is derived from the number of prior cancellations of this booking.
+        string operationKey;
+        if (cancellationOperationKey is not null)
+        {
+            var existingOp = await db.LifecycleOperations.FirstOrDefaultAsync(x => x.OperationKey == cancellationOperationKey, ct);
+            if (existingOp is null) return (false, $"Unknown cancellation operation identity '{cancellationOperationKey}'.", 0);
+            if (existingOp.OperationType != LifecycleOperationType.Cancellation || existingOp.BookingId != bookingId)
+                return (false, "Operation identity does not match this booking.", 0);
+            if (booking.BookingStatus != BookingStatus.Active)
+                return (true, "No change.", await OperationRefundAsync(existingOp, ct));
+            return (false, "This cancellation operation was already reversed; a new cancellation requires a new operation identity.", 0);
+        }
+        else
+        {
+            var seq = await db.LifecycleOperations.CountAsync(x => x.BookingId == bookingId && x.OperationType == LifecycleOperationType.Cancellation, ct);
+            operationKey = $"cancel:{bookingId}:{seq + 1}";
+        }
+        if (booking.BookingStatus != BookingStatus.Active) return (false, "Active booking not found.", 0);
         // Round-trip: cancelling one leg cancels the whole journey — gather every active leg sharing
         // the itinerary so all seats are restored and the single combined charge is refunded once.
         var group = booking.ItineraryId.HasValue
@@ -516,8 +536,11 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
             : 0m;
         PaymentResult? refundResult = null;
         // The charge (and therefore the refund) is recorded against the onward/primary leg.
+        // The refund idempotency key is derived from the lifecycle operation identity so
+        // repeated cancel/reinstate cycles never reuse a key.
         var primary = group.OrderBy(x => x.Flight.Departure).First();
-        var refundKey = $"refund:{primary.BookingId}";
+        var refundKey = $"refund:{operationKey}";
+        int milesToReverse = 0;
         if (refund > 0m)
         {
             refundResult = await payments.RefundAsync(new PaymentRequest(refund, refundKey, "****", PaymentTransactionType.Refund), ct);
@@ -533,13 +556,19 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
         }
         if (isConfirmed && refund > 0m && netCharged > 0m)
         {
-            // Reverse SkyMiles in proportion to the value actually refunded against the amount
-            // actually charged (1 mile per currency unit earned at purchase). Using netCharged as the
-            // base keeps the reversal proportional for both one-way and round-trip journeys and
-            // avoids the inflated per-leg sum that would over-reverse miles.
-            var milesToReverse = (int)Math.Round(netCharged * (refund / netCharged), MidpointRounding.AwayFromZero);
+            // Reverse exactly the SkyMiles that correspond to the refunded amount against the
+            // amount actually charged (1 mile per currency unit earned at purchase).
+            milesToReverse = (int)Math.Round(refund, MidpointRounding.AwayFromZero);
             await DeductMilesAsync(userId, primary, milesToReverse, ct);
         }
+        // Record the cancellation as a durable lifecycle operation; the exact SkyMiles
+        // reversal is stored here so a later reinstatement restores exactly that deduction.
+        var cancelOp = new LifecycleOperation
+        {
+            OperationKey = operationKey, OperationType = LifecycleOperationType.Cancellation,
+            BookingId = bookingId, MilesReversed = milesToReverse
+        };
+        db.LifecycleOperations.Add(cancelOp);
         // Record the policy refund so admin revenue/refund reports stay accurate.
         if (refund > 0m) db.Payments.Add(new Payment { BookingId = primary.BookingId, Amount = refund, CreditCardNumberMasked = "****", TransactionType = PaymentTransactionType.Refund, Status = PaymentStatus.Completed,
             IdempotencyKey = refundKey, GatewayTransactionId = refundResult!.GatewayTransactionId, FailureReason = refundResult.FailureReason });
@@ -570,7 +599,7 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
         {
             // Reuse the authoritative cancellation: group-aware seat release, policy refund and
             // SkyMiles reversal all happen exactly as a customer-initiated cancellation would.
-            var cancel = await CancelAsync(booking.UserId, bookingId, ct);
+            var cancel = await CancelAsync(booking.UserId, bookingId, null, ct);
             if (!cancel.Success) return (false, cancel.Message, 0m);
             db.Notifications.Add(new Notification
             {
@@ -594,29 +623,26 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
                 if (fresh is null) return (false, "Booking not found.", 0m);
                 if (fresh.BookingStatus == BookingStatus.Active) return (true, "No change.", 0m);
 
+                // Validate the complete journey (legs exist and are scheduled, not departed, group
+                // consistent, seat inventory, passenger manifest, cancellation/refund history)
+                // before any seat, balance or status change. A rejected reinstatement must not
+                // change seats, balances or booking statuses.
+                var validation = await ValidateReinstatementAsync(bookingId, ct);
+                if (!validation.Success) return (false, validation.Message, 0m);
+                var group = validation.Group;
+                // The reinstatement must reference the exact cancellation it reverses.
+                var cancelOp = validation.CancelOp!;
+                // Idempotent: a repeated reinstatement with the same operation identity is a no-op.
+                var reinstateKey = $"reinstate:{cancelOp.OperationKey}";
+                if (await db.LifecycleOperations.AnyAsync(x => x.OperationKey == reinstateKey, ct))
+                    return (true, "No change.", 0m);
                 // Group-aware reinstatement: re-reserve inventory on EVERY leg of the journey.
-                var group = booking.ItineraryId.HasValue
-                    ? await db.Bookings.Include(x => x.Flight)
-                        .Where(x => x.ItineraryId == booking.ItineraryId && x.BookingStatus == BookingStatus.Cancelled)
-                        .ToListAsync(ct)
-                    : new List<Booking> { booking };
-                if (group.Count == 0) group.Add(booking);
-                // Check inventory on every leg BEFORE any money moves, so a failed reinstatement never
-                // leaves a charge without a matching Active booking.
-                foreach (var b in group)
-                {
-                    if (!FareCalculator.SeatsAvailable(b.Flight, b.SeatClassId, b.PassengerCount))
-                        return (false, $"Not enough seats in the booked cabin on flight {b.Flight.FlightNumber} to reinstate this booking.", 0m);
-                }
-                // A cancelled journey was already refunded. Reinstating it must re-collect that amount
-                // (and re-award the proportional SkyMiles) or the booking would be Active with no payment.
                 var primary = group.OrderBy(x => x.Flight.Departure).First();
-                var groupIds = group.Select(g => g.BookingId).ToList();
-                var refunded = await db.Payments
-                    .Where(x => groupIds.Contains(x.BookingId) && x.TransactionType == PaymentTransactionType.Refund && x.Status == PaymentStatus.Completed)
-                    .SumAsync(x => x.Amount, ct);
+                // A cancelled journey was already refunded. Reinstating it must re-collect that
+                // amount (and re-award exactly the SkyMiles that were reversed by that
+                // cancellation) or the booking would be Active with no payment.
+                var refunded = validation.Refunded;
                 PaymentResult? recharge = null;
-                var reinstateKey = $"reinstate:{primary.BookingId}";
                 if (refunded > 0m)
                 {
                     recharge = await payments.ChargeAsync(new PaymentRequest(refunded, reinstateKey, "****", PaymentTransactionType.Charge), ct);
@@ -637,8 +663,18 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
                         TransactionType = PaymentTransactionType.Charge, Status = PaymentStatus.Completed,
                         IdempotencyKey = reinstateKey, GatewayTransactionId = recharge!.GatewayTransactionId, FailureReason = recharge.FailureReason
                     });
-                    await AddMilesAsync(booking.UserId, primary, ct);
                 }
+                // Record the reinstatement operation, referencing the cancellation it reverses.
+                db.LifecycleOperations.Add(new LifecycleOperation
+                {
+                    OperationKey = reinstateKey, OperationType = LifecycleOperationType.Reinstatement,
+                    BookingId = bookingId, ReversesOperationId = cancelOp.LifecycleOperationId
+                });
+                // Re-award exactly the SkyMiles that were reversed by that cancellation.
+                if (cancelOp.MilesReversed > 0)
+                    await AwardMilesAsync(booking.UserId, primary, cancelOp.MilesReversed, ct);
+                else if (refunded > 0m)
+                    await AddMilesAsync(booking.UserId, primary, ct);
                 db.Notifications.Add(new Notification
                 {
                     UserId = booking.UserId, BookingId = booking.BookingId, Type = NotificationType.ScheduleChange,
@@ -667,9 +703,18 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
     {
         var u = await db.Users.FindAsync([userId], ct);
         if (u is null) return;
-        var miles = (int)booking.TotalPrice;
+        // 1 mile per currency unit actually earned (consistent with the cancel-side reversal).
+        var miles = (int)Math.Round(booking.TotalPrice, MidpointRounding.AwayFromZero);
         u.SkyMiles += miles;
         db.SkyMilesTransactions.Add(new SkyMilesTransaction { UserId = userId, Booking = booking, MilesChange = miles, Reason = "SkyMiles earned for ticket purchase" });
+    }
+    private async Task AwardMilesAsync(int userId, Booking booking, int miles, CancellationToken ct)
+    {
+        if (miles <= 0) return;
+        var u = await db.Users.FindAsync([userId], ct);
+        if (u is null) return;
+        u.SkyMiles += miles;
+        db.SkyMilesTransactions.Add(new SkyMilesTransaction { UserId = userId, Booking = booking, MilesChange = miles, Reason = "SkyMiles re-awarded on reinstatement" });
     }
     private async Task DeductMilesAsync(int userId, Booking booking, int miles, CancellationToken ct)
     {
@@ -678,6 +723,70 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
         if (u is null) return;
         u.SkyMiles = Math.Max(0, u.SkyMiles - miles);
         db.SkyMilesTransactions.Add(new SkyMilesTransaction { UserId = userId, Booking = booking, MilesChange = -miles, Reason = "SkyMiles reversed on cancellation" });
+    }
+
+    // Sum of the completed Refund payments recorded for a lifecycle cancellation operation.
+    // The refund payment idempotency key is derived from the cancellation operation key.
+    private Task<decimal> OperationRefundAsync(LifecycleOperation op, CancellationToken ct = default) =>
+        db.Payments
+            .Where(x => x.IdempotencyKey == $"refund:{op.OperationKey}" && x.Status == PaymentStatus.Completed)
+            .SumAsync(x => x.Amount, ct);
+
+    // Full reinstatement validation (P1C). Returns the journey group, the cancellation
+    // operation that must be reversed, and the exact refund amount to recollect.
+    // Any failure must reject the reinstatement without changing seats, balances or statuses.
+    private async Task<(bool Success, string Message, List<Booking> Group, LifecycleOperation? CancelOp, decimal Refunded)> ValidateReinstatementAsync(int bookingId, CancellationToken ct)
+    {
+        var booking = await db.Bookings.Include(x => x.Flight).Include(x => x.Passengers)
+            .SingleOrDefaultAsync(x => x.BookingId == bookingId, ct);
+        if (booking is null) return (false, "Booking not found.", new List<Booking>(), null, 0m);
+        List<Booking> group;
+        if (booking.ItineraryId.HasValue)
+        {
+            // The whole journey group must exist and be cancelled as one unit.
+            group = await db.Bookings.Include(x => x.Flight).Include(x => x.Passengers)
+                .Where(x => x.ItineraryId == booking.ItineraryId)
+                .ToListAsync(ct);
+            if (group.Count == 0 || group.Any(x => x.BookingStatus != BookingStatus.Cancelled))
+                return (false, "The itinerary journey group is inconsistent.", new List<Booking>(), null, 0m);
+            // Cabin assignment and passenger counts must agree across the group.
+            var first = group[0];
+            if (group.Any(x => x.SeatClassId != first.SeatClassId || x.NumberOfAdults != first.NumberOfAdults || x.NumberOfChildren != first.NumberOfChildren || x.NumberOfSeniors != first.NumberOfSeniors))
+                return (false, "The itinerary journey group is inconsistent.", new List<Booking>(), null, 0m);
+            // Every normalized leg must exist (one per group booking) in sequence order.
+            var legs = await db.ItineraryLegs.Where(l => l.ItineraryId == booking.ItineraryId).OrderBy(l => l.Sequence).ToListAsync(ct);
+            if (legs.Count != group.Count)
+                return (false, "The itinerary journey legs are incomplete.", new List<Booking>(), null, 0m);
+            foreach (var leg in legs)
+            {
+                var b = group.FirstOrDefault(x => x.FlightId == leg.FlightId);
+                if (b is null) return (false, "An itinerary leg does not match a booking in the journey group.", new List<Booking>(), null, 0m);
+                if (b.Flight is null || b.Flight.FlightStatus != FlightStatus.Scheduled || b.Flight.Departure <= DateTime.Now)
+                    return (false, $"Flight {b.Flight?.FlightNumber ?? leg.FlightId.ToString()} is not available for reinstatement.", new List<Booking>(), null, 0m);
+            }
+        }
+        else
+        {
+            group = new List<Booking> { booking };
+        }
+        foreach (var b in group)
+        {
+            if (b.Flight is null) return (false, "A journey leg was not found.", new List<Booking>(), null, 0m);
+            if (b.Flight.FlightStatus != FlightStatus.Scheduled) return (false, $"Flight {b.Flight.FlightNumber} is no longer available.", new List<Booking>(), null, 0m);
+            if (b.Flight.Departure <= DateTime.Now) return (false, $"Flight {b.Flight.FlightNumber} has already departed.", new List<Booking>(), null, 0m);
+            if (!FareCalculator.SeatsAvailable(b.Flight, b.SeatClassId, b.PassengerCount))
+                return (false, $"Not enough seats in the booked cabin on flight {b.Flight.FlightNumber} to reinstate this booking.", new List<Booking>(), null, 0m);
+        }
+        // The corresponding cancellation/refund history must exist; the exact refund to recollect.
+        // When several cancellations exist (cancel → reinstate → cancel again), the reinstatement
+        // must reference the latest cancellation, i.e. the one this reinstatement reverses.
+        var cancelOp = await db.LifecycleOperations
+            .Where(x => x.BookingId == bookingId && x.OperationType == LifecycleOperationType.Cancellation)
+            .OrderByDescending(x => x.OperationKey)
+            .FirstOrDefaultAsync(ct);
+        if (cancelOp is null) return (false, "No cancellation history found for this booking.", new List<Booking>(), null, 0m);
+        var refunded = await OperationRefundAsync(cancelOp, ct);
+        return (true, string.Empty, group, cancelOp, refunded);
     }
 
     // Cryptographically-secure, unguessable reference numbers (not predictable 6-digit random); collision-safe retries.

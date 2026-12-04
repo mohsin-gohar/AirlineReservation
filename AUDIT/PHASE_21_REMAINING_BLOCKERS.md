@@ -1,5 +1,7 @@
 # Phase 21 — Remaining Blockers
 
+> **HISTORICAL REPORT** — superseded by Phase 23 (`PHASE_23_REMAINING_BLOCKERS.md`). The "CI not run" note is historical; a later Phase 22 CI run succeeded.
+
 These items are **BLOCKED** or **NOT TESTED** and are never reported as COMPLETE.
 
 | # | Item | Status | Reason / Reproduction |

@@ -15,7 +15,9 @@ Stack: .NET 8 / ASP.NET Core MVC / Razor / EF Core / SQL Server (unchanged).
 | Home trip tabs | Homepage search keeps a single trip-type tab block; the Return date field is gated by `data-trip-field="ReturnDate"` | view + `wwwroot/js/site.js` |
 | Connecting legs | `Views/Booking/Create.cshtml` posts every ordered `LegFlightIds` hidden input for connecting journeys | view |
 
-Final verification: `dotnet build AirlineReservation.sln` -> Build succeeded, 0 Warning(s), 0 Error(s); `dotnet test AirlineReservation.sln --no-build` -> Passed! Failed: 0, Passed: 52, Total: 52.
+Final verification (Phase 23): `dotnet build AirlineReservation.sln` -> Build succeeded, 0 Warning(s), 0 Error(s); `dotnet test AirlineReservation.sln --no-build` -> Passed! Failed: 0, Passed: 74, Total: 74.
+
+> Historical note: earlier lines in this file referenced 52 tests (Phase 21 state); the current authoritative count is 74 (see `PHASE_23_FINAL_COMPLIANCE_REPORT.md`).
 
 ## Implemented and tested (executed here)
 | Area | Change | Evidence |

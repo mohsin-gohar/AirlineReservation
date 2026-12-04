@@ -1,5 +1,7 @@
 # Phase 21 — Test Evidence
 
+> **HISTORICAL REPORT** — superseded by Phase 23 (`PHASE_23_TEST_EVIDENCE.md`). The 52-test count is historical.
+
 ## Environment
 - .NET SDK 8.0.428
 - Windows, x64

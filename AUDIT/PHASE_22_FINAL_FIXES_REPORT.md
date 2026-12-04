@@ -1,5 +1,7 @@
 # Phase 22 — Final Fixes Report
 
+> **HISTORICAL REPORT** — superseded by Phase 23. Test counts and SHAs below reflect the Phase 22 state and are not current. See `PHASE_23_FINAL_COMPLIANCE_REPORT.md` and `../SUBMISSION/PHASE_23_FINAL_COMPLIANCE_REPORT.md` for current evidence.
+
 - **Branch:** `phase22-final-fixes`
 - **Base:** `b1a002a` (phase21-final-remediation)
 - **Build:** `dotnet build AirlineReservation.sln --no-restore --nologo` → 0 Warning(s), 0 Error(s)

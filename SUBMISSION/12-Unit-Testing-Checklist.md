@@ -1,5 +1,7 @@
 # Unit Testing Checklist
 
+> **HISTORICAL** — the 36-test count is a Phase 13 snapshot. Current count is 74 (see `18-Test-Evidence.md`).
+
 Framework: xUnit + EF Core InMemory. Command: `dotnet test AirlineReservation.sln`.
 
 | Area | Test | Status |

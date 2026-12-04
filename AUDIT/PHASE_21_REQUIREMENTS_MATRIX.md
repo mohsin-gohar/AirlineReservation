@@ -1,5 +1,7 @@
 # Phase 21 — Requirements Matrix (APTECH)
 
+> **HISTORICAL REPORT** — superseded by Phase 23 (`PHASE_23_APTECH_REQUIREMENTS_MATRIX.md`). The 52-test reference is historical.
+
 Statuses: **COMPLETE** (implemented + tested), **PARTIAL** (some implementation), **BLOCKED** (external dependency),
 **NOT TESTED** (implementation may exist, test not executed), **NOT APPLICABLE**.
 

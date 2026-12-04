@@ -174,7 +174,9 @@ public class Phase22ReviewTests
 
         Assert.True(first.Success);
         Assert.True(second.Success);
-        Assert.Equal(1, await db.Payments.CountAsync(p => p.IdempotencyKey == $"reinstate:{primaryId}"));
+        // The reinstatement charge idempotency key is derived from the cancellation operation key
+        // (cancel:{bookingId}:{seq}) → "reinstate:cancel:{bookingId}:{seq}".
+        Assert.Equal(1, await db.Payments.CountAsync(p => p.IdempotencyKey == $"reinstate:cancel:{primaryId}:1"));
         Assert.Equal(1900, (await db.Users.FindAsync(1))!.SkyMiles); // awarded exactly once
     }
 
@@ -210,7 +212,7 @@ public class Phase22ReviewTests
         await Task.WhenAll(t1, t2);
 
         await using var verify = CreateDb(dbName);
-        Assert.Equal(1, await verify.Payments.CountAsync(p => p.IdempotencyKey == $"reinstate:{primaryId}"));
+        Assert.Equal(1, await verify.Payments.CountAsync(p => p.IdempotencyKey == $"reinstate:cancel:{primaryId}:1"));
         Assert.Equal(1900, (await verify.Users.FindAsync(1))!.SkyMiles);
         var group = await verify.Bookings.Where(b => b.ItineraryId != null).ToListAsync();
         Assert.All(group, b => Assert.Equal(BookingStatus.Active, b.BookingStatus));

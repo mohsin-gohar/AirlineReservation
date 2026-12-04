@@ -18,6 +18,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<AirlineReservation.Models.Route> Routes => Set<AirlineReservation.Models.Route>();
     public DbSet<Itinerary> Itineraries => Set<Itinerary>();
     public DbSet<ItineraryLeg> ItineraryLegs => Set<ItineraryLeg>();
+    public DbSet<LifecycleOperation> LifecycleOperations => Set<LifecycleOperation>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<SkyMilesTransaction> SkyMilesTransactions => Set<SkyMilesTransaction>();
@@ -57,6 +58,16 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         modelBuilder.Entity<ItineraryLeg>().HasOne(x => x.Itinerary).WithMany(x => x.Legs).HasForeignKey(x => x.ItineraryId).OnDelete(DeleteBehavior.Cascade);
         modelBuilder.Entity<ItineraryLeg>().HasOne(x => x.Flight).WithMany().HasForeignKey(x => x.FlightId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<ItineraryLeg>().HasIndex(x => new { x.ItineraryId, x.Sequence });
+        // Durable lifecycle operation identity: unique operation key, and (booking, type) lookup.
+        modelBuilder.Entity<LifecycleOperation>()
+            .HasOne(x => x.ReversesOperation)
+            .WithMany()
+            .HasForeignKey(x => x.ReversesOperationId)
+            .OnDelete(DeleteBehavior.SetNull);
+        modelBuilder.Entity<LifecycleOperation>()
+            .HasIndex(x => x.OperationKey).IsUnique();
+        modelBuilder.Entity<LifecycleOperation>()
+            .HasIndex(x => new { x.BookingId, x.OperationType });
         modelBuilder.Entity<Payment>().HasOne(x => x.Booking).WithMany(x => x.Payments).HasForeignKey(x => x.BookingId).OnDelete(DeleteBehavior.Cascade);
         // Phase 7 — durable idempotency: a key can only ever be recorded once, even across processes.
         modelBuilder.Entity<Payment>().HasIndex(x => x.IdempotencyKey).IsUnique().HasFilter("[IdempotencyKey] IS NOT NULL");

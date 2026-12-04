@@ -58,12 +58,13 @@ AUDIT/              Phase reports, requirement matrix, evidence
 ```powershell
 dotnet test AirlineReservation.sln --nologo
 ```
-62 automated tests cover booking, cancellation/refund (including round-trip partial/zero policies), SkyMiles 
+74 automated tests cover booking, cancellation/refund (including round-trip partial/zero policies), SkyMiles 
 proportionality, connecting multi-leg booking (reserve/cancel/min-connection), atomic round-trip rescheduling (including 
 ItineraryLeg synchronization), ledger-based revenue, search date boundaries, stopover names, serviced-city detection, 
 duplicate city names, overnight/midnight-crossing arrivals, homepage ID search, payment masking, registration, 
 security headers, round-trip route/same-flight validation, itinerary-aware admin overrides and the session-based admin 
-reports gate.
+reports gate, durable lifecycle operation identity (cancel/reinstate cycles), partial-refund SkyMiles consistency, 
+admin reinstatement validation and payment idempotency operation-detail comparison.
 
 ## Documentation
 Full academic package is in `SUBMISSION/` (certificate template, requirement spec, E-R diagram, algorithms, GUI/interface docs, test checklist, manuals, installation and DB guides, screenshots index). Requirement coverage is tracked in `AUDIT/APTECH_REQUIREMENTS_MATRIX.md`.

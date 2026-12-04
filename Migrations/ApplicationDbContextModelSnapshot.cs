@@ -825,6 +825,45 @@ namespace AirlineReservation.Migrations
                     b.ToTable("ItineraryLegs");
                 });
 
+            modelBuilder.Entity("AirlineReservation.Models.LifecycleOperation", b =>
+                {
+                    b.Property<int>("LifecycleOperationId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("LifecycleOperationId"));
+
+                    b.Property<int?>("BookingId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("MilesReversed")
+                        .HasColumnType("int");
+
+                    b.Property<string>("OperationKey")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("OperationType")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ReversesOperationId")
+                        .HasColumnType("int");
+
+                    b.HasKey("LifecycleOperationId");
+
+                    b.HasIndex("OperationKey")
+                        .IsUnique();
+
+                    b.HasIndex("ReversesOperationId");
+
+                    b.HasIndex("BookingId", "OperationType");
+
+                    b.ToTable("LifecycleOperations");
+                });
+
             modelBuilder.Entity("AirlineReservation.Models.NewsletterSubscription", b =>
                 {
                     b.Property<int>("SubscriptionId")
@@ -1310,6 +1349,16 @@ namespace AirlineReservation.Migrations
                     b.Navigation("Flight");
 
                     b.Navigation("Itinerary");
+                });
+
+            modelBuilder.Entity("AirlineReservation.Models.LifecycleOperation", b =>
+                {
+                    b.HasOne("AirlineReservation.Models.LifecycleOperation", "ReversesOperation")
+                        .WithMany()
+                        .HasForeignKey("ReversesOperationId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("ReversesOperation");
                 });
 
             modelBuilder.Entity("AirlineReservation.Models.Notification", b =>

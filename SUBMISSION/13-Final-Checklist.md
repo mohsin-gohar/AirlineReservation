@@ -1,5 +1,7 @@
 # Final Checklist
 
+> **HISTORICAL** — the 36/36 test reference is a Phase 13 snapshot. Current count is 74 (see `18-Test-Evidence.md`).
+
 ## Mandatory (executed in this environment)
 - [x] Baseline verified (branch, HEAD `c2b7d0a`, clean tree).
 - [x] Work on new branch `submission/aptech-compliance-final`.
