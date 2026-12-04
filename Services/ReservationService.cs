@@ -15,6 +15,9 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
 
         var flight = await db.Flights.SingleOrDefaultAsync(x => x.FlightId == request.FlightId, ct);
         if (flight is null) return (false, "Flight was not found.", null);
+        // The outbound leg must be scheduled and bookable — the API calls this service directly, so
+        // a future-dated but cancelled/completed flight must be rejected here, not only in the UI.
+        if (flight.FlightStatus != FlightStatus.Scheduled) return (false, "This flight is not available for booking.", null);
         var count = request.PassengerCount;
         if (count <= 0) return (false, "At least one passenger is required.", null);
         if (block && flight.Departure <= DateTime.Now.AddDays(14)) return (false, "Tickets cannot be blocked within two weeks of departure.", null);
@@ -29,7 +32,12 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
             returnFlight = await db.Flights.SingleOrDefaultAsync(x => x.FlightId == request.ReturnFlightId.Value, ct);
             if (returnFlight is null) return (false, "The selected return flight was not found.", null);
             if (returnFlight.FlightId == flight.FlightId) return (false, "The return flight must differ from the onward flight.", null);
-            if (returnFlight.Departure <= flight.Departure) return (false, "The return flight must depart after the onward flight.", null);
+            // The return must depart after the onward leg actually ARRIVES (overnight-aware), not merely
+            // after it departs — otherwise an impossible same-day return could be accepted.
+            if (returnFlight.Departure <= flight.Arrival) return (false, "The return flight must depart after the onward flight arrives.", null);
+            // When the traveller supplied a return date, the selected return flight must fall on it.
+            if (request.ReturnDate.HasValue && returnFlight.DepartureDate.Date != request.ReturnDate.Value.Date)
+                return (false, "The return flight must be on the requested return date.", null);
             // The return leg must be the reverse direction of the onward leg (origin/destination swapped).
             if (returnFlight.OriginCityId != flight.DestinationCityId || returnFlight.DestinationCityId != flight.OriginCityId)
                 return (false, "The return flight must depart from the onward destination and arrive at the onward origin.", null);
@@ -370,7 +378,10 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
         if (newReturn is null || newReturn.FlightStatus != FlightStatus.Scheduled || newReturn.Departure <= DateTime.Now)
             return (false, "The new return flight is not available.", null);
         if (newOnward.FlightId == newReturn.FlightId) return (false, "Onward and return must be different flights.", null);
-        if (newReturn.Departure <= newOnward.Departure) return (false, "The return flight must depart after the onward flight.", null);
+        // The new return must be the reverse route of the NEW onward and depart after it arrives.
+        if (newReturn.OriginCityId != newOnward.DestinationCityId || newReturn.DestinationCityId != newOnward.OriginCityId)
+            return (false, "The new return flight must depart from the new onward destination and arrive at the new onward origin.", null);
+        if (newReturn.Departure <= newOnward.Arrival) return (false, "The return flight must depart after the onward flight arrives.", null);
 
         var onward = group[0];
         var ret = group[1];
@@ -576,10 +587,27 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
                     .Where(x => x.ItineraryId == booking.ItineraryId && x.BookingStatus == BookingStatus.Cancelled)
                     .ToListAsync(ct)
                 : new List<Booking> { booking };
+            if (group.Count == 0) group.Add(booking);
+            // Check inventory on every leg BEFORE any money moves, so a failed reinstatement never
+            // leaves a charge without a matching Active booking.
             foreach (var b in group)
             {
                 if (!FareCalculator.SeatsAvailable(b.Flight, b.SeatClassId, b.PassengerCount))
                     return (false, $"Not enough seats in the booked cabin on flight {b.Flight.FlightNumber} to reinstate this booking.", 0m);
+            }
+            // A cancelled journey was already refunded. Reinstating it must re-collect that amount
+            // (and re-award the proportional SkyMiles) or the booking would be Active with no payment.
+            var primary = group.OrderBy(x => x.Flight.Departure).First();
+            var groupIds = group.Select(g => g.BookingId).ToList();
+            var refunded = await db.Payments
+                .Where(x => groupIds.Contains(x.BookingId) && x.TransactionType == PaymentTransactionType.Refund && x.Status == PaymentStatus.Completed)
+                .SumAsync(x => x.Amount, ct);
+            PaymentResult? recharge = null;
+            var reinstateKey = $"reinstate:{primary.BookingId}";
+            if (refunded > 0m)
+            {
+                recharge = await payments.ChargeAsync(new PaymentRequest(refunded, reinstateKey, "****", PaymentTransactionType.Charge), ct);
+                if (!recharge.Success) return (false, recharge.FailureReason ?? "Reinstatement charge failed; the booking was not reinstated.", 0m);
             }
             foreach (var b in group)
             {
@@ -587,6 +615,16 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
                 b.BookingStatus = BookingStatus.Active;
                 b.CancellationNumber = null;
                 b.UpdatedAt = DateTime.UtcNow;
+            }
+            if (refunded > 0m)
+            {
+                db.Payments.Add(new Payment
+                {
+                    BookingId = primary.BookingId, Amount = refunded, CreditCardNumberMasked = "****",
+                    TransactionType = PaymentTransactionType.Charge, Status = PaymentStatus.Completed,
+                    IdempotencyKey = reinstateKey, GatewayTransactionId = recharge!.GatewayTransactionId, FailureReason = recharge.FailureReason
+                });
+                await AddMilesAsync(booking.UserId, primary, ct);
             }
             db.Notifications.Add(new Notification
             {

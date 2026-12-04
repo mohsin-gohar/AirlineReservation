@@ -33,6 +33,9 @@ public class BookingRequest
     // Round-trip: the selected return flight. Null for one-way bookings. When set, the
     // booking reserves seats on both legs atomically and persists them under one Itinerary.
     public int? ReturnFlightId { get; set; }
+    // Round-trip: the requested return date carried from the search step so the exact date can be
+    // re-validated server-side at every subsequent step (not just the initial search).
+    [DataType(DataType.Date)] public DateTime? ReturnDate { get; set; }
     [Range(1, 99)] public int NumberOfAdults { get; set; } = 1;
     [Range(0, 99)] public int NumberOfChildren { get; set; }
     [Range(0, 99)] public int NumberOfSeniors { get; set; }

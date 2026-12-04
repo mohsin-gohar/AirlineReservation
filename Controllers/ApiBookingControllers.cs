@@ -18,7 +18,7 @@ public class ApiBookingController(ApplicationDbContext db, ReservationService se
     /// <summary>Maps the DTO and synthesizes a passenger manifest when names are not supplied.</summary>
     private static BookingRequest Map(BookingRequestDto r)
     {
-        var request = new BookingRequest { FlightId = r.FlightId, ReturnFlightId = r.ReturnFlightId, LegFlightIds = r.LegFlightIds ?? new List<int>(), NumberOfAdults = r.Adults, NumberOfChildren = r.Children, NumberOfSeniors = r.Seniors, CreditCardNumber = r.CreditCardNumber, SeatClassId = r.SeatClassId, TripType = r.TripType, EmergencyContactName = r.EmergencyContactName, EmergencyContactPhone = r.EmergencyContactPhone,
+        var request = new BookingRequest { FlightId = r.FlightId, ReturnFlightId = r.ReturnFlightId, ReturnDate = r.ReturnDate, LegFlightIds = r.LegFlightIds ?? new List<int>(), NumberOfAdults = r.Adults, NumberOfChildren = r.Children, NumberOfSeniors = r.Seniors, CreditCardNumber = r.CreditCardNumber, SeatClassId = r.SeatClassId, TripType = r.TripType, EmergencyContactName = r.EmergencyContactName, EmergencyContactPhone = r.EmergencyContactPhone,
             IdempotencyKey = string.IsNullOrWhiteSpace(r.IdempotencyKey) ? Guid.NewGuid().ToString("N") : r.IdempotencyKey.Trim() };
         request.Passengers = r.Passengers is { Count: > 0 } ? r.Passengers
             : Enumerable.Range(0, request.PassengerCount).Select(i => new PassengerInput { FirstName = $"Guest {i + 1}", LastName = "TBA", PassengerType = i < request.NumberOfAdults ? "Adult" : i < request.NumberOfAdults + request.NumberOfChildren ? "Child" : "Senior" }).ToList();
@@ -57,6 +57,10 @@ public class PaymentController(ApplicationDbContext db, IPaymentGateway payments
         if (booking is null) return NotFound();
         if (!CanAct(booking)) return Forbid();
         if (booking.BookingStatus != BookingStatus.Active) return BadRequest("Booking is not in a chargeable state.");
+        // Idempotency FIRST: repeating a successful key must return the original result even though the
+        // outstanding balance is now zero — otherwise a legitimate retry would be rejected as "no balance".
+        var scopedKey = $"charge:{r.BookingId}:{r.IdempotencyKey}";
+        if (await db.Payments.AnyAsync(x => x.IdempotencyKey == scopedKey)) return Ok(); // repeating a key returns original result
         // Compute the authoritative outstanding payable on the server — never trust the caller's amount.
         var charges = await db.Payments.Where(x => x.BookingId == r.BookingId && x.TransactionType == PaymentTransactionType.Charge && x.Status == PaymentStatus.Completed).SumAsync(x => x.Amount);
         var refunded = await db.Payments.Where(x => x.BookingId == r.BookingId && x.TransactionType == PaymentTransactionType.Refund && x.Status == PaymentStatus.Completed).SumAsync(x => x.Amount);
@@ -72,8 +76,6 @@ public class PaymentController(ApplicationDbContext db, IPaymentGateway payments
         if (outstanding <= 0m) return BadRequest("Booking has no outstanding balance.");
         if (r.Amount > outstanding) return BadRequest($"Amount exceeds the outstanding balance of {outstanding}.");
         if (r.Amount < outstanding) return BadRequest($"Amount is less than the outstanding balance of {outstanding}.");
-        var scopedKey = $"charge:{r.BookingId}:{r.IdempotencyKey}";
-        if (await db.Payments.AnyAsync(x => x.IdempotencyKey == scopedKey)) return Ok(); // repeating a key returns original result
         await using var tx = await db.Database.BeginTransactionAsync();
         try
         {
@@ -90,8 +92,11 @@ public class PaymentController(ApplicationDbContext db, IPaymentGateway payments
         catch (Microsoft.EntityFrameworkCore.DbUpdateException)
         {
             await tx.RollbackAsync();
-            // Unique idempotency index raced us; treat as already-processed. NOTE: external payment compensation/reconciliation required (see production notes).
-            return Ok();
+            // A concurrent request with the same key won the race — the ledger is the source of truth.
+            if (await db.Payments.AnyAsync(x => x.IdempotencyKey == scopedKey)) return Ok();
+            // The ledger row could NOT be saved: never report success. The external charge (if any)
+            // requires reconciliation/compensation (see production notes).
+            return Conflict("The payment could not be recorded. Please retry; the charge may require reconciliation.");
         }
     }
 
@@ -125,7 +130,8 @@ public class PaymentController(ApplicationDbContext db, IPaymentGateway payments
         catch (Microsoft.EntityFrameworkCore.DbUpdateException)
         {
             await tx.RollbackAsync();
-            return Ok();
+            if (await db.Payments.AnyAsync(x => x.IdempotencyKey == scopedKey)) return Ok();
+            return Conflict("The refund could not be recorded. Please retry; the refund may require reconciliation.");
         }
     }
     private int Id=>int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);

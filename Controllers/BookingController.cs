@@ -56,6 +56,8 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
             return RedirectToAction("Results", "Flight", new { OriginCityId = flight.OriginCityId, DestinationCityId = flight.DestinationCityId, DepartureDate = flight.DepartureDate.ToString("yyyy-MM-dd"), Adults = adults, Children = children, Seniors = seniors, SeatClassId = seatClassId, TripType = tripType });
         }
         var request = BuildRequest(flightId, adults, children, seniors, seatClassId, tripType, returnFlightId, legFlightIds);
+        // Carry the requested return date so every later step can re-validate the exact date server-side.
+        request.ReturnDate = returnDate;
         // Connecting journey: verify inventory on every leg before showing the passenger step.
         if (request.LegFlightIds is { Count: > 1 })
         {
@@ -219,7 +221,8 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
         {
             var returnFlight = await GetFlightAsync(request.ReturnFlightId.Value);
             if (returnFlight is null) ModelState.AddModelError("", "The selected return flight was not found. Please choose another return flight.");
-            else if (returnFlight.FlightId == flight.FlightId || returnFlight.Departure <= flight.Departure) ModelState.AddModelError("", "The return flight must differ from and depart after the onward flight.");
+            else if (returnFlight.FlightId == flight.FlightId || returnFlight.Departure <= flight.Arrival) ModelState.AddModelError("", "The return flight must differ from and depart after the onward flight arrives.");
+            else if (request.ReturnDate.HasValue && returnFlight.DepartureDate.Date != request.ReturnDate.Value.Date) ModelState.AddModelError("", "The return flight must be on the requested return date.");
             else
             {
                 if (returnFlight.FlightStatus != FlightStatus.Scheduled) ModelState.AddModelError("", "The return flight is no longer available.");
@@ -232,7 +235,7 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
         else request.ReturnFarePerTraveler = 0m;
 
         request.FarePerTraveler = await FareCalculator.GetFareAsync(db, flight, request.SeatClassId);
-        if (!ModelState.IsValid) return View("Create", (request, flight));
+        if (!ModelState.IsValid) { await PopulateJourneyViewDataAsync(request, flight, request.ReturnDate); return View("Create", (request, flight)); }
         HttpContext.Session.SetString("BookingDraft", System.Text.Json.JsonSerializer.Serialize(request));
         return RedirectToAction(nameof(TicketOptions));
     }
@@ -414,6 +417,7 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
                     .Include(l => l.Flight).ThenInclude(f => f.OriginCity)
                     .Include(l => l.Flight).ThenInclude(f => f.DestinationCity)
                     .Where(l => l.ItineraryId == itId)
+                    .OrderBy(l => l.Sequence)
                     .ToListAsync();
                 foreach (var leg in legs) itinerary.Legs.Add(leg);
                 booking.Itinerary = itinerary;
