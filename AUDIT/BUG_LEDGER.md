@@ -43,4 +43,20 @@ CS0111: Type 'CheckInAndNewsletter' already defines a member called 'BuildTarget
 
 1. Every fix must have a reproducible test.
 2. Phase reports + TODO ledger update after each phase.
+3. Phase incomplete â€” not declared complete.
+
+---
+
+## Phase 20 â€” Residual repair
+
+| ID | Title | Severity | File / Area | Status | Evidence |
+|---|---|---|---|---|---|
+| BUG-009 | Dedicated flight search could not reveal the Return date when switching to round trip (container was conditionally rendered) | High | `Views/Flight/Search.cshtml`, `wwwroot/js/site.js` | **FIXED** | `applyTripFields(trip)` now toggles both `data-trip-field` containers (ReturnDate for round trip, RangeEndDate for one way); initialization respects the `TripType` hidden input |
+| BUG-010 | Round-trip bookings did not persist normalized `ItineraryLeg` rows (Status/Ticket only saw the primary flight) | High | `Services/ReservationService.cs` | **FIXED** | `CreateAsync_RoundTrip_PersistsItineraryLegRows`, `CreateAsync_Connecting_PersistsOrderedItineraryLegRows` (new) |
+| BUG-011 | TicketOptions did not list every leg of a connecting or round-trip journey | Medium | `Views/Booking/TicketOptions.cshtml` | **FIXED** | "Journey legs" list (route/date/times); connecting total only |
+| BUG-012 | Duplicate city names ambiguous in datalist/suggestion chips | Medium | `Views/Flight/Search.cshtml`, `Views/Home/Index.cshtml` | **FIXED** | Datalist labels "City (State)"; suggestion chips submit `OriginCityId`/`DestinationCityId`; homepage dropdown labels "City (State)" |
+| BUG-013 | Logout was GET-accessible without antiforgery; Admin layout logout was a GET anchor | Critical | `Controllers/AccountController.cs`, `Areas/Admin/Views/Shared/_AdminLayout.cshtml` | **FIXED** | `[HttpPost, ValidateAntiForgeryToken]` on `AccountController.Logout`; Admin layout uses a POST form; `Logout_IsPostOnlyWithAntiforgery` test |
+| BUG-014 | Admin contrast failures (.admin-user small, .admin-panel .data-table th) | High | `wwwroot/css/admin.css` | **FIXED** | `.admin-user small` uses a light muted color on the dark sidebar; `.admin-panel .data-table th` text is light on the dark header; `.admin-body .hint` uses `--secondary-ink` |
+| BUG-015 | `.site-nav` fixed at top overlapped `.av-top-strip` in document flow | Medium | `wwwroot/css/navbar.css`, `wwwroot/css/base.css` | **FIXED** | `.site-nav` changed to `position:sticky;top:0` (no negative margins); `main` nav offset padding removed |
+| BUG-016 | Misleading marketing claims (24/7 support, support phone, `.example` emails, "Best-price promise", "4.9 guest rating", PCI-DSS/GDPR compliance claim, "ZERO RISK") | Medium | Public views | **FIXED** | Views cleaned; realistic wording retained |
 3. Phase incomplete → not declared complete.

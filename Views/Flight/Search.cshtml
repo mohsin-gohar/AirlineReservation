@@ -31,7 +31,7 @@
                     <label asp-for="OriginText">From</label>
                     <input asp-for="OriginText" class="input" list="originCities" placeholder="e.g. New York" required />
                     <datalist id="originCities">
-                        @foreach (var c in cities) { <option value="@c.CityName">@(c.StateOrRegion)</option> }
+                        @foreach (var c in cities) { <option value="@c.CityName">@(c.CityName) (@c.StateOrRegion)</option> }
                     </datalist>
                     <span asp-validation-for="OriginText" class="text-danger"></span>
                     @if (originSuggestions is not null && originSuggestions.Any())
@@ -39,7 +39,7 @@
                         <div class="field-error">
                             <b>Did you mean?</b>
                             <div class="chip-list">
-                                @foreach (var c in originSuggestions) { <a class="chip" href="/Flight/Results?OriginText=@Uri.EscapeDataString(c.CityName)&DestinationText=@Uri.EscapeDataString(Model.DestinationText ?? "")&DepartureDate=@Model.DepartureDate.ToString("yyyy-MM-dd")">@c.CityName (@c.StateOrRegion)</a> }
+                                @foreach (var c in originSuggestions) { <a class="chip" href="/Flight/Results?OriginCityId=@c.CityId&DestinationText=@Uri.EscapeDataString(Model.DestinationText ?? "")&DepartureDate=@Model.DepartureDate.ToString("yyyy-MM-dd")">@c.CityName (@c.StateOrRegion)</a> }
                             </div>
                         </div>
                     }
@@ -48,7 +48,7 @@
                     <label asp-for="DestinationText">To</label>
                     <input asp-for="DestinationText" class="input" list="destinationCities" placeholder="e.g. London" required />
                     <datalist id="destinationCities">
-                        @foreach (var c in cities) { <option value="@c.CityName">@(c.StateOrRegion)</option> }
+                        @foreach (var c in cities) { <option value="@c.CityName">@(c.CityName) (@c.StateOrRegion)</option> }
                     </datalist>
                     <span asp-validation-for="DestinationText" class="text-danger"></span>
                     @if (destinationSuggestions is not null && destinationSuggestions.Any())
@@ -56,7 +56,7 @@
                         <div class="field-error">
                             <b>Did you mean?</b>
                             <div class="chip-list">
-                                @foreach (var c in destinationSuggestions) { <a class="chip" href="/Flight/Results?OriginText=@Uri.EscapeDataString(Model.OriginText ?? "")&DestinationText=@Uri.EscapeDataString(c.CityName)&DepartureDate=@Model.DepartureDate.ToString("yyyy-MM-dd")">@c.CityName (@c.StateOrRegion)</a> }
+                                @foreach (var c in destinationSuggestions) { <a class="chip" href="/Flight/Results?OriginText=@Uri.EscapeDataString(Model.OriginText ?? "")&DestinationCityId=@c.CityId&DepartureDate=@Model.DepartureDate.ToString("yyyy-MM-dd")">@c.CityName (@c.StateOrRegion)</a> }
                             </div>
                         </div>
                     }
@@ -66,22 +66,16 @@
                     <input asp-for="DepartureDate" class="input" type="date" data-min-today />
                     <span asp-validation-for="DepartureDate" class="text-danger"></span>
                 </div>
-                @if (Model.TripType == TripType.RoundTrip)
-                {
-                    <div class="field" data-trip-field="ReturnDate">
-                        <label asp-for="ReturnDate">Return</label>
-                        <input asp-for="ReturnDate" class="input" type="date" data-min-today />
-                        <span asp-validation-for="ReturnDate" class="text-danger"></span>
-                    </div>
-                }
-                else
-                {
-                    <div class="field" data-trip-field="RangeEndDate">
-                        <label asp-for="RangeEndDate">Range end</label>
-                        <input asp-for="RangeEndDate" class="input" type="date" data-min-today />
-                        <span asp-validation-for="RangeEndDate" class="text-danger"></span>
-                    </div>
-                }
+                <div class="field" data-trip-field="ReturnDate">
+                    <label asp-for="ReturnDate">Return</label>
+                    <input asp-for="ReturnDate" class="input" type="date" data-min-today />
+                    <span asp-validation-for="ReturnDate" class="text-danger"></span>
+                </div>
+                <div class="field" data-trip-field="RangeEndDate">
+                    <label asp-for="RangeEndDate">Range end</label>
+                    <input asp-for="RangeEndDate" class="input" type="date" data-min-today />
+                    <span asp-validation-for="RangeEndDate" class="text-danger"></span>
+                </div>
                 <div class="field">
                     <label>Travelers</label>
                     <div class="pax-field">
@@ -99,7 +93,7 @@
             </div>
             <div class="search-actions">
                 <div class="search-perks">
-                    <span><svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.6L22 9.3l-5.4 4.8L18.2 21 12 17.3 5.8 21l1.6-6.9L2 9.3l7.1-.7z"/></svg>Best-price promise</span>
+                    <span><svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.6L22 9.3l-5.4 4.8L18.2 21 12 17.3 5.8 21l1.6-6.9L2 9.3l7.1-.7z"/></svg>Transparent fares</span>
                     <span><svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.5 3.8 10.7 9 12 5.2-1.3 9-6.5 9-12V5l-9-4z"/></svg>Free fare hold up to 14 days</span>
                 </div>
                 <button class="btn btn-primary" type="submit">Search flights</button>

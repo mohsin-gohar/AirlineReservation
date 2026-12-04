@@ -7,6 +7,16 @@
     var pax = req.PassengerCount;
     var total = req.TotalPrice;
     var canBlock = flight.Departure > DateTime.Now.AddDays(14);
+    // Every leg of the journey: connecting legs from ViewBag.Legs, otherwise the primary flight plus
+    // the selected return flight for round trips.
+    var legFlights = new List<Flight>();
+    if (ViewBag.Legs is List<Flight> connectingLegs)
+        legFlights.AddRange(connectingLegs);
+    else
+    {
+        legFlights.Add(flight);
+        if (ViewBag.ReturnFlight is Flight retFlight) legFlights.Add(retFlight);
+    }
 }
 <section class="dark-banner compact">
     <div class="banner-inner">
@@ -106,13 +116,25 @@
             </div>
             <div class="aside-card">
                 <h3>Fare breakdown</h3>
-                <div class="fare-row"><span>Onward · @req.FarePerTraveler.ToString("C") × @pax</span><span>@((req.FarePerTraveler * pax).ToString("C"))</span></div>
+                @if (req.LegFlightIds is null || req.LegFlightIds.Count <= 1)
+                {
+                    <div class="fare-row"><span>Onward · @req.FarePerTraveler.ToString("C") × @pax</span><span>@((req.FarePerTraveler * pax).ToString("C"))</span></div>
+                }
                 @if (req.ReturnFarePerTraveler > 0)
                 {
                     <div class="fare-row"><span>Return · @req.ReturnFarePerTraveler.ToString("C") × @pax</span><span>@((req.ReturnFarePerTraveler * pax).ToString("C"))</span></div>
                 }
                 <div class="fare-row"><span>Taxes &amp; fees</span><span>Included</span></div>
                 <div class="fare-row total"><span>Total</span><span>@total.ToString("C")</span></div>
+                <h4 style="margin-top:14px">Journey legs</h4>
+                <ol class="leg-list">
+                    @for (var i = 0; i < legFlights.Count; i++)
+                    {
+                        var leg = legFlights[i];
+                        var stopover = i > 0 ? legFlights[i - 1].DestinationCity?.CityName : null;
+                        <li>Leg @(i + 1): @(leg.OriginAirport?.Code ?? leg.OriginCity?.CityName) -&gt; @(leg.DestinationAirport?.Code ?? leg.DestinationCity?.CityName) - @leg.DepartureDate.ToString("MMM dd, yyyy") @(leg.DepartureTime.ToString(@"hh\:mm")) -&gt; @(leg.ArrivalTime.ToString(@"hh\:mm"))@if (stopover is not null) { <span> (stop at @stopover)</span> }</li>
+                    }
+                </ol>
             </div>
         </aside>
         </div>

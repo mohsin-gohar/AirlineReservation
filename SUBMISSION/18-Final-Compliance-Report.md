@@ -52,3 +52,23 @@ Final verification: `dotnet build AirlineReservation.sln` -> Build succeeded, 0 
 - No real notification provider configured.
 - SQL Server migration not executed here.
 - Extended cabin classes absent.
+
+---
+
+## Phase 20 — residual repair (this branch)
+
+| Area | Change | Evidence |
+|---|---|---|
+| Dedicated search round trip | `Views/Flight/Search.cshtml` renders both date containers (`ReturnDate`, `RangeEndDate`) with `data-trip-field`; `wwwroot/js/site.js` extracts `applyTripFields(trip)`, wires trip tabs to it, and initializes from the active tab / `TripType` hidden input | view + JS |
+| Round-trip itinerary legs | `ReservationService.CreateAsync` now persists normalized `ItineraryLeg` rows for round-trip legs (sequence 0 = onward, 1 = return, no stopover) and for connecting legs (sequence + stopover city) | `CreateAsync_RoundTrip_PersistsItineraryLegRows`, `CreateAsync_Connecting_PersistsOrderedItineraryLegRows` |
+| Status e-ticket legs | Status action loads itinerary legs (flight + cities) and the Status view lists every leg | code + clean build |
+| TicketOptions legs | TicketOptions lists every journey leg (route/date/times) and connecting journeys show the combined total only | view |
+| Duplicate cities | Search datalist labels include city + state; suggestion chips submit `OriginCityId`/`DestinationCityId`; homepage dropdowns label `CityName (StateOrRegion)` | view |
+| Logout | `AccountController.Logout` is `[HttpPost, ValidateAntiForgeryToken]`; Admin layout logout is a POST form | reflection test, layout source |
+| Admin contrast | `.admin-user small` uses a light muted color on the dark sidebar; `.admin-panel .data-table th` text is light on the dark header; `.admin-body .hint` uses `--secondary-ink` | static inspection |
+| Navbar stacking | `.site-nav` changed from `position:fixed` to `position:sticky;top:0` (no negative margins); `main` nav offset padding removed | CSS |
+| Marketing | Removed 24/7 claims, support phone, `.example` emails, "Best-price promise", "4.9 guest rating", "PCI-DSS and GDPR compliant" claim, "ZERO RISK" tag | view source |
+
+Final verification: `dotnet restore AirlineReservation.sln`; `dotnet build AirlineReservation.sln --no-restore --nologo` -> Build succeeded, 0 Warning(s), 0 Error(s); `dotnet test AirlineReservation.sln --nologo` -> Passed! Failed: 0, Passed: 46, Total: 46.
+
+Not executed: browser tests at 1440/1280/1024/768/430/390/375/360px (no browser automation in this environment); SQL Server runtime (unavailable).

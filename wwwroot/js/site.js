@@ -113,6 +113,22 @@
   }
 
   /* Trip-type tabs (round trip vs one way) */
+  function applyTripFields(trip) {
+    $$("[data-trip-field]").forEach(function (f) {
+      var field = f.getAttribute("data-trip-field");
+      var on;
+      if (field === "ReturnDate") on = (trip === "roundtrip");
+      else if (field === "RangeEndDate") on = (trip === "oneway");
+      else on = (field === trip);
+      f.style.display = on ? "" : "none";
+      var input = f.querySelector("input, select");
+      if (input) {
+        input.disabled = !on;
+        if (!on) input.value = "";
+        input.required = on && (field === "ReturnDate");
+      }
+    });
+  }
   $$("[data-trip-toggle]").forEach(function (btn) {
     btn.addEventListener("click", function () {
       $$("[data-trip-toggle]").forEach(function (x) { x.classList.remove("active"); x.setAttribute("aria-selected", "false"); });
@@ -121,18 +137,16 @@
       var tripType = trip === "roundtrip" ? "RoundTrip" : "OneWay"; // date-range uses OneWay + RangeEndDate server-side
       var tt = document.querySelector("[name=TripType]");
       if (tt) tt.value = tripType;
-      $$("[data-trip-field]").forEach(function (f) {
-        var field = f.getAttribute("data-trip-field");
-        var on;
-        if (field === "ReturnDate") on = (trip === "roundtrip");
-        else if (field === "RangeEndDate") on = (trip === "oneway");
-        else on = (field === trip);
-        f.style.display = on ? "" : "none";
-        var input = f.querySelector("input, select");
-        if (input) { input.disabled = !on; if (!on) input.value = ""; }
-      });
+      applyTripFields(trip);
     });
   });
+  // Initialize date-field visibility/disabled/required states from the active tab.
+  (function () {
+    var tt = document.querySelector("[name=TripType]");
+    var active = $$("[data-trip-toggle].active")[0];
+    var cur = (tt && tt.value === "RoundTrip") ? "roundtrip" : (active ? active.dataset.trip : "oneway");
+    applyTripFields(cur);
+  })();
 
   /* Date fields: not in the past. Use a local calendar date (not UTC) so the value matches the user. */
   (function () {

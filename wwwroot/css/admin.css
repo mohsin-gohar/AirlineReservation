@@ -14,7 +14,7 @@ body.admin-body{background:var(--warm-pearl)}
 .admin-user{margin:14px;padding:14px;border-radius:var(--r-lg);background:rgba(255,255,255,.05);display:flex;align-items:center;gap:12px}
 .admin-user .avatar-dot{background:rgba(255,255,255,.14)}
 .admin-user b{color:#fff;font-size:.88rem;display:block;line-height:1.2}
-.admin-user small{font-size:.7rem;color:var(--secondary-text);font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.admin-user small{font-size:.7rem;color:rgba(201,214,230,.82);font-weight:700;letter-spacing:.08em;text-transform:uppercase}
 .admin-main{flex:1;min-width:0;display:flex;flex-direction:column}
 .admin-topbar{height:72px;background:rgba(245,243,238,.92);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:var(--s2);padding:0 var(--s4);position:sticky;top:0;z-index:1100}
 .admin-topbar h1{font-size:1.15rem;margin:0}
@@ -84,7 +84,7 @@ body.admin-nav-open{overflow:hidden}
   .admin-sidebar{transition:none}
 }
 /* Phase 12 — improve contrast for admin hint text. */
-.admin-body .hint{color:var(--secondary-text)}
+.admin-body .hint{color:var(--secondary-ink)}
 
 /* ==========================================================================
    ADMIN DASHBOARD KPI SPECIFIC
@@ -98,7 +98,7 @@ body.admin-nav-open{overflow:hidden}
    TABLE STYLES
    ========================================================================== */
 .admin-panel .data-table{border:0;border-radius:0;box-shadow:none;width:100%;margin:0}
-.admin-panel .data-table th{background:var(--deep-ink);color:var(--main-text);padding:var(--s2) var(--s3);font-size:.78rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;border-bottom:1px solid var(--border)}
+.admin-panel .data-table th{background:var(--deep-ink);color:#c9d6e6;padding:var(--s2) var(--s3);font-size:.78rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;border-bottom:1px solid var(--border)}
 .admin-panel .data-table td{padding:var(--s2) var(--s3);border-bottom:1px solid var(--border);color:var(--main-text);font-size:.88rem;line-height:1.5}
 .admin-panel .data-table tbody tr:nth-child(even) td{background:var(--soft-copper)}
 .admin-panel .data-table .action-cell{gap:4px}

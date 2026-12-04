@@ -81,6 +81,22 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
                 SeatClassId = seatClassId
             };
             db.Itineraries.Add(itinerary);
+            // Normalize the round trip into one ItineraryLeg row per direction (sequence 0 = onward,
+            // sequence 1 = return) so status/ticket views can render every leg of the journey.
+            itinerary.Legs.Add(new ItineraryLeg
+            {
+                Itinerary = itinerary,
+                FlightId = flight.FlightId,
+                Sequence = 0,
+                StopoverCity = null
+            });
+            itinerary.Legs.Add(new ItineraryLeg
+            {
+                Itinerary = itinerary,
+                FlightId = returnFlight.FlightId,
+                Sequence = 1,
+                StopoverCity = null
+            });
         }
 
         var booking = new Booking { UserId = userId, FlightId = flight.FlightId, Itinerary = itinerary,

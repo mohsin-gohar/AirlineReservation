@@ -54,5 +54,6 @@ public class AccountController(ApplicationDbContext db, IPasswordHasher<User> ha
         HttpContext.Session.SetString("UserName", $"{user.FirstName} {user.LastName}");
         HttpContext.Session.SetInt32("UserRole", (int)user.Role);
     }
+    [HttpPost, ValidateAntiForgeryToken]
     public IActionResult Logout() { HttpContext.Session.Clear(); return RedirectToAction(nameof(Login)); }
 }
