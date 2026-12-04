@@ -40,3 +40,17 @@ Additional hardening from the code-review follow-up, each with a regression test
 | Issue 6 re-render | Round-trip validation error re-render repopulates the return-flight dropdown and preserves the return date | `PassengerDetails_RoundTripError_RerenderPreservesReturnDropdownAndDate` |
 
 **Final tests:** 62 passed / 0 failed (58 + 4 new). Build 0 warnings / 0 errors.
+
+## Final verification
+
+- **Final commit SHA:** `b0228c4907c8d8e29f62cec93630bf7d306f0109`
+- **Branch:** `phase22-final-fixes` (pushed to `origin/phase22-final-fixes`)
+- **Build:** `dotnet build AirlineReservation.sln --no-restore --nologo` → 0 Warning(s), 0 Error(s)
+- **Tests:** `dotnet test AirlineReservation.sln --nologo` → Passed: 62, Failed: 0, Total: 62
+- **Remote CI:** GitHub Actions run **47305258647** — `success`
+  https://github.com/mohsin-gohar/AirlineReservation/actions/runs/47305258647
+  (previous commit 5e37543 also green: run 47303536700)
+
+### Remaining untested items
+Browser E2E / responsive screenshots, SQL Server clean migration, real payment gateway, real SMTP, FR-07/FR-11
+brief verification, real-device accessibility — see `AUDIT/PHASE_21_REMAINING_BLOCKERS.md`.
