@@ -132,6 +132,9 @@ namespace AirlineReservation.Migrations
                     b.Property<int>("FlightId")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("HoldReleasedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<int?>("ItineraryId")
                         .HasColumnType("int");
 

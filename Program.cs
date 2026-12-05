@@ -8,6 +8,29 @@ builder.Services.AddAirlineAuthentication(builder.Configuration, builder.Environ
 
 var app = builder.Build();
 
+// Forwarded headers are honoured ONLY for explicitly trusted proxies/networks. Trusting
+// arbitrary forwarded headers would let clients spoof their scheme/IP, so the networks must
+// be configured deliberately (e.g. "ForwardedHeaders:KnownProxies" / "KnownNetworks").
+// When unconfigured, forwarded headers are not processed at all.
+var knownProxies = builder.Configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? [];
+var knownNetworks = builder.Configuration.GetSection("ForwardedHeaders:KnownNetworks").Get<string[]>() ?? [];
+if (knownProxies.Length > 0 || knownNetworks.Length > 0)
+{
+    var forwardedOptions = new Microsoft.AspNetCore.Builder.ForwardedHeadersOptions
+    {
+        ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor
+                         | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto
+    };
+    forwardedOptions.ForwardLimit = 1;
+    foreach (var p in knownProxies) forwardedOptions.KnownProxies.Add(System.Net.IPAddress.Parse(p));
+    foreach (var n in knownNetworks)
+    {
+        var parts = n.Split('/');
+        forwardedOptions.KnownNetworks.Add(new Microsoft.AspNetCore.HttpOverrides.IPNetwork(System.Net.IPAddress.Parse(parts[0]), parts.Length > 1 ? int.Parse(parts[1]) : 32));
+    }
+    app.UseForwardedHeaders(forwardedOptions);
+}
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");

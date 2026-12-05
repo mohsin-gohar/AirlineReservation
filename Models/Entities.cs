@@ -107,6 +107,11 @@ public class Booking
     [StringLength(150)] public string? EmergencyContactName { get; set; }
     [StringLength(25)] public string? EmergencyContactPhone { get; set; }
     public DateTime? CheckedInAt { get; set; }
+    /// <summary>
+    /// Durable marker that the hold-expiry worker already released this booking's seats.
+    /// Null = not yet released. Used to make seat release exactly-once across instances.
+    /// </summary>
+    public DateTime? HoldReleasedAt { get; set; }
     public string? PaymentReference { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;

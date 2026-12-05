@@ -28,8 +28,11 @@ public class ApiBookingController(ApplicationDbContext db, ReservationService se
     [HttpPost("{id:int}/confirm")] public async Task<IActionResult> Confirm(int id,[FromQuery] string blockingNumber){var result=await service.ConfirmAsync(Id,blockingNumber);return result.Success?Ok():BadRequest(result.Message);}
     /// <summary>Cancels a booking, restores seats, and calculates a policy refund.</summary>
     [HttpDelete("{id:int}/cancel")] public async Task<IActionResult> Cancel(int id){var result=await service.CancelAsync(Id,id);return result.Success?Ok(new{result.Refund}):NotFound(result.Message);}
-    /// <summary>Returns booking status by booking identifier.</summary>
-    [HttpGet("{id:int}/status")] public async Task<IActionResult> Status(int id)=>Ok(await db.Bookings.Include(x=>x.Flight).Include(x=>x.Passengers).SingleOrDefaultAsync(x=>x.BookingId==id&&x.UserId==Id));
+    /// <summary>Returns booking status by booking identifier (safe projection; no navigation graph).</summary>
+    [HttpGet("{id:int}/status")] public async Task<IActionResult> Status(int id)=>Ok(await db.Bookings.AsNoTracking().Where(x=>x.BookingId==id&&x.UserId==Id)
+        .Select(x=>new { x.BookingId, x.BookingType, x.BookingStatus, x.NumberOfAdults, x.NumberOfChildren, x.NumberOfSeniors, x.SeatClassId, x.TotalPrice, x.DepartureDate, x.ConfirmationNumber, x.BlockingNumber, x.CancellationNumber, x.BookingDate,
+            Flight = new { x.Flight!.FlightId, x.Flight.FlightNumber, x.Flight.DepartureDate, x.Flight.DepartureTime, x.Flight.ArrivalTime },
+            Passengers = x.Passengers.Select(p=>new { p.PassengerId, p.FirstName, p.LastName, p.PassengerType }) }).SingleOrDefaultAsync());
     /// <summary>Reschedules a confirmed booking via the authoritative service (group-aware, atomic).</summary>
     [HttpPut("{id:int}/reschedule")]
     public async Task<IActionResult> Reschedule(int id, [FromQuery] int newFlightId, [FromQuery] int? returnFlightId)

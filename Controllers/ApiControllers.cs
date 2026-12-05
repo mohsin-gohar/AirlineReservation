@@ -40,7 +40,7 @@ public class UserProfileController(ApplicationDbContext db) : ControllerBase
         user.UpdatedAt=DateTime.UtcNow; await db.SaveChangesAsync();
         return Ok(new UserProfileDto(user.UserId,user.Email,user.FirstName,user.LastName,user.Address,user.PhoneNumber,user.SkyMiles,user.Role.ToString(),user.CreatedAt,user.UpdatedAt)); }
     /// <summary>Returns the user's current SkyMiles balance and history.</summary>
-    [HttpGet("skymiles")] public async Task<IActionResult> SkyMiles()=>Ok(new { Balance=(await db.Users.FindAsync(Id))?.SkyMiles, History=await db.SkyMilesTransactions.Where(x=>x.UserId==Id).OrderByDescending(x=>x.Date).ToListAsync() });
+    [HttpGet("skymiles")] public async Task<IActionResult> SkyMiles()=>Ok(new { Balance=(await db.Users.FindAsync(Id))?.SkyMiles, History=await db.SkyMilesTransactions.AsNoTracking().Where(x=>x.UserId==Id).OrderByDescending(x=>x.Date).Select(x=>new SkyMilesTransactionResponse(x.SkyMilesTransactionId,x.MilesChange,x.Reason,x.Date)).ToListAsync() });
     private int Id=>int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 }
 
@@ -48,9 +48,11 @@ public class UserProfileController(ApplicationDbContext db) : ControllerBase
 public class CityController(ApplicationDbContext db) : ControllerBase
 {
     /// <summary>Resolves all matching city names, including qualifiers.</summary>
-    [HttpGet("resolve")] public async Task<IActionResult> Resolve(string name)=>Ok(await db.Cities.Where(x=>x.CityName.Contains(name)).ToListAsync());
+    [HttpGet("resolve")] public async Task<IActionResult> Resolve(string name)=>Ok(await db.Cities.AsNoTracking().Where(x=>x.CityName.Contains(name))
+        .Select(x=>new CityResponse(x.CityId,x.CityName,x.StateOrRegion,x.Country,x.NearestServicedCityId,x.NearestServicedCity!.CityName,x.DistanceToNearestServicedCity)).ToListAsync());
     /// <summary>Returns the nearest serviced city and configured distance.</summary>
-    [HttpGet("{id:int}/nearest-serviced")] public async Task<IActionResult> Nearest(int id)=>Ok(await db.Cities.Include(x=>x.NearestServicedCity).SingleOrDefaultAsync(x=>x.CityId==id));
+    [HttpGet("{id:int}/nearest-serviced")] public async Task<IActionResult> Nearest(int id)=>Ok(await db.Cities.AsNoTracking().Where(x=>x.CityId==id)
+        .Select(x=>new CityResponse(x.CityId,x.CityName,x.StateOrRegion,x.Country,x.NearestServicedCityId,x.NearestServicedCity!.CityName,x.DistanceToNearestServicedCity)).SingleOrDefaultAsync());
 }
 
 [ApiController, Route("api/flights")]

@@ -7,8 +7,12 @@ namespace AirlineReservation.Services;
 /// <summary>
 /// Idempotent reconciliation helper for external payment operations whose provider and ledger
 /// phases did not both complete. It never re-issues a charge/refund: it only inspects the
-/// durable ledger and updates operation state. Operations that cannot be resolved automatically
-/// (no matching ledger row and no provider status API) remain RequiresReconciliation for manual review.
+/// durable ledger and updates operation state.
+///
+/// A ledger row is accepted as the authoritative outcome of an operation only when it matches
+/// the operation on ALL of: idempotency key, BookingId, Amount and TransactionType, and is
+/// Completed. Zero matches leaves the operation in manual review; more than one match is
+/// ambiguous and is never auto-reconciled.
 /// </summary>
 public sealed class PaymentReconciliationService(ApplicationDbContext db)
 {
@@ -17,30 +21,44 @@ public sealed class PaymentReconciliationService(ApplicationDbContext db)
         var op = await db.PaymentOperations.FirstOrDefaultAsync(x => x.OperationKey == operationKey, ct);
         if (op is null) return false;
         if (op.Status == PaymentOperationStatus.Reconciled) return true;
-        if (op.Status == PaymentOperationStatus.LedgerRecorded)
+
+        // Verify the authoritative ledger outcome for this exact operation.
+        var matches = await db.Payments
+            .Where(x => x.IdempotencyKey == operationKey
+                     && x.BookingId == op.BookingId
+                     && x.Amount == op.Amount
+                     && x.TransactionType == op.TransactionType
+                     && x.Status == PaymentStatus.Completed)
+            .ToListAsync(ct);
+
+        if (matches.Count == 1)
         {
             op.Status = PaymentOperationStatus.Reconciled;
             op.ReconciledAt = DateTime.UtcNow;
             op.UpdatedAt = DateTime.UtcNow;
-            op.ReconciliationNote = "Ledger row present; operation reconciled.";
+            op.ReconciliationNote = "Exactly one matching completed ledger row verified (key, booking, amount, type).";
             await db.SaveChangesAsync(ct);
             return true;
         }
-        // RequiresReconciliation or ProviderSucceeded: look for a matching completed ledger row.
-        var hasLedger = await db.Payments.AnyAsync(x => x.IdempotencyKey == operationKey && x.Status == PaymentStatus.Completed, ct);
-        if (hasLedger)
+
+        if (matches.Count > 1)
         {
-            op.Status = PaymentOperationStatus.Reconciled;
-            op.ReconciledAt = DateTime.UtcNow;
-            op.UpdatedAt = DateTime.UtcNow;
-            op.ReconciliationNote = "Matching completed ledger row found; operation reconciled.";
-            await db.SaveChangesAsync(ct);
-            return true;
+            // Ambiguous: never auto-resolve. Keep for manual review.
+            if (op.Status != PaymentOperationStatus.RequiresReconciliation)
+            {
+                op.Status = PaymentOperationStatus.RequiresReconciliation;
+                op.FailureReason = "Multiple matching completed ledger rows found; ambiguous, manual review required.";
+                op.UpdatedAt = DateTime.UtcNow;
+                await db.SaveChangesAsync(ct);
+            }
+            return false;
         }
-        // Cannot resolve without a provider status API or a ledger row: leave for manual review.
+
+        // No authoritative ledger row: cannot resolve without provider status evidence.
         if (op.Status != PaymentOperationStatus.RequiresReconciliation)
         {
             op.Status = PaymentOperationStatus.RequiresReconciliation;
+            op.FailureReason ??= "No matching completed ledger row; reconciliation requires provider evidence.";
             op.UpdatedAt = DateTime.UtcNow;
             await db.SaveChangesAsync(ct);
         }

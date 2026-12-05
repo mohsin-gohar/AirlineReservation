@@ -63,17 +63,31 @@ namespace AirlineReservation.Extensions
                 var paymentProvider = configuration["Payment:Provider"];
                 if (string.IsNullOrWhiteSpace(paymentProvider) || !implementedProviders.Contains(paymentProvider))
                     throw new InvalidOperationException("Payment:Provider must name an implemented real payment provider in Production. No real gateway adapter is configured; sandbox and arbitrary provider strings are not production-ready.");
+                // Production notifications must name a genuinely implemented provider AND carry valid
+                // configuration. An arbitrary non-empty string must not satisfy readiness, and the
+                // logging/preview adapter must never be selected in Production.
                 var notificationProvider = configuration["Notifications:Provider"];
-                if (string.IsNullOrWhiteSpace(notificationProvider) || notificationProvider.Equals("logging", StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException("Notifications:Provider must configure a real notification provider in Production (logging is not production).");
+                if (!string.Equals(notificationProvider, "smtp", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Notifications:Provider must be 'smtp' in Production; the logging/preview adapter is not a production transport.");
+                var smtpHostProd = configuration["Notifications:Smtp:Host"];
+                if (string.IsNullOrWhiteSpace(smtpHostProd))
+                    throw new InvalidOperationException("Notifications:Smtp:Host is required in Production.");
+                var smtpPort = configuration.GetValue<int?>("Notifications:Smtp:Port");
+                if (smtpPort is null || smtpPort is < 1 or > 65535)
+                    throw new InvalidOperationException("Notifications:Smtp:Port must be a valid TCP port (1-65535) in Production.");
+                var sender = configuration["Notifications:Smtp:Sender"];
+                if (string.IsNullOrWhiteSpace(sender) || !System.Net.Mail.MailAddress.TryCreate(sender, out _))
+                    throw new InvalidOperationException("Notifications:Smtp:Sender must be a valid email address in Production.");
+                if (!(configuration.GetValue<bool?>("Notifications:Smtp:EnableSsl") ?? false))
+                    throw new InvalidOperationException("Notifications:Smtp:EnableSsl must be true in Production; implicit TLS is required.");
             }
             // Sandbox gateway is registered only outside Production (Development/Staging demo checkout).
             services.AddSingleton<IPaymentGateway, SandboxPaymentGateway>();
-            // Notification transport: use a real SMTP adapter when configured, otherwise a clearly
-            // identified development preview/log adapter (which never claims a real email was sent).
+            // Notification transport: SMTP only when explicitly configured with a host; otherwise the
+            // clearly identified development preview/log adapter (which never claims a real email was
+            // sent). Production readiness is enforced above, so this fallback is unreachable there.
             var smtpHost = configuration["Notifications:Smtp:Host"];
-            var notificationsProvider = configuration["Notifications:Provider"];
-            if (string.Equals(notificationsProvider, "smtp", StringComparison.OrdinalIgnoreCase) || !string.IsNullOrWhiteSpace(smtpHost))
+            if (!string.IsNullOrWhiteSpace(smtpHost))
                 services.AddScoped<INotificationDelivery, SmtpNotificationDelivery>();
             else
                 services.AddScoped<INotificationDelivery, LoggingNotificationDelivery>();

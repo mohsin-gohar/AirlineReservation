@@ -51,3 +51,11 @@ public record PaymentOperationResponse(
     PaymentTransactionType TransactionType, decimal Amount, PaymentOperationStatus Status,
     string? ProviderTransactionId, string? FailureReason, DateTime CreatedAt, DateTime UpdatedAt,
     DateTime? ReconciledAt, string? ReconciliationNote);
+
+public record CityResponse(
+    int CityId, string CityName, string? StateOrRegion, string? Country,
+    int? NearestServicedCityId, string? NearestServicedCityName,
+    decimal? DistanceToNearestServicedCity);
+
+public record SkyMilesTransactionResponse(
+    int SkyMilesTransactionId, int MilesChange, string? Reason, DateTime Date);
