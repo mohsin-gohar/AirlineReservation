@@ -7,7 +7,7 @@
 ## A. Git
 - Starting branch: `phase23-complete-remediation`, HEAD `e3f1bc8`.
 - Final branch: `phase24-same-day-final-closure`.
-- Final SHA: recorded at commit time.
+- Final SHA: `0cbaff553b6905811289f8f906582ed391b5ca8a`
 - Remote push: see delivery section.
 - `main` not modified, merged or deployed.
 
