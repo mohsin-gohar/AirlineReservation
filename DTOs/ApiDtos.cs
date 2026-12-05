@@ -26,3 +26,28 @@ public record FlightAdminRequest(
     int BusinessSeats,
     decimal TicketPrice,
     FlightStatus FlightStatus);
+
+// Explicit response projections. Admin APIs must never return EF entities or navigation
+// graphs (RowVersion, Schedules→Fares, Booking→Flight/Passengers/Payments, PasswordHash).
+public record FlightResponse(
+    int FlightId, string FlightNumber, int OriginCityId, int DestinationCityId,
+    int? OriginAirportId, int? DestinationAirportId, DateTime DepartureDate,
+    TimeSpan DepartureTime, TimeSpan ArrivalTime, string Duration,
+    int EconomySeats, int BusinessSeats, decimal TicketPrice, FlightStatus FlightStatus);
+
+public record BookingResponse(
+    int BookingId, int UserId, int FlightId, BookingType BookingType, BookingStatus BookingStatus,
+    int NumberOfAdults, int NumberOfChildren, int NumberOfSeniors, int SeatClassId,
+    decimal TotalPrice, DateTime DepartureDate, string? ConfirmationNumber,
+    string? BlockingNumber, string? CancellationNumber, DateTime BookingDate, DateTime? UpdatedAt);
+
+public record PaymentResponse(
+    int PaymentId, int BookingId, decimal Amount, string CreditCardNumberMasked,
+    PaymentTransactionType TransactionType, PaymentStatus Status,
+    string? IdempotencyKey, DateTime TransactionDate);
+
+public record PaymentOperationResponse(
+    int PaymentOperationId, string OperationKey, string CorrelationId, int BookingId,
+    PaymentTransactionType TransactionType, decimal Amount, PaymentOperationStatus Status,
+    string? ProviderTransactionId, string? FailureReason, DateTime CreatedAt, DateTime UpdatedAt,
+    DateTime? ReconciledAt, string? ReconciliationNote);

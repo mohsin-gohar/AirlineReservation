@@ -5,7 +5,7 @@
 dotnet clean AirlineReservation.sln            -> Build succeeded, 0 Warning(s), 0 Error(s)
 dotnet restore AirlineReservation.sln          -> All projects up to date
 dotnet build AirlineReservation.sln --no-restore --nologo -> Build succeeded, 0 Warning(s), 0 Error(s)
-dotnet test  AirlineReservation.sln --no-build --nologo   -> Passed! Failed: 0, Passed: 79, Total: 79
+dotnet test  AirlineReservation.sln --no-build --nologo   -> Passed! Failed: 0, Passed: 86, Total: 86
 ```
 
 ## Test inventory (74)

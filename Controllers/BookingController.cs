@@ -294,7 +294,11 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
                 && returnFlight.FlightStatus == FlightStatus.Scheduled
                 && returnFlight.Departure > DateTime.Now
                 && returnFlight.FlightId != flight.FlightId
-                && returnFlight.Departure > flight.Departure
+                // Must depart after the onward leg actually ARRIVES (overnight-aware Flight.Arrival),
+                // not merely after it departs — identical to ReservationService's authoritative rule.
+                && returnFlight.Departure > flight.Arrival
+                // The selected return flight must fall on the exact requested return date.
+                && (!request.ReturnDate.HasValue || returnFlight.DepartureDate.Date == request.ReturnDate.Value.Date)
                 && returnFlight.OriginCityId == flight.DestinationCityId
                 && returnFlight.DestinationCityId == flight.OriginCityId
                 && FareCalculator.SeatsAvailable(returnFlight, request.SeatClassId, request.PassengerCount);

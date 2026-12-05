@@ -51,6 +51,9 @@ namespace AirlineReservation.Extensions
 
             services.AddScoped<ReservationService>();
             services.AddScoped<FlightSearchService>();
+            // Durable reconciliation of external payment operations whose provider and ledger
+            // phases diverged (provider succeeded but ledger failed, or vice-versa).
+            services.AddScoped<PaymentReconciliationService>();
             // Sandbox payment is NOT a real production provider. In Production, require an
             // IMPLEMENTED real provider; an arbitrary string must NOT satisfy readiness, and the
             // sandbox gateway must never be registered as a production gateway.

@@ -11,15 +11,18 @@ namespace AirlineReservation.Areas.Admin.Controllers;
 public class AdminFlightController(ApplicationDbContext db) : ControllerBase
 {
     /// <summary>Lists flights with schedules and fares.</summary>
-    [HttpGet] public async Task<IActionResult> List()=>Ok(await db.Flights.Include(x=>x.Schedules).ThenInclude(x=>x.Fares).ToListAsync());
+    [HttpGet] public async Task<IActionResult> List()=>Ok(await db.Flights.AsNoTracking()
+        .Select(x=>new FlightResponse(x.FlightId,x.FlightNumber,x.OriginCityId,x.DestinationCityId,x.OriginAirportId,x.DestinationAirportId,x.DepartureDate,x.DepartureTime,x.ArrivalTime,x.Duration,x.EconomySeats,x.BusinessSeats,x.TicketPrice,x.FlightStatus)).ToListAsync());
     /// <summary>Creates a flight from a validated DTO (no mass assignment of navigation props / RowVersion).</summary>
-    [HttpPost] public async Task<IActionResult> Create(FlightAdminRequest r){ if(!ModelState.IsValid)return ValidationProblem(ModelState); var f=Map(r); db.Flights.Add(f); await db.SaveChangesAsync(); return CreatedAtAction(nameof(List),new{id=f.FlightId},f); }
+    [HttpPost] public async Task<IActionResult> Create(FlightAdminRequest r){ if(!ModelState.IsValid)return ValidationProblem(ModelState); var f=Map(r); db.Flights.Add(f); await db.SaveChangesAsync(); return CreatedAtAction(nameof(List),new{id=f.FlightId},Project(f)); }
     /// <summary>Updates a flight from a validated DTO.</summary>
-    [HttpPut("{id:int}")] public async Task<IActionResult> Update(int id,FlightAdminRequest r){ if(!ModelState.IsValid)return ValidationProblem(ModelState); var f=await db.Flights.FindAsync(id); if(f==null)return NotFound(); Apply(f,r); await db.SaveChangesAsync(); return Ok(f); }
+    [HttpPut("{id:int}")] public async Task<IActionResult> Update(int id,FlightAdminRequest r){ if(!ModelState.IsValid)return ValidationProblem(ModelState); var f=await db.Flights.FindAsync(id); if(f==null)return NotFound(); Apply(f,r); await db.SaveChangesAsync(); return Ok(Project(f)); }
     /// <summary>Deletes a flight.</summary>
     [HttpDelete("{id:int}")] public async Task<IActionResult> Delete(int id){ var f=await db.Flights.FindAsync(id); if(f==null)return NotFound(); db.Remove(f); await db.SaveChangesAsync(); return NoContent(); }
     /// <summary>Manually adjusts available seats; rejects negative inventory.</summary>
-    [HttpPut("{id:int}/seats")] public async Task<IActionResult> Seats(int id,SeatAdjustmentRequest r){ if(r.EconomySeats<0||r.BusinessSeats<0)return BadRequest("Seat counts cannot be negative."); var f=await db.Flights.FindAsync(id); if(f==null)return NotFound(); f.EconomySeats=r.EconomySeats; f.BusinessSeats=r.BusinessSeats; await db.SaveChangesAsync(); return Ok(f); }
+    [HttpPut("{id:int}/seats")] public async Task<IActionResult> Seats(int id,SeatAdjustmentRequest r){ if(r.EconomySeats<0||r.BusinessSeats<0)return BadRequest("Seat counts cannot be negative."); var f=await db.Flights.FindAsync(id); if(f==null)return NotFound(); f.EconomySeats=r.EconomySeats; f.BusinessSeats=r.BusinessSeats; await db.SaveChangesAsync(); return Ok(Project(f)); }
+
+    private static FlightResponse Project(Flight f)=>new(f.FlightId,f.FlightNumber,f.OriginCityId,f.DestinationCityId,f.OriginAirportId,f.DestinationAirportId,f.DepartureDate,f.DepartureTime,f.ArrivalTime,f.Duration,f.EconomySeats,f.BusinessSeats,f.TicketPrice,f.FlightStatus);
 
     private static Flight Map(FlightAdminRequest r){ var f=new Flight(); Apply(f,r); return f; }
     private static void Apply(Flight f, FlightAdminRequest r)
@@ -34,9 +37,13 @@ public class AdminFlightController(ApplicationDbContext db) : ControllerBase
 public class AdminBookingController(ApplicationDbContext db, ReservationService reservations) : ControllerBase
 {
     /// <summary>Lists bookings with optional status filtering.</summary>
-    [HttpGet] public async Task<IActionResult> List(BookingStatus? status)=>Ok(await db.Bookings.Include(x=>x.Flight).Where(x=>status==null||x.BookingStatus==status).ToListAsync());
+    [HttpGet] public async Task<IActionResult> List(BookingStatus? status)=>Ok(await db.Bookings.AsNoTracking().Where(x=>status==null||x.BookingStatus==status)
+        .Select(x=>new BookingResponse(x.BookingId,x.UserId,x.FlightId,x.BookingType,x.BookingStatus,x.NumberOfAdults,x.NumberOfChildren,x.NumberOfSeniors,x.SeatClassId,x.TotalPrice,x.DepartureDate,x.ConfirmationNumber,x.BlockingNumber,x.CancellationNumber,x.BookingDate,x.UpdatedAt)).ToListAsync());
     /// <summary>Returns full booking details.</summary>
-    [HttpGet("{id:int}")] public async Task<IActionResult> Get(int id)=>Ok(await db.Bookings.Include(x=>x.Passengers).Include(x=>x.Payments).SingleOrDefaultAsync(x=>x.BookingId==id));
+    [HttpGet("{id:int}")] public async Task<IActionResult> Get(int id)=>Ok(await db.Bookings.AsNoTracking().Where(x=>x.BookingId==id)
+        .Select(x=>new { Booking = new BookingResponse(x.BookingId,x.UserId,x.FlightId,x.BookingType,x.BookingStatus,x.NumberOfAdults,x.NumberOfChildren,x.NumberOfSeniors,x.SeatClassId,x.TotalPrice,x.DepartureDate,x.ConfirmationNumber,x.BlockingNumber,x.CancellationNumber,x.BookingDate,x.UpdatedAt),
+            Passengers = x.Passengers.Select(p=>new { p.PassengerId, p.FirstName, p.LastName, p.PassengerType }),
+            Payments = x.Payments.Select(p=>new PaymentResponse(p.PaymentId,p.BookingId,p.Amount,p.CreditCardNumberMasked,p.TransactionType,p.Status,p.IdempotencyKey,p.TransactionDate)) }).SingleOrDefaultAsync());
     /// <summary>Overrides the status of a booking via the authoritative, itinerary-aware service.</summary>
     [HttpPut("{id:int}/override-status")]
     public async Task<IActionResult> Override(int id, OverrideStatusRequest request)
@@ -46,7 +53,29 @@ public class AdminBookingController(ApplicationDbContext db, ReservationService 
         var actor = $"api-admin#{User.Identity?.Name ?? "unknown"}";
         var result = await reservations.OverrideStatusAsync(id, request.Status, actor);
         if (!result.Success) return BadRequest(result.Message);
-        return Ok(await db.Bookings.Include(x => x.Flight).SingleAsync(x => x.BookingId == id));
+        return Ok(await db.Bookings.AsNoTracking().Where(x=>x.BookingId==id)
+            .Select(x=>new BookingResponse(x.BookingId,x.UserId,x.FlightId,x.BookingType,x.BookingStatus,x.NumberOfAdults,x.NumberOfChildren,x.NumberOfSeniors,x.SeatClassId,x.TotalPrice,x.DepartureDate,x.ConfirmationNumber,x.BlockingNumber,x.CancellationNumber,x.BookingDate,x.UpdatedAt)).SingleAsync());
+    }
+}
+
+/// <summary>Admin-only visibility and manual resolution of unreconciled external payment operations.</summary>
+[ApiController, Area("Admin"), Authorize(Policy="Admin"), Route("api/admin/payment-operations")]
+public class AdminPaymentOperationController(PaymentReconciliationService reconciliation) : ControllerBase
+{
+    /// <summary>Lists payment operations awaiting reconciliation (provider/ledger divergence).</summary>
+    [HttpGet("pending-reconciliation")]
+    public async Task<IActionResult> Pending()
+    {
+        var ops = await reconciliation.ListPendingReconciliationAsync();
+        return Ok(ops.Select(x=>new PaymentOperationResponse(x.PaymentOperationId,x.OperationKey,x.CorrelationId,x.BookingId,x.TransactionType,x.Amount,x.Status,x.ProviderTransactionId,x.FailureReason,x.CreatedAt,x.UpdatedAt,x.ReconciledAt,x.ReconciliationNote)).ToList());
+    }
+    /// <summary>Attempts an idempotent reconciliation of a single operation. Never re-issues a charge.</summary>
+    [HttpPost("{operationKey}/reconcile")]
+    public async Task<IActionResult> Reconcile(string operationKey)
+    {
+        var resolved = await reconciliation.ReconcileAsync(operationKey);
+        if (!resolved) return Ok(new { operationKey, resolved = false, message = "Operation could not be resolved automatically; manual review required." });
+        return Ok(new { operationKey, resolved = true });
     }
 }
 
@@ -81,7 +110,8 @@ public class AdminReportsController(ApplicationDbContext db) : ControllerBase
         return Ok(new { grossCharges, refunds, netRevenue = grossCharges - refunds });
     }
     /// <summary>Returns flights with available seats.</summary>
-    [HttpGet("vacant-seats")] public async Task<IActionResult> VacantSeats()=>Ok(await db.Flights.Where(x=>x.EconomySeats>0||x.BusinessSeats>0).ToListAsync());
+    [HttpGet("vacant-seats")] public async Task<IActionResult> VacantSeats()=>Ok(await db.Flights.AsNoTracking().Where(x=>x.EconomySeats>0||x.BusinessSeats>0)
+        .Select(x=>new FlightResponse(x.FlightId,x.FlightNumber,x.OriginCityId,x.DestinationCityId,x.OriginAirportId,x.DestinationAirportId,x.DepartureDate,x.DepartureTime,x.ArrivalTime,x.Duration,x.EconomySeats,x.BusinessSeats,x.TicketPrice,x.FlightStatus)).ToListAsync());
     /// <summary>Returns users ranked by SkyMiles.</summary>
     [HttpGet("frequent-travelers")] public async Task<IActionResult> Frequent()=>Ok(await db.Users.OrderByDescending(x=>x.SkyMiles).Take(20).Select(x=>new { x.UserId, x.Email, x.FirstName, x.LastName, x.SkyMiles }).ToListAsync());
     /// <summary>Returns cancellation totals.</summary>
