@@ -84,8 +84,20 @@ public class PaymentController(ApplicationDbContext db, IPaymentGateway payments
         if (r.Amount > outstanding) return BadRequest($"Amount exceeds the outstanding balance of {outstanding}.");
         if (r.Amount < outstanding) return BadRequest($"Amount is less than the outstanding balance of {outstanding}.");
         await using var tx = await db.Database.BeginTransactionAsync();
+        PaymentOperation? operation = null;
         try
         {
+            // Durable external-payment operation record (Pending). Tracks the provider and ledger
+            // phases independently so an incomplete operation can be reconciled.
+            var correlationId = Guid.NewGuid().ToString("N");
+            operation = new PaymentOperation
+            {
+                OperationKey = scopedKey, CorrelationId = correlationId, BookingId = r.BookingId,
+                TransactionType = PaymentTransactionType.Charge, Amount = r.Amount,
+                Status = PaymentOperationStatus.Pending
+            };
+            db.PaymentOperations.Add(operation);
+            await db.SaveChangesAsync();
             // Re-check inside the transaction to reduce duplicate concurrent charges; DB unique index is the backstop.
             var inFlight = await db.Payments.FirstOrDefaultAsync(x => x.IdempotencyKey == scopedKey);
             if (inFlight is not null)
@@ -96,9 +108,24 @@ public class PaymentController(ApplicationDbContext db, IPaymentGateway payments
                 return Ok();
             }
             var result = await payments.ChargeAsync(new PaymentRequest(r.Amount, scopedKey, "****", PaymentTransactionType.Charge));
-            if (!result.Success) { await tx.RollbackAsync(); return BadRequest(result.FailureReason); }
+            if (!result.Success)
+            {
+                operation.Status = PaymentOperationStatus.Failed;
+                operation.FailureReason = result.FailureReason;
+                operation.UpdatedAt = DateTime.UtcNow;
+                await db.SaveChangesAsync();
+                await tx.RollbackAsync();
+                return BadRequest(result.FailureReason);
+            }
+            operation.Status = PaymentOperationStatus.ProviderSucceeded;
+            operation.ProviderTransactionId = result.GatewayTransactionId;
+            operation.UpdatedAt = DateTime.UtcNow;
+            await db.SaveChangesAsync();
             db.Payments.Add(new Payment { BookingId = r.BookingId, Amount = r.Amount, CreditCardNumberMasked = "****", TransactionType = PaymentTransactionType.Charge, Status = PaymentStatus.Completed,
                 IdempotencyKey = scopedKey, GatewayTransactionId = result.GatewayTransactionId, FailureReason = result.FailureReason });
+            await db.SaveChangesAsync();
+            operation.Status = PaymentOperationStatus.LedgerRecorded;
+            operation.UpdatedAt = DateTime.UtcNow;
             await db.SaveChangesAsync();
             await tx.CommitAsync();
             return Ok();
@@ -113,10 +140,26 @@ public class PaymentController(ApplicationDbContext db, IPaymentGateway payments
             {
                 if (existing.Amount != r.Amount || existing.TransactionType != PaymentTransactionType.Charge)
                     return Conflict("Idempotency key reused with different payment details.");
+                // Ledger was recorded by the winning request — mark this operation reconciled.
+                if (operation is not null)
+                {
+                    operation.Status = PaymentOperationStatus.Reconciled;
+                    operation.ReconciliationNote = "Ledger row recorded by a concurrent request with the same idempotency key.";
+                    operation.UpdatedAt = DateTime.UtcNow;
+                    await db.SaveChangesAsync();
+                }
                 return Ok();
             }
             // The ledger row could NOT be saved and it is NOT an idempotency race: this is an
-            // unrelated database failure, so surface a 500 (never a false success or a misleading 409).
+            // unrelated database failure. If the provider already succeeded, the operation requires
+            // reconciliation rather than a silent retry.
+            if (operation is not null)
+            {
+                operation.Status = PaymentOperationStatus.RequiresReconciliation;
+                operation.FailureReason = "Ledger save failed after provider charge; reconciliation required.";
+                operation.UpdatedAt = DateTime.UtcNow;
+                await db.SaveChangesAsync();
+            }
             return StatusCode(500, "A database error occurred while recording the payment. Please retry; the charge may require reconciliation.");
         }
     }
@@ -143,8 +186,18 @@ public class PaymentController(ApplicationDbContext db, IPaymentGateway payments
         var net = Math.Max(0m, charges - refunded);
         if (r.Amount > net) return BadRequest("Refund amount exceeds net completed charges."); // cannot refund more than charged; not based on client claims
         await using var tx = await db.Database.BeginTransactionAsync();
+        PaymentOperation? operation = null;
         try
         {
+            var correlationId = Guid.NewGuid().ToString("N");
+            operation = new PaymentOperation
+            {
+                OperationKey = scopedKey, CorrelationId = correlationId, BookingId = r.BookingId,
+                TransactionType = PaymentTransactionType.Refund, Amount = r.Amount,
+                Status = PaymentOperationStatus.Pending
+            };
+            db.PaymentOperations.Add(operation);
+            await db.SaveChangesAsync();
             var inFlight = await db.Payments.FirstOrDefaultAsync(x => x.IdempotencyKey == scopedKey);
             if (inFlight is not null)
             {
@@ -154,9 +207,24 @@ public class PaymentController(ApplicationDbContext db, IPaymentGateway payments
                 return Ok();
             }
             var result = await payments.RefundAsync(new PaymentRequest(r.Amount, scopedKey, "****", PaymentTransactionType.Refund));
-            if (!result.Success) { await tx.RollbackAsync(); return BadRequest(result.FailureReason); }
+            if (!result.Success)
+            {
+                operation.Status = PaymentOperationStatus.Failed;
+                operation.FailureReason = result.FailureReason;
+                operation.UpdatedAt = DateTime.UtcNow;
+                await db.SaveChangesAsync();
+                await tx.RollbackAsync();
+                return BadRequest(result.FailureReason);
+            }
+            operation.Status = PaymentOperationStatus.ProviderSucceeded;
+            operation.ProviderTransactionId = result.GatewayTransactionId;
+            operation.UpdatedAt = DateTime.UtcNow;
+            await db.SaveChangesAsync();
             db.Payments.Add(new Payment { BookingId = r.BookingId, Amount = r.Amount, CreditCardNumberMasked = "****", TransactionType = PaymentTransactionType.Refund, Status = PaymentStatus.Completed,
                 IdempotencyKey = scopedKey, GatewayTransactionId = result.GatewayTransactionId, FailureReason = result.FailureReason });
+            await db.SaveChangesAsync();
+            operation.Status = PaymentOperationStatus.LedgerRecorded;
+            operation.UpdatedAt = DateTime.UtcNow;
             await db.SaveChangesAsync();
             await tx.CommitAsync();
             return Ok();
@@ -171,7 +239,21 @@ public class PaymentController(ApplicationDbContext db, IPaymentGateway payments
             {
                 if (existing.Amount != r.Amount || existing.TransactionType != PaymentTransactionType.Refund)
                     return Conflict("Idempotency key reused with different refund details.");
+                if (operation is not null)
+                {
+                    operation.Status = PaymentOperationStatus.Reconciled;
+                    operation.ReconciliationNote = "Ledger row recorded by a concurrent request with the same idempotency key.";
+                    operation.UpdatedAt = DateTime.UtcNow;
+                    await db.SaveChangesAsync();
+                }
                 return Ok();
+            }
+            if (operation is not null)
+            {
+                operation.Status = PaymentOperationStatus.RequiresReconciliation;
+                operation.FailureReason = "Ledger save failed after provider refund; reconciliation required.";
+                operation.UpdatedAt = DateTime.UtcNow;
+                await db.SaveChangesAsync();
             }
             return StatusCode(500, "A database error occurred while recording the refund. Please retry; the refund may require reconciliation.");
         }

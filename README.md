@@ -58,7 +58,7 @@ AUDIT/              Phase reports, requirement matrix, evidence
 ```powershell
 dotnet test AirlineReservation.sln --nologo
 ```
-74 automated tests cover booking, cancellation/refund (including round-trip partial/zero policies), SkyMiles 
+79 automated tests cover booking, cancellation/refund (including round-trip partial/zero policies), SkyMiles 
 proportionality, connecting multi-leg booking (reserve/cancel/min-connection), atomic round-trip rescheduling (including 
 ItineraryLeg synchronization), ledger-based revenue, search date boundaries, stopover names, serviced-city detection, 
 duplicate city names, overnight/midnight-crossing arrivals, homepage ID search, payment masking, registration, 

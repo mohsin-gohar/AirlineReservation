@@ -19,6 +19,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<Itinerary> Itineraries => Set<Itinerary>();
     public DbSet<ItineraryLeg> ItineraryLegs => Set<ItineraryLeg>();
     public DbSet<LifecycleOperation> LifecycleOperations => Set<LifecycleOperation>();
+    public DbSet<PaymentOperation> PaymentOperations => Set<PaymentOperation>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<SkyMilesTransaction> SkyMilesTransactions => Set<SkyMilesTransaction>();
@@ -68,6 +69,15 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             .HasIndex(x => x.OperationKey).IsUnique();
         modelBuilder.Entity<LifecycleOperation>()
             .HasIndex(x => new { x.BookingId, x.OperationType });
+        // Durable external-payment operation records: unique operation key for idempotency,
+        // correlation id for tracing, index on (BookingId, Status) for reconciliation lookups.
+        modelBuilder.Entity<PaymentOperation>()
+            .HasIndex(x => x.OperationKey).IsUnique();
+        modelBuilder.Entity<PaymentOperation>()
+            .HasIndex(x => x.CorrelationId);
+        modelBuilder.Entity<PaymentOperation>()
+            .HasIndex(x => new { x.BookingId, x.Status });
+        modelBuilder.Entity<PaymentOperation>().Property(x => x.Amount).HasPrecision(18, 2);
         modelBuilder.Entity<Payment>().HasOne(x => x.Booking).WithMany(x => x.Payments).HasForeignKey(x => x.BookingId).OnDelete(DeleteBehavior.Cascade);
         // Phase 7 — durable idempotency: a key can only ever be recorded once, even across processes.
         modelBuilder.Entity<Payment>().HasIndex(x => x.IdempotencyKey).IsUnique().HasFilter("[IdempotencyKey] IS NOT NULL");
