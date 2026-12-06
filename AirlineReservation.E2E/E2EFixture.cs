@@ -62,7 +62,7 @@ public sealed class E2EFixture : IAsyncLifetime
 
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
         var live = false;
-        for (var i = 0; i < 120 && !live; i++)
+        for (var i = 0; i < 180 && !live; i++)
         {
             try { live = (await http.GetAsync(BaseUrl + "/health/live")).IsSuccessStatusCode; }
             catch { /* not up yet */ }
@@ -70,7 +70,7 @@ public sealed class E2EFixture : IAsyncLifetime
         }
         if (!live) throw new TimeoutException($"Application did not become live at {BaseUrl}.");
         // DbInitializer seeds and refreshes demo flights just after startup.
-        await Task.Delay(2500);
+        await Task.Delay(4000);
 
         _playwright = await Playwright.CreateAsync();
         // E2E_BROWSER selects chromium (default), firefox or webkit without duplicating tests.
