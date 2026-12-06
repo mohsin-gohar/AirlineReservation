@@ -63,8 +63,18 @@ public class FlightSearchController(ApplicationDbContext db, FlightSearchService
     [HttpPost("search"), EnableRateLimiting("public-lookup")]
     public async Task<IActionResult> Search(FlightSearchRequest request)
     {
+        // Same rules as the MVC search so both interfaces accept/reject the same requests.
         if (request.DepartureDate.Date < DateTime.Today) return BadRequest("Departure date cannot be in the past.");
+        if (request.DepartureDate.Date > DateTime.Today.AddDays(FlightSearchService.MaxSearchHorizonDays)) return BadRequest($"Departure date cannot be further than {FlightSearchService.MaxSearchHorizonDays} days ahead.");
         if (request.ReturnDate.HasValue && request.ReturnDate.Value.Date < request.DepartureDate.Date) return BadRequest("Return date cannot precede departure date.");
+        if (request.Adults < 1 || request.Adults > 99) return BadRequest("Adults must be between 1 and 99.");
+        if (request.Children is < 0 or > 99) return BadRequest("Children must be between 0 and 99.");
+        if (request.Seniors is < 0 or > 99) return BadRequest("Seniors must be between 0 and 99.");
+        if (request.Adults + request.Children + request.Seniors > 99) return BadRequest("Total travelers cannot exceed 99.");
+        if (!string.IsNullOrWhiteSpace(request.SeatClass)
+            && !request.SeatClass.Equals("Economy", StringComparison.OrdinalIgnoreCase)
+            && !request.SeatClass.Equals("Business", StringComparison.OrdinalIgnoreCase))
+            return BadRequest("Unknown seat class; use Economy or Business.");
         // City identity: a stable CityId is authoritative. Legacy text names remain supported but an
         // ambiguous duplicate name is rejected instead of silently selecting the first database row.
         int originId, destinationId;
@@ -84,6 +94,7 @@ public class FlightSearchController(ApplicationDbContext db, FlightSearchService
             if (destinationMatches.Count > 1) return BadRequest("Ambiguous destination city name; specify DestinationCityId.");
             destinationId = destinationMatches[0].CityId;
         }
+        if (originId == destinationId) return BadRequest("Origin and destination must differ.");
         var seatClassId = request.SeatClass.Equals("Business", StringComparison.OrdinalIgnoreCase) ? 2 : 1;
         var travelers = request.Adults + request.Children + request.Seniors;
         var itineraries = await search.SearchAsync(originId, destinationId, request.DepartureDate, request.ReturnDate, seatClassId, travelers, request.Adults, request.Children, request.Seniors);

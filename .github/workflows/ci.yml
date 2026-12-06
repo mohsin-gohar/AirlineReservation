@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, submission/**, phase*]
+    branches: [main, submission/**, phase*, fix/**]
   pull_request:
 
 jobs:
@@ -15,8 +15,29 @@ jobs:
           dotnet-version: 8.0.x
       - name: Restore
         run: dotnet restore AirlineReservation.sln
-      - name: Build
+      - name: Build (warnings are errors)
         run: dotnet build AirlineReservation.sln --no-restore --nologo
-      - name: Test
-        run: dotnet test AirlineReservation.sln --no-build --nologo
-      # Warnings are errors (TreatWarningsAsErrors=true). SQL Server + E2E are separate; not claimed here.
+      - name: Dependency vulnerability scan
+        run: dotnet list AirlineReservation.sln package --vulnerable --include-transitive
+      - name: Unit tests (TRX artifact)
+        run: >
+          dotnet test AirlineReservation.sln --no-build --nologo
+          --logger "trx;LogFileName=test-results.trx"
+          --results-directory TestResults
+      - name: Publish build artifact
+        run: dotnet publish AirlineReservation.csproj --no-build -c Debug -o publish
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: TestResults
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: published-app
+          path: publish
+      # NOT configured here (would be fake otherwise):
+      # - SQL Server integration tests: requires a SQL Server service + SQLSERVER_CONNECTION secret.
+      # - Playwright browser tests: no Playwright project exists in this repository.
+      # - axe accessibility stage: no automated axe runner is committed.

@@ -19,8 +19,26 @@ public class AdminFlightController(ApplicationDbContext db) : ControllerBase
     [HttpPut("{id:int}")] public async Task<IActionResult> Update(int id,FlightAdminRequest r){ if(!ModelState.IsValid)return ValidationProblem(ModelState); var f=await db.Flights.FindAsync(id); if(f==null)return NotFound(); Apply(f,r); await db.SaveChangesAsync(); return Ok(Project(f)); }
     /// <summary>Deletes a flight.</summary>
     [HttpDelete("{id:int}")] public async Task<IActionResult> Delete(int id){ var f=await db.Flights.FindAsync(id); if(f==null)return NotFound(); db.Remove(f); await db.SaveChangesAsync(); return NoContent(); }
-    /// <summary>Manually adjusts available seats; rejects negative inventory.</summary>
-    [HttpPut("{id:int}/seats")] public async Task<IActionResult> Seats(int id,SeatAdjustmentRequest r){ if(r.EconomySeats<0||r.BusinessSeats<0)return BadRequest("Seat counts cannot be negative."); var f=await db.Flights.FindAsync(id); if(f==null)return NotFound(); f.EconomySeats=r.EconomySeats; f.BusinessSeats=r.BusinessSeats; await db.SaveChangesAsync(); return Ok(Project(f)); }
+    /// <summary>Manually adjusts available seats; rejects negative inventory or availability beyond implied capacity.</summary>
+    [HttpPut("{id:int}/seats")] public async Task<IActionResult> Seats(int id,SeatAdjustmentRequest r){
+        if(r.EconomySeats<0||r.BusinessSeats<0)return BadRequest("Seat counts cannot be negative.");
+        var f=await db.Flights.FindAsync(id); if(f==null)return NotFound();
+        // Capacity is implied by current availability plus seats held by ACTIVE bookings
+        // (confirmed and blocked holds, in the cabin actually booked). Availability may be
+        // released but never inflated past that capacity.
+        var booked = await db.Bookings.Where(b=>b.FlightId==id && b.BookingStatus==BookingStatus.Active)
+            .GroupBy(b=>b.SeatClassId)
+            .Select(g=>new { SeatClassId=g.Key, Seats=g.Sum(b=>b.NumberOfAdults+b.NumberOfChildren+b.NumberOfSeniors) })
+            .ToListAsync();
+        var bookedEco = booked.Where(x=>x.SeatClassId!=FareCalculator.BusinessSeatClassId).Sum(x=>x.Seats);
+        var bookedBiz = booked.Where(x=>x.SeatClassId==FareCalculator.BusinessSeatClassId).Sum(x=>x.Seats);
+        if(r.EconomySeats > f.EconomySeats + bookedEco) return BadRequest($"Economy availability cannot exceed capacity ({f.EconomySeats + bookedEco}).");
+        if(r.BusinessSeats > f.BusinessSeats + bookedBiz) return BadRequest($"Business availability cannot exceed capacity ({f.BusinessSeats + bookedBiz}).");
+        f.EconomySeats=r.EconomySeats; f.BusinessSeats=r.BusinessSeats;
+        try { await db.SaveChangesAsync(); }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException) { return Conflict("The flight inventory changed concurrently. Reload and retry."); }
+        return Ok(Project(f));
+    }
 
     private static FlightResponse Project(Flight f)=>new(f.FlightId,f.FlightNumber,f.OriginCityId,f.DestinationCityId,f.OriginAirportId,f.DestinationAirportId,f.DepartureDate,f.DepartureTime,f.ArrivalTime,f.Duration,f.EconomySeats,f.BusinessSeats,f.TicketPrice,f.FlightStatus);
 
