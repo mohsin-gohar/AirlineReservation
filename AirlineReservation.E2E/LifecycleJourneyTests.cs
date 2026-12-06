@@ -25,14 +25,14 @@ public class LifecycleJourneyTests(E2EFixture app)
         if (!modalState.Contains("\"okVisible\":true"))
             throw new Xunit.Sdk.XunitException("Confirmation modal did not open: " + modalState);
         await page.Locator("#confirmOk").ClickAsync();
-        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await page.WaitForLoadStateAsync(LoadState.DOMContentLoaded);
 
         // Admin reinstates the cancelled journey through the real admin override form.
         await page.GotoAsync(app.BaseUrl + "/Admin/Bookings");
         var row = page.Locator("tr", new() { HasTextString = reference }).First;
         await row.Locator("select[name=newStatus]").SelectOptionAsync("Active");
         await row.Locator("button[type=submit]").ClickAsync();
-        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await page.WaitForLoadStateAsync(LoadState.DOMContentLoaded);
 
         var reinstated = page.Locator("tr", new() { HasTextString = reference }).First;
         await Assertions.Expect(reinstated).ToContainTextAsync("Active");
@@ -63,7 +63,7 @@ public class LifecycleJourneyTests(E2EFixture app)
         await app.BookFirstResultAsync(page);
         await page.GotoAsync(app.BaseUrl + "/Booking/MyBookings");
         await page.Locator("a", new() { HasTextString = "Reschedule" }).First.ClickAsync();
-        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await page.WaitForLoadStateAsync(LoadState.DOMContentLoaded);
         // Either the alternative-flight form or the documented empty state - never a broken page.
         await Assertions.Expect(page.Locator("main")).ToBeVisibleAsync();
         await Assertions.Expect(page).Not.ToHaveTitleAsync("Page not found");

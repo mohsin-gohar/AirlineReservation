@@ -35,23 +35,23 @@ public class PublicJourneyTests(E2EFixture app)
         await page.FillAsync("#Email", email);
         await page.FillAsync("#Password", "Str0ngPass!23");
         await page.Locator("main form button[type=submit]").ClickAsync();
-        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await page.WaitForLoadStateAsync(LoadState.DOMContentLoaded);
         // Registration auto-signs-in; verify before testing logout/login.
         await Assertions.Expect(page).ToHaveURLAsync(app.BaseUrl + "/");
         await Assertions.Expect(page.Locator("form[action*='Logout'] button")).ToBeVisibleAsync();
 
         await page.Locator("form[action*='Logout'] button").ClickAsync();
-        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await page.WaitForLoadStateAsync(LoadState.DOMContentLoaded);
         await page.GotoAsync(app.BaseUrl + "/Account/Login");
         await page.FillAsync("#email", email);
         await page.FillAsync("#password", "Str0ngPass!23");
         await page.Locator("main form button[type=submit]").ClickAsync();
         await page.WaitForURLAsync(new System.Text.RegularExpressions.Regex("^(?!.*/Account/Login).*$"));
-        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await page.WaitForLoadStateAsync(LoadState.DOMContentLoaded);
         await Assertions.Expect(page.Locator("form[action*='Logout'] button")).ToBeVisibleAsync();
 
         await page.Locator("form[action*='Logout'] button").ClickAsync();
-        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await page.WaitForLoadStateAsync(LoadState.DOMContentLoaded);
         await Assertions.Expect(page.Locator("a", new() { HasTextString = "Sign in" }).First).ToBeVisibleAsync();
     }, nameof(Registration_Login_Logout));
 
@@ -62,7 +62,7 @@ public class PublicJourneyTests(E2EFixture app)
         await page.FillAsync("#OriginText", "New York");
         await page.FillAsync("#DestinationText", "New York");
         await page.Locator("form[action*='Results'] button[type=submit]").ClickAsync();
-        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await page.WaitForLoadStateAsync(LoadState.DOMContentLoaded);
         await Assertions.Expect(page.GetByText("Origin and destination must differ.")).ToBeVisibleAsync();
     }, nameof(SearchValidation_IdenticalOriginAndDestination_ShowsError));
 

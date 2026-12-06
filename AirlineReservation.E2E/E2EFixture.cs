@@ -154,7 +154,7 @@ public sealed class E2EFixture : IAsyncLifetime
         // Wait for the redirect itself; NetworkIdle can resolve before the POST navigation starts
         // (observed as a cancelled login POST on WebKit).
         await page.WaitForURLAsync(new System.Text.RegularExpressions.Regex("^(?!.*/Account/Login).*$"));
-        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await page.WaitForLoadStateAsync(LoadState.DOMContentLoaded);
     }
 }
 

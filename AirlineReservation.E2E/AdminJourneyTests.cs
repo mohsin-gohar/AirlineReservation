@@ -36,7 +36,7 @@ public class AdminJourneyTests(E2EFixture app)
         await page.FillAsync("#FlightNumber", "AR-E2E-INVALID");
         await page.FillAsync("#TicketPrice", "0");
         await page.ClickAsync("form button:has-text('Save flight')");
-        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await page.WaitForLoadStateAsync(LoadState.DOMContentLoaded);
         await Assertions.Expect(page.Locator(".text-danger, .validation-summary-errors").First).ToBeVisibleAsync();
         await Assertions.Expect(page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/Admin/Flights/Create"));
     }, nameof(AdminFlight_InvalidInput_ShowsValidation));

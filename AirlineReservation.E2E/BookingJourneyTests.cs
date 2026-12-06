@@ -12,7 +12,7 @@ public class BookingJourneyTests(E2EFixture app)
     private static async Task ContinueToReviewAsync(IPage page)
     {
         await page.ClickAsync("button:has-text('Continue to review')");
-        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await page.WaitForLoadStateAsync(LoadState.DOMContentLoaded);
         if (page.Url.Contains("/Booking/Passenger"))
         {
             var errors = await page.Locator(".validation-summary-errors, .field-validation-error, .text-danger").AllInnerTextsAsync();
@@ -69,7 +69,7 @@ public class BookingJourneyTests(E2EFixture app)
         await page.WaitForURLAsync("**/Booking/Create**");
         // Leave required names empty and submit.
         await page.ClickAsync("button:has-text('Continue to review')");
-        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        await page.WaitForLoadStateAsync(LoadState.DOMContentLoaded);
         await Assertions.Expect(page.Locator(".validation-summary-errors, .text-danger").First).ToBeVisibleAsync();
         await Assertions.Expect(page).ToHaveURLAsync(new Regex("/Booking/Create"));
     }, nameof(PassengerDetails_InvalidPassenger_ReturnsFormWithErrors));
