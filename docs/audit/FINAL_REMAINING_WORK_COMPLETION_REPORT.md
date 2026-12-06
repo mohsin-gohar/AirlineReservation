@@ -12,7 +12,7 @@
 
 ## 2. Final branch and SHA
 - Branch: `fix/remaining-production-completion`
-- Final SHA: `79bc0d7ef78635c0a7c8e9325976495822dd37ef` (this report was committed with the implementation). `main` was never modified.
+- Final implementation SHA: `42a7000bd4c65f6a449e2f3530e69f88a2e867e0`. A later documentation-only commit may update this report; `git log -1` on `fix/remaining-production-completion` is authoritative. `main` was never modified.
 
 ## 3–4. Files modified / created
 See `docs/audit/FILE_AUDIT_LEDGER.md` for the complete file-level list with purpose, findings and fixes.
