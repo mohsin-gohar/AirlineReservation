@@ -77,6 +77,10 @@ jobs:
 
   e2e:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -86,20 +90,23 @@ jobs:
         run: |
           dotnet restore AirlineReservation.sln
           dotnet build AirlineReservation.sln --no-restore --nologo
-      - name: Install Playwright Chromium
-        run: pwsh AirlineReservation.E2E/bin/Debug/net8.0/playwright.ps1 install --with-deps chromium
-      - name: Playwright E2E (Chromium)
+      - name: Install Playwright ${{ matrix.browser }}
+        run: pwsh AirlineReservation.E2E/bin/Debug/net8.0/playwright.ps1 install --with-deps ${{ matrix.browser }}
+      - name: Playwright E2E (${{ matrix.browser }})
+        env:
+          E2E_BROWSER: ${{ matrix.browser }}
         run: >
           dotnet test AirlineReservation.E2E/AirlineReservation.E2E.csproj --no-build --nologo
-          --logger "trx;LogFileName=e2e.trx" --results-directory TestResults
+          --logger "trx;LogFileName=e2e-${{ matrix.browser }}.trx" --results-directory TestResults
       - name: Upload E2E results, screenshots and traces
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: e2e-results
+          name: e2e-results-${{ matrix.browser }}
           path: |
             TestResults
             docs/audit/evidence/phase14
+            docs/audit/evidence/phase15
 
   publish:
     needs: [build-unit]
@@ -117,6 +124,6 @@ jobs:
           path: publish
 
   # NOT configured (would otherwise be a fake success step):
-  # - axe accessibility stage: no automated axe runner is committed.
-  # - Firefox/WebKit: only Chromium is installed in the E2E job.
   # - Real SMTP/payment provider checks: no credentials, and production intentionally fails closed.
+  # - The SQL Server job requires the SQLSERVER_SA_PASSWORD repository secret.
+  # - No remote GitHub Actions run has been executed or verified from this environment.

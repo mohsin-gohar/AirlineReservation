@@ -234,6 +234,22 @@
   if (ok) ok.addEventListener("click", function () {
     if (pendingForm) { pendingForm.dataset.confirmed = "1"; markSubmitting(pendingForm); pendingForm.submit(); }
   });
+  // Keyboard accessibility: focus the dialog action on open, close on Escape and
+  // discard the pending form so it can never be submitted after dismissal.
+  var confirmEl = document.getElementById("confirmModal");
+  if (confirmEl && window.bootstrap) {
+    confirmEl.addEventListener("shown.bs.modal", function () {
+      var b = confirmEl.querySelector("#confirmOk");
+      if (b) b.focus();
+    });
+    confirmEl.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        pendingForm = null;
+        window.bootstrap.Modal.getOrCreateInstance(confirmEl).hide();
+      }
+    });
+  }
   // Restore buttons if the page is served from the back/forward cache.
   window.addEventListener("pageshow", function () {
     $$("form[data-submitting]").forEach(function (f) {

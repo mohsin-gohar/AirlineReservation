@@ -61,7 +61,7 @@
 /* ==========================================================================
    MODAL INTERACTIONS
    ========================================================================== */
-.modal{display:none;position:fixed;z-index:1050;left:0;top:0;width:100%;height:100%;overflow:auto;background:rgba(0,0,0,.5)}
+.modal{display:none;position:fixed;z-index:2000;left:0;top:0;width:100%;height:100%;overflow:auto;background:rgba(0,0,0,.5)}
 .modal.show{display:block}
 .modal-dialog{position:relative;margin:auto;padding:var(--s4);max-width:520px;width:100%;border-radius:var(--r-lg);background:var(--pure-white);box-shadow:var(--shadow-lg);animation:modalIn .3s cubic-bezier(.22,.61,.36,1)}
 @keyframes modalIn{from{opacity:0;transform:scale(.95) translateY(20px)}to{opacity:1;transform:scale(1) translateY(0)}}

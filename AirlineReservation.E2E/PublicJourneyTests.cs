@@ -46,6 +46,7 @@ public class PublicJourneyTests(E2EFixture app)
         await page.FillAsync("#email", email);
         await page.FillAsync("#password", "Str0ngPass!23");
         await page.Locator("main form button[type=submit]").ClickAsync();
+        await page.WaitForURLAsync(new System.Text.RegularExpressions.Regex("^(?!.*/Account/Login).*$"));
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
         await Assertions.Expect(page.Locator("form[action*='Logout'] button")).ToBeVisibleAsync();
 
@@ -72,6 +73,14 @@ public class PublicJourneyTests(E2EFixture app)
         await Assertions.Expect(page.Locator(".flight-card").First).ToBeVisibleAsync();
         await Assertions.Expect(page.Locator(".flight-card").First).ToContainTextAsync("SkyPulse");
     }, nameof(DirectFlightSearch_ShowsResults));
+
+    [Fact]
+    public Task ConnectingFlightSearch_ShowsAtLeastOneConnectingItinerary() => app.RunJourneyAsync(async page =>
+    {
+        await page.GotoAsync(app.BaseUrl + $"/Flight/Results?OriginCityId=1&DestinationCityId=4&TripType=OneWay&DepartureDate={DateTime.Today:yyyy-MM-dd}&RangeEndDate={DateTime.Today.AddDays(90):yyyy-MM-dd}&Adults=1&SeatClassId=1");
+        var stops = await page.Locator(".flight-card .stops").AllInnerTextsAsync();
+        Assert.Contains(stops, s => s.Contains("stop", StringComparison.OrdinalIgnoreCase));
+    }, nameof(ConnectingFlightSearch_ShowsAtLeastOneConnectingItinerary));
 
     [Fact]
     public Task BookingStatus_InvalidReference_ShowsMessage() => app.RunJourneyAsync(async page =>

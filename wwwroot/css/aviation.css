@@ -200,3 +200,9 @@ body main#main:has(.auth-wrap){min-height:0}
 
 .footer-grid .footer-heading{font-family:var(--font-display);color:#fff;font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;margin:0 0 16px}
 
+
+/* Accessibility (axe): contrast fixes for avatar initials and dark-sidebar buttons. */
+.avatar-dot{background:rgba(29,95,174,.14);color:#0B2239}
+.admin-user .avatar-dot,.profile-hero .avatar-dot{background:rgba(255,255,255,.2);color:#fff}
+.admin-nav .btn-ghost{color:#E8F2FC;border-color:rgba(232,242,252,.4);background:transparent}
+.admin-nav .btn-ghost:hover{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(232,242,252,.6)}

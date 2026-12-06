@@ -18,6 +18,7 @@ public sealed class E2EFixture : IAsyncLifetime
     private IPlaywright? _playwright;
 
     public IBrowser Browser { get; private set; } = null!;
+    public string BrowserName { get; private set; } = "chromium";
     public string BaseUrl { get; private set; } = "";
     public string RepoRoot { get; private set; } = "";
 
@@ -72,7 +73,14 @@ public sealed class E2EFixture : IAsyncLifetime
         await Task.Delay(2500);
 
         _playwright = await Playwright.CreateAsync();
-        Browser = await _playwright.Chromium.LaunchAsync(new() { Headless = true });
+        // E2E_BROWSER selects chromium (default), firefox or webkit without duplicating tests.
+        BrowserName = (Environment.GetEnvironmentVariable("E2E_BROWSER") ?? "chromium").Trim().ToLowerInvariant();
+        Browser = BrowserName switch
+        {
+            "firefox" => await _playwright.Firefox.LaunchAsync(new() { Headless = true }),
+            "webkit" => await _playwright.Webkit.LaunchAsync(new() { Headless = true }),
+            _ => await _playwright.Chromium.LaunchAsync(new() { Headless = true })
+        };
     }
 
     public async Task DisposeAsync()
@@ -113,12 +121,39 @@ public sealed class E2EFixture : IAsyncLifetime
         }
     }
 
+    public string ResultsUrl(DateTime today) =>
+        $"/Flight/Results?OriginCityId=1&DestinationCityId=2&TripType=OneWay&DepartureDate={today:yyyy-MM-dd}&RangeEndDate={today.AddDays(90):yyyy-MM-dd}&Adults=1&SeatClassId=1";
+
+    /// <summary>Books the first result through the real UI and returns the confirmation reference.</summary>
+    public async Task<string> BookFirstResultAsync(IPage page)
+    {
+        await page.GotoAsync(BaseUrl + ResultsUrl(DateTime.Today));
+        await page.Locator(".flight-card a", new() { HasTextString = "Select flight" }).First.ClickAsync();
+        await page.WaitForURLAsync("**/Booking/Create**");
+        await page.FillAsync("input[name='Item1.Passengers[0].FirstName']", "Ada");
+        await page.FillAsync("input[name='Item1.Passengers[0].LastName']", "Lovelace");
+        await page.FillAsync("input[name='Item1.EmergencyContactName']", "Grace Hopper");
+        await page.FillAsync("input[name='Item1.EmergencyContactPhone']", "+1 555 0100");
+        await page.ClickAsync("button:has-text('Continue to review')");
+        await page.WaitForURLAsync("**/Booking/TicketOptions**");
+        await page.ClickAsync("button:has-text('Confirm purchase')");
+        await page.WaitForURLAsync("**/Booking/Status/**");
+        var body = await page.Locator("body").InnerTextAsync();
+        var match = System.Text.RegularExpressions.Regex.Match(body, "AW-[0-9A-F]{24}");
+        if (!match.Success)
+            throw new Xunit.Sdk.XunitException("Booking reference not found on the status page.");
+        return match.Value;
+    }
+
     public async Task LoginAsync(IPage page, string email = "demo@example.com", string password = "ChangeMe123!")
     {
         await page.GotoAsync(BaseUrl + "/Account/Login");
         await page.FillAsync("#email", email);
         await page.FillAsync("#password", password);
         await page.ClickAsync("main form button[type=submit]");
+        // Wait for the redirect itself; NetworkIdle can resolve before the POST navigation starts
+        // (observed as a cancelled login POST on WebKit).
+        await page.WaitForURLAsync(new System.Text.RegularExpressions.Regex("^(?!.*/Account/Login).*$"));
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
     }
 }
