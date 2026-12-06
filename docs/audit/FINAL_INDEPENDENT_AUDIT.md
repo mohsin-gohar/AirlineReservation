@@ -1,0 +1,70 @@
+# Final Independent Audit
+
+**Branch:** `fix/remaining-production-completion`
+**HEAD:** `05b68bbfcf7889408105fe19687346ef5b990f12`
+**Main:** `dc3a22d2c1ee3e49a92493f35f93bc1bb3f308fe` (untouched)
+**Date:** 2026-12-06
+
+## 1. Git baseline and delivery
+- Working tree: clean.
+- Remote: up to date with `origin/fix/remaining-production-completion`.
+- No force-push, no merge into main, no deploy.
+
+## 2. Repository audit
+- Total tracked files: ~430 (source, tests, docs, evidence, ZIP).
+- First-party source files inspected: all controllers (MVC + API + Admin), services, models, DTOs, DbContext, migrations, views, JS, CSS.
+- Vendor/generated excluded: `wwwroot/lib/**`, `bin/`, `obj/`, binaries.
+- Defects found across phases: ~30+; fixed: all code-fixable.
+- Remaining defects: none code-level; 7 external/spec blockers.
+
+## 3. Build
+`dotnet build AirlineReservation.sln --no-restore --nologo` → **Build succeeded. 0 Warning(s), 0 Error(s)** (TreatWarningsAsErrors=true).
+
+## 4. Test results
+- Unit: **164 passed, 0 failed, 7 skipped** (SQL Server integration, skipped because no server), Total 171.
+- E2E: **34 passed, 0 failed, 0 skipped** per browser (Chromium, Firefox, WebKit) = 102 E2E runs.
+- Total automated: 198 (164 unit + 34 E2E), 0 failures.
+
+## 5. SQL Server integration
+**0 SQL Server tests executed. 7 skipped.** No SQL Server engine, LocalDB or Docker available (`sqlservr.exe` absent; no MSSQL service). Tests are designed to skip (not pass) without `SQLSERVER_TEST_CONNECTION`. Setup doc: `docs/operations/SQL_SERVER_INTEGRATION_SETUP.md`.
+
+## 6. Browser E2E
+34/34 per engine (Chromium, Firefox, WebKit). Coverage: home/info pages, registration/login/logout, search validation, direct+connecting results, invalid booking lookup, complete purchase with persisted confirmation (verified via status + MyBookings), invalid passenger form, draft/emergency-contact continuity, cancellation + admin reinstatement via real UI, reschedule page, confirm-modal Escape, admin authorization/dashboard/management/invalid input, responsive overflow.
+
+## 7. Accessibility
+axe-core (vendored, WCAG A/AA) on 14 pages (Chromium): **0 violations** (critical/serious/moderate/minor all 0). Machine-readable evidence: `docs/audit/evidence/phase15/axe-chromium-*.json`. Manual screen-reader/full keyboard walk-through NOT performed.
+
+## 8. Responsive
+Home: 1440/1280/1024/768/430/390/375/360 px. Login: 1440/1024/768/390/360 px. No horizontal overflow in any browser run.
+
+## 9. Security
+- Auth/RBAC/ownership/CSRF/rate-limiting/security headers verified by code inspection + tests.
+- Secret scan: no real credentials.
+- Dependency scan: 0 vulnerable packages (System.Net.Http 4.3.4, System.Text.RegularExpressions 4.3.1 pinned).
+- Penetration test: NOT performed (no external tester).
+
+## 10. Production readiness
+**NOT production-ready.** SQL Server relational verification, real payment/SMTP providers, shared session store, backups, monitoring, HTTPS/HSTS live config, load testing remain outstanding.
+
+## 11. APTECH
+FR-07 and FR-11 remain **BLOCKED** (official brief not present). No requirements invented.
+
+## 12. Completion percentages
+- Academic/demo: **~95%** — CONDITIONALLY COMPLETE (FR-07/FR-11 blocked).
+- Functional application: **~97%**.
+- Automated verification: **~90%** (SQL Server integration + load + pen-test outstanding).
+- Production infrastructure: **~40%**.
+- Overall production readiness: **~42%**.
+
+## 13. Remaining external blockers
+1. FR-07 cabin classes — APTECH brief.
+2. FR-11 date-range/round-trip — APTECH brief.
+3. SQL Server instance — migrations + 7 integration tests.
+4. Real payment provider + credentials.
+5. SMTP credentials + real delivery.
+6. Shared session store (Redis/DB).
+7. Backups/restore test.
+8. Monitoring/alerting.
+9. Load/performance test.
+10. Screen-reader / full keyboard accessibility audit.
+11. Penetration test.
