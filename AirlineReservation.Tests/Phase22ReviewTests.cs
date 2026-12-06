@@ -51,7 +51,7 @@ public class Phase22ReviewTests
     }
 
     private static ReservationService CreateService(ApplicationDbContext db)
-        => new(db, new SandboxPaymentGateway(NullLogger<SandboxPaymentGateway>.Instance));
+        => TestServices.Reservation(db);
 
     private static User User(int miles = 1000) => new()
     {
@@ -83,7 +83,7 @@ public class Phase22ReviewTests
     private static BookingController CreateController(ApplicationDbContext db, int userId = 1)
     {
         var flightSearch = new FlightSearchService(db);
-        var service = new ReservationService(db, new SandboxPaymentGateway(NullLogger<SandboxPaymentGateway>.Instance));
+        var service = TestServices.Reservation(db);
         var controller = new BookingController(db, service, flightSearch);
         var http = new DefaultHttpContext();
         http.Session = new FakeSession();

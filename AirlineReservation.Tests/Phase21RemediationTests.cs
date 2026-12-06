@@ -25,7 +25,7 @@ public class Phase21RemediationTests
     }
 
     private static ReservationService CreateService(ApplicationDbContext db)
-        => new(db, new SandboxPaymentGateway(NullLogger<SandboxPaymentGateway>.Instance));
+        => TestServices.Reservation(db);
 
     private static User User() => new()
     {

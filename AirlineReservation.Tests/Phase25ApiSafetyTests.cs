@@ -60,7 +60,7 @@ public class Phase25ApiSafetyTests
         {
             new Claim(ClaimTypes.NameIdentifier, "1"), new Claim(ClaimTypes.Role, "Admin")
         }, "test"));
-        var svc = new ReservationService(db, new SandboxPaymentGateway(NullLogger<SandboxPaymentGateway>.Instance));
+        var svc = TestServices.Reservation(db);
         return new AdminBookingController(db, svc) { ControllerContext = new ControllerContext { HttpContext = http } };
     }
 
@@ -190,7 +190,7 @@ public class Phase25TicketOptionsAlignmentTests
     private static BookingController CreateController(ApplicationDbContext db, int userId = 1)
     {
         var flightSearch = new FlightSearchService(db);
-        var service = new ReservationService(db, new SandboxPaymentGateway(NullLogger<SandboxPaymentGateway>.Instance));
+        var service = TestServices.Reservation(db);
         var controller = new BookingController(db, service, flightSearch);
         var http = new DefaultHttpContext();
         http.Session = new FakeSession();

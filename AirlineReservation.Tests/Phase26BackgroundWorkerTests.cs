@@ -104,6 +104,120 @@ public class Phase26BackgroundWorkerTests
     }
 
     [Fact]
+    public async Task HoldExpiry_BusinessHold_ReleasesBusinessCabinOnly()
+    {
+        var dbName = Guid.NewGuid().ToString("N");
+        var day = DateTime.Today.AddDays(30);
+        var businessHold = ExpiredHold(1, 1);
+        businessHold.SeatClassId = FareCalculator.BusinessSeatClassId;
+        await using var seed = CreateDb(dbName, City(1, "A"), City(2, "B"), Flight(1, 1, 2, day), businessHold);
+        var flightBefore = await seed.Flights.FindAsync(1);
+
+        await using var a = CreateDb(dbName);
+        var svc = new ReservationBackgroundService(new StubScopeFactory(a), NullLogger<ReservationBackgroundService>.Instance);
+        await svc.ProcessHoldExpiryForTestAsync(CancellationToken.None);
+
+        await using var verify = CreateDb(dbName);
+        var flight = (await verify.Flights.FindAsync(1))!;
+        Assert.Equal(flightBefore!.BusinessSeats + 2, flight.BusinessSeats); // business released
+        Assert.Equal(flightBefore.EconomySeats, flight.EconomySeats);        // economy untouched
+        Assert.Equal(BookingStatus.Cancelled, (await verify.Bookings.SingleAsync()).BookingStatus);
+    }
+
+    [Fact]
+    public async Task HoldExpiry_MultiLegItinerary_ReleasesEveryLeg()
+    {
+        var dbName = Guid.NewGuid().ToString("N");
+        var day = DateTime.Today.AddDays(30);
+        var leg1 = ExpiredHold(1, 1);
+        var leg2 = ExpiredHold(2, 2);
+        await using var seed = CreateDb(dbName, City(1, "A"), City(2, "B"), City(3, "C"),
+            Flight(1, 1, 2, day), Flight(2, 2, 3, day), leg1, leg2);
+        var f1 = (await seed.Flights.FindAsync(1))!.EconomySeats;
+        var f2 = (await seed.Flights.FindAsync(2))!.EconomySeats;
+
+        await using var a = CreateDb(dbName);
+        var svc = new ReservationBackgroundService(new StubScopeFactory(a), NullLogger<ReservationBackgroundService>.Instance);
+        await svc.ProcessHoldExpiryForTestAsync(CancellationToken.None);
+
+        await using var verify = CreateDb(dbName);
+        Assert.Equal(f1 + 2, (await verify.Flights.FindAsync(1))!.EconomySeats);
+        Assert.Equal(f2 + 2, (await verify.Flights.FindAsync(2))!.EconomySeats);
+    }
+
+    [Fact]
+    public async Task HoldExpiry_FailureDoesNotClaimHold_AndRetriesSuccessfully()
+    {
+        var dbName = Guid.NewGuid().ToString("N");
+        var day = DateTime.Today.AddDays(30);
+        // Booking references a flight that is missing: the pass cannot release inventory.
+        await using var seed = CreateDb(dbName, ExpiredHold(1, 99));
+        await using var first = CreateDb(dbName);
+        var svc1 = new ReservationBackgroundService(new StubScopeFactory(first), NullLogger<ReservationBackgroundService>.Instance);
+        await svc1.ProcessHoldExpiryForTestAsync(CancellationToken.None);
+
+        await using (var verify = CreateDb(dbName))
+        {
+            var b = await verify.Bookings.SingleAsync();
+            Assert.Null(b.HoldReleasedAt);                 // not claimed, so it is retried later
+            Assert.Equal(BookingStatus.Active, b.BookingStatus);
+        }
+
+        // Repair the missing flight, then retry: the same hold is now released.
+        await using (var repair = CreateDb(dbName))
+        {
+            repair.Flights.Add(Flight(99, 1, 2, day));
+            await repair.SaveChangesAsync();
+        }
+        await using var second = CreateDb(dbName);
+        var svc2 = new ReservationBackgroundService(new StubScopeFactory(second), NullLogger<ReservationBackgroundService>.Instance);
+        await svc2.ProcessHoldExpiryForTestAsync(CancellationToken.None);
+
+        await using var final = CreateDb(dbName);
+        var booking = await final.Bookings.SingleAsync();
+        Assert.NotNull(booking.HoldReleasedAt);
+        Assert.Equal(BookingStatus.Cancelled, booking.BookingStatus);
+    }
+
+    [Fact]
+    public async Task HoldExpiry_AlreadyReleased_IsSkipped()
+    {
+        var dbName = Guid.NewGuid().ToString("N");
+        var day = DateTime.Today.AddDays(30);
+        var released = ExpiredHold(1, 1);
+        released.HoldReleasedAt = DateTime.UtcNow.AddHours(-1);
+        released.BookingStatus = BookingStatus.Cancelled;
+        await using var seed = CreateDb(dbName, City(1, "A"), City(2, "B"), Flight(1, 1, 2, day), released);
+        var before = (await seed.Flights.FindAsync(1))!.EconomySeats;
+
+        await using var a = CreateDb(dbName);
+        var svc = new ReservationBackgroundService(new StubScopeFactory(a), NullLogger<ReservationBackgroundService>.Instance);
+        await svc.ProcessHoldExpiryForTestAsync(CancellationToken.None);
+
+        await using var verify = CreateDb(dbName);
+        Assert.Equal(before, (await verify.Flights.FindAsync(1))!.EconomySeats); // no double release
+    }
+
+    [Fact]
+    public async Task HoldExpiry_NonExpiredHold_IsUntouched()
+    {
+        var dbName = Guid.NewGuid().ToString("N");
+        var day = DateTime.Today.AddDays(30);
+        var fresh = ExpiredHold(1, 1);
+        fresh.CreatedAt = DateTime.UtcNow.AddHours(-1); // inside 48h window
+        await using var seed = CreateDb(dbName, City(1, "A"), City(2, "B"), Flight(1, 1, 2, day), fresh);
+
+        await using var a = CreateDb(dbName);
+        var svc = new ReservationBackgroundService(new StubScopeFactory(a), NullLogger<ReservationBackgroundService>.Instance);
+        await svc.ProcessHoldExpiryForTestAsync(CancellationToken.None);
+
+        await using var verify = CreateDb(dbName);
+        var b = await verify.Bookings.SingleAsync();
+        Assert.Null(b.HoldReleasedAt);
+        Assert.Equal(BookingStatus.Active, b.BookingStatus);
+    }
+
+    [Fact]
     public async Task ConfirmedBooking_IsNeverExpired()
     {
         var dbName = Guid.NewGuid().ToString("N");

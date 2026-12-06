@@ -1,4 +1,6 @@
+using AirlineReservation.Data;
 using AirlineReservation.Extensions;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -38,7 +40,6 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseStatusCodePagesWithReExecute("/Home/StatusPage", "?code={0}");
-app.UseRateLimiter();
 
 // Security headers (Aptech compliance): applied to every response.
 app.Use(async (context, next) =>
@@ -62,6 +63,8 @@ app.Use(async (context, next) =>
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseRouting();
+// Must run after UseRouting so [EnableRateLimiting] endpoint metadata is available.
+app.UseRateLimiter();
 app.UseSession();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -69,5 +72,29 @@ app.UseAuthorization();
 app.MapControllers();
 app.MapControllerRoute("areas", "{area:exists}/{controller=Dashboard}/{action=Index}/{id?}");
 app.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}");
+
+// Health endpoints: liveness (process up) and readiness (database reachable, no pending
+// migrations). They never expose connection strings or secrets, and a failed migration keeps
+// readiness unhealthy instead of pretending the application is ready.
+app.MapGet("/health/live", () => Results.Ok(new { status = "live" }));
+app.MapGet("/health/ready", async (HttpContext context) =>
+{
+    var db = context.RequestServices.GetRequiredService<AirlineReservation.Data.ApplicationDbContext>();
+    try
+    {
+        if (!await db.Database.CanConnectAsync()) return Results.Json(new { status = "unready", reason = "database unavailable" }, statusCode: 503);
+        if (db.Database.IsRelational())
+        {
+            var pending = (await db.Database.GetPendingMigrationsAsync()).ToList();
+            if (pending.Count > 0) return Results.Json(new { status = "unready", reason = "pending migrations", count = pending.Count }, statusCode: 503);
+        }
+        return Results.Ok(new { status = "ready" });
+    }
+    catch
+    {
+        // Never leak the exception or connection details.
+        return Results.Json(new { status = "unready", reason = "database check failed" }, statusCode: 503);
+    }
+});
 
 app.Run();

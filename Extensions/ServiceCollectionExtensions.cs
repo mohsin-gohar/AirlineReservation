@@ -49,6 +49,7 @@ namespace AirlineReservation.Extensions
                 options.Cookie.SecurePolicy = environment.IsProduction() ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
             });
 
+            services.AddScoped<PaymentOrchestrator>();
             services.AddScoped<ReservationService>();
             services.AddScoped<FlightSearchService>();
             // Durable reconciliation of external payment operations whose provider and ledger
@@ -69,17 +70,8 @@ namespace AirlineReservation.Extensions
                 var notificationProvider = configuration["Notifications:Provider"];
                 if (!string.Equals(notificationProvider, "smtp", StringComparison.OrdinalIgnoreCase))
                     throw new InvalidOperationException("Notifications:Provider must be 'smtp' in Production; the logging/preview adapter is not a production transport.");
-                var smtpHostProd = configuration["Notifications:Smtp:Host"];
-                if (string.IsNullOrWhiteSpace(smtpHostProd))
-                    throw new InvalidOperationException("Notifications:Smtp:Host is required in Production.");
-                var smtpPort = configuration.GetValue<int?>("Notifications:Smtp:Port");
-                if (smtpPort is null || smtpPort is < 1 or > 65535)
-                    throw new InvalidOperationException("Notifications:Smtp:Port must be a valid TCP port (1-65535) in Production.");
-                var sender = configuration["Notifications:Smtp:Sender"];
-                if (string.IsNullOrWhiteSpace(sender) || !System.Net.Mail.MailAddress.TryCreate(sender, out _))
-                    throw new InvalidOperationException("Notifications:Smtp:Sender must be a valid email address in Production.");
-                if (!(configuration.GetValue<bool?>("Notifications:Smtp:EnableSsl") ?? false))
-                    throw new InvalidOperationException("Notifications:Smtp:EnableSsl must be true in Production; implicit TLS is required.");
+                // Shared with delivery so the validated sender is exactly the sender MailMessage uses.
+                SmtpSettings.ValidateForProduction(configuration);
             }
             // Sandbox gateway is registered only outside Production (Development/Staging demo checkout).
             services.AddSingleton<IPaymentGateway, SandboxPaymentGateway>();

@@ -5,7 +5,7 @@ using System.Security.Cryptography;
 
 namespace AirlineReservation.Services;
 
-public class ReservationService(ApplicationDbContext db, IPaymentGateway payments)
+public class ReservationService(ApplicationDbContext db, PaymentOrchestrator paymentOrchestrator)
 {
     // Serializes reinstatement per booking so concurrent retries cannot double-charge or double-award
     // SkyMiles. In-process only; the DB unique index on Payment.IdempotencyKey is the durable backstop.
@@ -64,15 +64,13 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
         var farePerTraveler = await FareCalculator.GetFareAsync(db, flight, seatClassId, ct);
         var returnFarePerTraveler = returnFlight is not null ? await FareCalculator.GetFareAsync(db, returnFlight, seatClassId, ct) : 0m;
         var total = decimal.Round((farePerTraveler + returnFarePerTraveler) * count, 2);
-        PaymentResult? charge = null;
-        if (!block)
-        {
-            // Phase 7 — charge through the gateway before touching inventory; the request key is
-            // stable across session retries and the DB unique index makes the record idempotent.
-            charge = await payments.ChargeAsync(new PaymentRequest(total, $"buy:{request.IdempotencyKey}", Mask(request.CreditCardNumber), PaymentTransactionType.Charge), ct);
-            if (!charge.Success) return (false, charge.FailureReason ?? "Payment was declined.", null);
-        }
+        // Payment is orchestrated: the durable operation is committed before the provider call and
+        // the booking/ledger commit happens afterwards in one transaction (never around the provider).
+        var paymentKey = $"buy:{request.IdempotencyKey}";
+        PaymentOrchestrationResult? payment = null;
 
+        async Task<(bool Success, string Message, Booking? Booking)> PersistAsync(string? providerTransactionId)
+        {
         // Reserve inventory on every leg before persisting so a failure cannot leave seats half-taken.
         FareCalculator.AdjustSeats(flight, seatClassId, -count);
         if (returnFlight is not null) FareCalculator.AdjustSeats(returnFlight, seatClassId, -count);
@@ -125,7 +123,7 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
         if (!block)
         {
             db.Payments.Add(new Payment { Booking = booking, Amount = total, CreditCardNumberMasked = Mask(request.CreditCardNumber), TransactionType = PaymentTransactionType.Charge, Status = PaymentStatus.Completed,
-                IdempotencyKey = $"buy:{request.IdempotencyKey}", GatewayTransactionId = charge!.GatewayTransactionId, FailureReason = charge.FailureReason });
+                IdempotencyKey = paymentKey, GatewayTransactionId = providerTransactionId });
             await AddMilesAsync(userId, booking, ct);
             db.Notifications.Add(new Notification { UserId = userId, Booking = booking, Type = NotificationType.ConfirmationNotice, ScheduledSendDate = DateTime.UtcNow });
         }
@@ -160,6 +158,36 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
             return (false, "Flight inventory changed while your booking was being placed. Please run a new search and try again.", null);
         }
         return (true, "Booking created.", booking);
+        }
+
+        if (block)
+            return await PersistAsync(null);
+
+        var persisted = default((bool Success, string Message, Booking? Booking));
+        payment = await paymentOrchestrator.ExecuteAsync(
+            new PaymentIntent(0, total, PaymentTransactionType.Charge, paymentKey, Mask(request.CreditCardNumber)),
+            async op =>
+            {
+                persisted = await PersistAsync(op.ProviderTransactionId);
+                if (!persisted.Success || persisted.Booking is null)
+                    throw new InvalidOperationException(persisted.Message);
+                op.BookingId = persisted.Booking.BookingId;
+            }, ct);
+
+        if (payment.Outcome == PaymentOrchestrationOutcome.AlreadyCompleted)
+        {
+            var existing = await db.Bookings.Include(x => x.Flight)
+                .FirstOrDefaultAsync(x => x.UserId == userId && db.Payments.Any(p => p.IdempotencyKey == paymentKey && p.BookingId == x.BookingId), ct);
+            return existing is null
+                ? (false, "This payment was already completed. Please check My Bookings.", null)
+                : (true, "Booking created.", existing);
+        }
+        if (payment.Outcome == PaymentOrchestrationOutcome.Declined)
+            return (false, payment.FailureReason ?? "Payment was declined.", null);
+        if (payment.NeedsReconciliation)
+            return (false, "Your payment succeeded but the booking could not be recorded; it requires reconciliation. Please contact support.", null);
+        if (!payment.Success) return (false, payment.FailureReason ?? "The payment operation could not be started.", null);
+        return persisted;
     }
 
     // Connecting / multi-leg booking: one Itinerary owns ordered ItineraryLeg rows and one Booking
@@ -210,13 +238,10 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
         foreach (var f in flights) perTraveler += await FareCalculator.GetFareAsync(db, f, seatClassId, ct);
         var total = decimal.Round(perTraveler * count, 2);
 
-        PaymentResult? charge = null;
-        if (!block)
-        {
-            charge = await payments.ChargeAsync(new PaymentRequest(total, $"buy:{request.IdempotencyKey}", Mask(request.CreditCardNumber), PaymentTransactionType.Charge), ct);
-            if (!charge.Success) return (false, charge.FailureReason ?? "Payment was declined.", null);
-        }
+        var paymentKey = $"buy:{request.IdempotencyKey}";
 
+        async Task<(bool Success, string Message, Booking? Booking)> PersistConnectingAsync(string? providerTransactionId)
+        {
         // Reserve inventory on every leg before persisting.
         foreach (var f in flights) FareCalculator.AdjustSeats(f, seatClassId, -count);
         var reference = block ? await NewBlockingNumberAsync(ct) : await NewConfirmationNumberAsync(ct);
@@ -271,7 +296,7 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
             {
                 Booking = primary!, Amount = total, CreditCardNumberMasked = Mask(request.CreditCardNumber),
                 TransactionType = PaymentTransactionType.Charge, Status = PaymentStatus.Completed,
-                IdempotencyKey = $"buy:{request.IdempotencyKey}", GatewayTransactionId = charge!.GatewayTransactionId, FailureReason = charge.FailureReason
+                IdempotencyKey = paymentKey, GatewayTransactionId = providerTransactionId
             });
             await AddMilesAsync(userId, primary!, ct);
             db.Notifications.Add(new Notification { UserId = userId, Booking = primary!, Type = NotificationType.ConfirmationNotice, ScheduledSendDate = DateTime.UtcNow });
@@ -286,6 +311,30 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
             return (false, "Flight inventory changed while your booking was being placed. Please run a new search and try again.", null);
         }
         return (true, "Connecting booking created.", primary);
+        }
+
+        if (block) return await PersistConnectingAsync(null);
+
+        var persisted = default((bool Success, string Message, Booking? Booking));
+        var payment = await paymentOrchestrator.ExecuteAsync(
+            new PaymentIntent(0, total, PaymentTransactionType.Charge, paymentKey, Mask(request.CreditCardNumber)),
+            async op =>
+            {
+                persisted = await PersistConnectingAsync(op.ProviderTransactionId);
+                if (!persisted.Success || persisted.Booking is null) throw new InvalidOperationException(persisted.Message);
+                op.BookingId = persisted.Booking.BookingId;
+            }, ct);
+
+        if (payment.Outcome == PaymentOrchestrationOutcome.AlreadyCompleted)
+        {
+            var existing = await db.Bookings.Include(x => x.Flight)
+                .FirstOrDefaultAsync(x => x.UserId == userId && db.Payments.Any(p => p.IdempotencyKey == paymentKey && p.BookingId == x.BookingId), ct);
+            return existing is null ? (false, "This payment was already completed. Please check My Bookings.", null) : (true, "Connecting booking created.", existing);
+        }
+        if (payment.Outcome == PaymentOrchestrationOutcome.Declined) return (false, payment.FailureReason ?? "Payment was declined.", null);
+        if (payment.NeedsReconciliation) return (false, "Your payment succeeded but the booking could not be recorded; it requires reconciliation. Please contact support.", null);
+        if (!payment.Success) return (false, payment.FailureReason ?? "The payment operation could not be started.", null);
+        return persisted;
     }
 
     private async Task<string?> GetCityNameAsync(int cityId, CancellationToken ct)
@@ -344,32 +393,45 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
         if (!FareCalculator.SeatsAvailable(newFlight, seatClassId, count)) return (false, "Insufficient seats in your cabin.", null);
         var newTotal = decimal.Round(await FareCalculator.GetFareAsync(db, newFlight, seatClassId, ct) * count, 2);
         var delta = newTotal - booking.TotalPrice;
-        PaymentResult? adjustment = null;
         var key = $"resched:{booking.BookingId}:{newFlight.FlightId}";
-        if (delta != 0m)
-        {
-            adjustment = delta > 0m
-                ? await payments.ChargeAsync(new PaymentRequest(delta, key, "****", PaymentTransactionType.Charge), ct)
-                : await payments.RefundAsync(new PaymentRequest(-delta, key, "****", PaymentTransactionType.Refund), ct);
-            if (!adjustment.Success) return (false, adjustment.FailureReason ?? "Payment adjustment failed.", null);
-        }
-        var oldFlight = booking.Flight;
-        FareCalculator.AdjustSeats(oldFlight, seatClassId, count);
-        FareCalculator.AdjustSeats(newFlight, seatClassId, -count);
         var newRef = $"CNF-{Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(12))}";
-        booking.FlightId = newFlight.FlightId;
-        booking.Flight = newFlight;
-        booking.DepartureDate = newFlight.Departure;
-        booking.TotalPrice = newTotal;
-        booking.ConfirmationNumber = newRef;
-        booking.UpdatedAt = DateTime.UtcNow;
-        db.Notifications.Add(new Notification { UserId = booking.UserId, BookingId = booking.BookingId, Type = NotificationType.ScheduleChange, ScheduledSendDate = DateTime.UtcNow });
-        if (adjustment is not null)
-            db.Payments.Add(new Payment { BookingId = booking.BookingId, Amount = Math.Abs(delta), CreditCardNumberMasked = "****",
-                TransactionType = delta > 0m ? PaymentTransactionType.Charge : PaymentTransactionType.Refund, Status = PaymentStatus.Completed,
-                IdempotencyKey = key, GatewayTransactionId = adjustment.GatewayTransactionId, FailureReason = adjustment.FailureReason });
-        try { await db.SaveChangesAsync(ct); }
-        catch (DbUpdateConcurrencyException) { return (false, "Flight inventory changed while rescheduling. Please retry.", null); }
+
+        void ApplySingle(string? providerTransactionId)
+        {
+            var oldFlight = booking.Flight;
+            FareCalculator.AdjustSeats(oldFlight, seatClassId, count);
+            FareCalculator.AdjustSeats(newFlight, seatClassId, -count);
+            booking.FlightId = newFlight.FlightId;
+            booking.Flight = newFlight;
+            booking.DepartureDate = newFlight.Departure;
+            booking.TotalPrice = newTotal;
+            booking.ConfirmationNumber = newRef;
+            booking.UpdatedAt = DateTime.UtcNow;
+            db.Notifications.Add(new Notification { UserId = booking.UserId, BookingId = booking.BookingId, Type = NotificationType.ScheduleChange, ScheduledSendDate = DateTime.UtcNow });
+            if (providerTransactionId is not null)
+                db.Payments.Add(new Payment { BookingId = booking.BookingId, Amount = Math.Abs(delta), CreditCardNumberMasked = "****",
+                    TransactionType = delta > 0m ? PaymentTransactionType.Charge : PaymentTransactionType.Refund, Status = PaymentStatus.Completed,
+                    IdempotencyKey = key, GatewayTransactionId = providerTransactionId });
+        }
+
+        if (delta == 0m)
+        {
+            ApplySingle(null);
+            try { await db.SaveChangesAsync(ct); }
+            catch (DbUpdateConcurrencyException) { return (false, "Flight inventory changed while rescheduling. Please retry.", null); }
+            return (true, "Booking rescheduled.", newRef);
+        }
+
+        var outcome = await paymentOrchestrator.ExecuteAsync(
+            new PaymentIntent(booking.BookingId, Math.Abs(delta),
+                delta > 0m ? PaymentTransactionType.Charge : PaymentTransactionType.Refund, key),
+            op => { ApplySingle(op.ProviderTransactionId); return Task.CompletedTask; }, ct);
+
+        if (outcome.Outcome == PaymentOrchestrationOutcome.Declined)
+            return (false, outcome.FailureReason ?? "Payment adjustment failed.", null);
+        if (outcome.NeedsReconciliation)
+            return (false, "The fare adjustment succeeded but the reschedule could not be recorded; it requires reconciliation.", null);
+        if (!outcome.Success) return (false, outcome.FailureReason ?? "Payment adjustment failed.", null);
         return (true, "Booking rescheduled.", newRef);
     }
 
@@ -397,51 +459,63 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
         var newReturnFare = await FareCalculator.GetFareAsync(db, newReturn, seatClassId, ct);
         var newTotal = decimal.Round((newOnwardFare + newReturnFare) * count, 2);
         var delta = newTotal - onward.TotalPrice; // primary leg carries the combined charge
-        PaymentResult? adjustment = null;
         var key = $"resched:{onward.BookingId}:{newOnward.FlightId}:{newReturn.FlightId}";
-        if (delta != 0m)
-        {
-            adjustment = delta > 0m
-                ? await payments.ChargeAsync(new PaymentRequest(delta, key, "****", PaymentTransactionType.Charge), ct)
-                : await payments.RefundAsync(new PaymentRequest(-delta, key, "****", PaymentTransactionType.Refund), ct);
-            if (!adjustment.Success) return (false, adjustment.FailureReason ?? "Payment adjustment failed.", null);
-        }
-
-        // Release the old cabin on both legs, then reserve the new cabin on both legs.
-        FareCalculator.AdjustSeats(onward.Flight, seatClassId, count);
-        FareCalculator.AdjustSeats(ret.Flight, seatClassId, count);
-        FareCalculator.AdjustSeats(newOnward, seatClassId, -count);
-        FareCalculator.AdjustSeats(newReturn, seatClassId, -count);
-
         var newRef = $"CNF-{Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(12))}";
-        onward.FlightId = newOnward.FlightId; onward.Flight = newOnward; onward.DepartureDate = newOnward.Departure;
-        onward.TotalPrice = newTotal; onward.ConfirmationNumber = newRef; onward.UpdatedAt = DateTime.UtcNow;
-        ret.FlightId = newReturn.FlightId; ret.Flight = newReturn; ret.DepartureDate = newReturn.Departure;
-        ret.TotalPrice = decimal.Round(newReturnFare * count, 2); ret.UpdatedAt = DateTime.UtcNow;
-        // Keep the normalized itinerary (leg rows + leg-id strings) in sync so Status, MyBookings,
-        // boarding pass and admin views all show the new flights — not the original ones.
-        if (onward.ItineraryId is int itineraryId)
+        var itineraryId = onward.ItineraryId;
+
+        async Task ApplyRoundTripAsync(string? providerTransactionId)
         {
-            var itinerary = await db.Itineraries.Include(i => i.Legs)
-                .FirstOrDefaultAsync(i => i.ItineraryId == itineraryId, ct);
-            if (itinerary is not null)
+            // Release the old cabin on both legs, then reserve the new cabin on both legs.
+            FareCalculator.AdjustSeats(onward.Flight, seatClassId, count);
+            FareCalculator.AdjustSeats(ret.Flight, seatClassId, count);
+            FareCalculator.AdjustSeats(newOnward, seatClassId, -count);
+            FareCalculator.AdjustSeats(newReturn, seatClassId, -count);
+
+            onward.FlightId = newOnward.FlightId; onward.Flight = newOnward; onward.DepartureDate = newOnward.Departure;
+            onward.TotalPrice = newTotal; onward.ConfirmationNumber = newRef; onward.UpdatedAt = DateTime.UtcNow;
+            ret.FlightId = newReturn.FlightId; ret.Flight = newReturn; ret.DepartureDate = newReturn.Departure;
+            ret.TotalPrice = decimal.Round(newReturnFare * count, 2); ret.UpdatedAt = DateTime.UtcNow;
+            // Keep the normalized itinerary (leg rows + leg-id strings) in sync so Status, MyBookings,
+            // boarding pass and admin views all show the new flights — not the original ones.
+            if (itineraryId is int id)
             {
-                itinerary.OnwardLegIds = newOnward.FlightId.ToString();
-                itinerary.ReturnLegIds = newReturn.FlightId.ToString();
-                foreach (var leg in itinerary.Legs)
+                var itinerary = await db.Itineraries.Include(i => i.Legs).FirstOrDefaultAsync(i => i.ItineraryId == id, ct);
+                if (itinerary is not null)
                 {
-                    if (leg.Sequence == 0) leg.FlightId = newOnward.FlightId;
-                    else if (leg.Sequence == 1) leg.FlightId = newReturn.FlightId;
+                    itinerary.OnwardLegIds = newOnward.FlightId.ToString();
+                    itinerary.ReturnLegIds = newReturn.FlightId.ToString();
+                    foreach (var leg in itinerary.Legs)
+                    {
+                        if (leg.Sequence == 0) leg.FlightId = newOnward.FlightId;
+                        else if (leg.Sequence == 1) leg.FlightId = newReturn.FlightId;
+                    }
                 }
             }
+            if (providerTransactionId is not null)
+                db.Payments.Add(new Payment { BookingId = onward.BookingId, Amount = Math.Abs(delta), CreditCardNumberMasked = "****",
+                    TransactionType = delta > 0m ? PaymentTransactionType.Charge : PaymentTransactionType.Refund, Status = PaymentStatus.Completed,
+                    IdempotencyKey = key, GatewayTransactionId = providerTransactionId });
+            db.Notifications.Add(new Notification { UserId = onward.UserId, BookingId = onward.BookingId, Type = NotificationType.ScheduleChange, ScheduledSendDate = DateTime.UtcNow });
         }
-        if (adjustment is not null)
-            db.Payments.Add(new Payment { BookingId = onward.BookingId, Amount = Math.Abs(delta), CreditCardNumberMasked = "****",
-                TransactionType = delta > 0m ? PaymentTransactionType.Charge : PaymentTransactionType.Refund, Status = PaymentStatus.Completed,
-                IdempotencyKey = key, GatewayTransactionId = adjustment.GatewayTransactionId, FailureReason = adjustment.FailureReason });
-        db.Notifications.Add(new Notification { UserId = onward.UserId, BookingId = onward.BookingId, Type = NotificationType.ScheduleChange, ScheduledSendDate = DateTime.UtcNow });
-        try { await db.SaveChangesAsync(ct); }
-        catch (DbUpdateConcurrencyException) { return (false, "Flight inventory changed while rescheduling. Please retry.", null); }
+
+        if (delta == 0m)
+        {
+            await ApplyRoundTripAsync(null);
+            try { await db.SaveChangesAsync(ct); }
+            catch (DbUpdateConcurrencyException) { return (false, "Flight inventory changed while rescheduling. Please retry.", null); }
+            return (true, "Round trip rescheduled.", newRef);
+        }
+
+        var outcome = await paymentOrchestrator.ExecuteAsync(
+            new PaymentIntent(onward.BookingId, Math.Abs(delta),
+                delta > 0m ? PaymentTransactionType.Charge : PaymentTransactionType.Refund, key),
+            async op => await ApplyRoundTripAsync(op.ProviderTransactionId), ct);
+
+        if (outcome.Outcome == PaymentOrchestrationOutcome.Declined)
+            return (false, outcome.FailureReason ?? "Payment adjustment failed.", null);
+        if (outcome.NeedsReconciliation)
+            return (false, "The fare adjustment succeeded but the reschedule could not be recorded; it requires reconciliation.", null);
+        if (!outcome.Success) return (false, outcome.FailureReason ?? "Payment adjustment failed.", null);
         return (true, "Round trip rescheduled.", newRef);
     }
 
@@ -458,28 +532,28 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
         if (!group.Contains(primary)) group.Add(primary);
         if (group.Any(x => x.Flight.Departure <= DateTime.Now)) return (false, "A flight in this booking has already departed; the blocked ticket can no longer be confirmed.");
         var chargeKey = $"confirm:{primary.BookingId}";
-        var charge = await payments.ChargeAsync(new PaymentRequest(primary.TotalPrice, chargeKey, "****", PaymentTransactionType.Charge), ct);
-        if (!charge.Success) return (false, charge.FailureReason ?? "Payment was declined; the fare hold is still active.");
         var confirmation = await NewConfirmationNumberAsync(ct);
-        foreach (var b in group)
-        {
-            b.BookingType = BookingType.Confirmed;
-            if (b.BookingId == primary.BookingId) b.ConfirmationNumber = confirmation; // reference stays unique on the primary
-            b.UpdatedAt = DateTime.UtcNow;
-        }
-        db.Payments.Add(new Payment { BookingId = primary.BookingId, Amount = primary.TotalPrice, CreditCardNumberMasked = "****", TransactionType = PaymentTransactionType.Charge, Status = PaymentStatus.Completed,
-            IdempotencyKey = chargeKey, GatewayTransactionId = charge.GatewayTransactionId, FailureReason = charge.FailureReason });
-        await AddMilesAsync(userId, primary, ct);
-        db.Notifications.Add(new Notification { UserId = userId, BookingId = primary.BookingId, Type = NotificationType.ConfirmationNotice, ScheduledSendDate = DateTime.UtcNow });
-        try
-        {
-            await db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            // Blocked hold was consumed elsewhere — surface a conflict instead of double-charging.
-            return (false, "This booking was updated elsewhere while you were confirming it. Please refresh and retry.");
-        }
+        // Durable operation is committed before the provider call; local changes commit after it.
+        var outcome = await paymentOrchestrator.ExecuteAsync(
+            new PaymentIntent(primary.BookingId, primary.TotalPrice, PaymentTransactionType.Charge, chargeKey),
+            async op =>
+            {
+                foreach (var b in group)
+                {
+                    b.BookingType = BookingType.Confirmed;
+                    if (b.BookingId == primary.BookingId) b.ConfirmationNumber = confirmation; // reference stays unique on the primary
+                    b.UpdatedAt = DateTime.UtcNow;
+                }
+                db.Payments.Add(new Payment { BookingId = primary.BookingId, Amount = primary.TotalPrice, CreditCardNumberMasked = "****", TransactionType = PaymentTransactionType.Charge, Status = PaymentStatus.Completed,
+                    IdempotencyKey = chargeKey, GatewayTransactionId = op.ProviderTransactionId });
+                await AddMilesAsync(userId, primary, ct);
+                db.Notifications.Add(new Notification { UserId = userId, BookingId = primary.BookingId, Type = NotificationType.ConfirmationNotice, ScheduledSendDate = DateTime.UtcNow });
+            }, ct);
+        if (outcome.Outcome == PaymentOrchestrationOutcome.Declined)
+            return (false, outcome.FailureReason ?? "Payment was declined; the fare hold is still active.");
+        if (outcome.NeedsReconciliation)
+            return (false, "Your payment succeeded but the confirmation could not be recorded; it requires reconciliation. Please contact support.");
+        if (!outcome.Success) return (false, outcome.FailureReason ?? "The payment operation could not be started.");
         return (true, "Booking confirmed.");
     }
 
@@ -534,52 +608,57 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
         var refund = isConfirmed
             ? Math.Min(netCharged, netCharged * (rule?.RefundPercentage ?? 0) / 100m)
             : 0m;
-        PaymentResult? refundResult = null;
         // The charge (and therefore the refund) is recorded against the onward/primary leg.
         // The refund idempotency key is derived from the lifecycle operation identity so
         // repeated cancel/reinstate cycles never reuse a key.
         var primary = group.OrderBy(x => x.Flight.Departure).First();
         var refundKey = $"refund:{operationKey}";
-        int milesToReverse = 0;
-        if (refund > 0m)
-        {
-            refundResult = await payments.RefundAsync(new PaymentRequest(refund, refundKey, "****", PaymentTransactionType.Refund), ct);
-            if (!refundResult.Success) return (false, refundResult.FailureReason ?? "Refund failed; the booking was not cancelled.", 0m);
-        }
         var cancellationNumber = await NewCancellationNumberAsync(ct);
-        foreach (var b in group)
+        var milesToReverse = isConfirmed && refund > 0m && netCharged > 0m
+            ? (int)Math.Round(refund, MidpointRounding.AwayFromZero)
+            : 0;
+
+        async Task ApplyCancellationAsync(string? providerTransactionId)
         {
-            b.BookingStatus = BookingStatus.Cancelled;
-            if (b.BookingId == primary.BookingId) b.CancellationNumber = cancellationNumber; // unique reference stays on the primary
-            b.UpdatedAt = DateTime.UtcNow;
-            FareCalculator.AdjustSeats(b.Flight, b.SeatClassId, b.PassengerCount);
+            foreach (var b in group)
+            {
+                b.BookingStatus = BookingStatus.Cancelled;
+                if (b.BookingId == primary.BookingId) b.CancellationNumber = cancellationNumber; // unique reference stays on the primary
+                b.UpdatedAt = DateTime.UtcNow;
+                FareCalculator.AdjustSeats(b.Flight, b.SeatClassId, b.PassengerCount);
+            }
+            if (milesToReverse > 0)
+                await DeductMilesAsync(userId, primary, milesToReverse, ct);
+            // Record the cancellation as a durable lifecycle operation; the exact SkyMiles
+            // reversal is stored here so a later reinstatement restores exactly that deduction.
+            db.LifecycleOperations.Add(new LifecycleOperation
+            {
+                OperationKey = operationKey, OperationType = LifecycleOperationType.Cancellation,
+                BookingId = bookingId, MilesReversed = milesToReverse
+            });
+            // Record the policy refund so admin revenue/refund reports stay accurate.
+            if (providerTransactionId is not null)
+                db.Payments.Add(new Payment { BookingId = primary.BookingId, Amount = refund, CreditCardNumberMasked = "****", TransactionType = PaymentTransactionType.Refund, Status = PaymentStatus.Completed,
+                    IdempotencyKey = refundKey, GatewayTransactionId = providerTransactionId });
         }
-        if (isConfirmed && refund > 0m && netCharged > 0m)
+
+        if (refund == 0m)
         {
-            // Reverse exactly the SkyMiles that correspond to the refunded amount against the
-            // amount actually charged (1 mile per currency unit earned at purchase).
-            milesToReverse = (int)Math.Round(refund, MidpointRounding.AwayFromZero);
-            await DeductMilesAsync(userId, primary, milesToReverse, ct);
+            await ApplyCancellationAsync(null);
+            try { await db.SaveChangesAsync(ct); }
+            catch (DbUpdateConcurrencyException) { return (false, "The flight inventory changed while cancelling this booking. Please retry.", 0m); }
+            return (true, "Booking cancelled.", refund);
         }
-        // Record the cancellation as a durable lifecycle operation; the exact SkyMiles
-        // reversal is stored here so a later reinstatement restores exactly that deduction.
-        var cancelOp = new LifecycleOperation
-        {
-            OperationKey = operationKey, OperationType = LifecycleOperationType.Cancellation,
-            BookingId = bookingId, MilesReversed = milesToReverse
-        };
-        db.LifecycleOperations.Add(cancelOp);
-        // Record the policy refund so admin revenue/refund reports stay accurate.
-        if (refund > 0m) db.Payments.Add(new Payment { BookingId = primary.BookingId, Amount = refund, CreditCardNumberMasked = "****", TransactionType = PaymentTransactionType.Refund, Status = PaymentStatus.Completed,
-            IdempotencyKey = refundKey, GatewayTransactionId = refundResult!.GatewayTransactionId, FailureReason = refundResult.FailureReason });
-        try
-        {
-            await db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return (false, "The flight inventory changed while cancelling this booking. Please retry.", 0m);
-        }
+
+        var outcome = await paymentOrchestrator.ExecuteAsync(
+            new PaymentIntent(primary.BookingId, refund, PaymentTransactionType.Refund, refundKey),
+            async op => await ApplyCancellationAsync(op.ProviderTransactionId), ct);
+
+        if (outcome.Outcome == PaymentOrchestrationOutcome.Declined)
+            return (false, outcome.FailureReason ?? "Refund failed; the booking was not cancelled.", 0m);
+        if (outcome.NeedsReconciliation)
+            return (false, "The refund succeeded but the cancellation could not be recorded; it requires reconciliation.", 0m);
+        if (!outcome.Success) return (false, outcome.FailureReason ?? "Refund failed; the booking was not cancelled.", 0m);
         return (true, "Booking cancelled.", refund);
     }
 
@@ -642,54 +721,61 @@ public class ReservationService(ApplicationDbContext db, IPaymentGateway payment
                 // amount (and re-award exactly the SkyMiles that were reversed by that
                 // cancellation) or the booking would be Active with no payment.
                 var refunded = validation.Refunded;
-                PaymentResult? recharge = null;
-                if (refunded > 0m)
+
+                async Task ApplyReinstatementAsync(string? providerTransactionId)
                 {
-                    recharge = await payments.ChargeAsync(new PaymentRequest(refunded, reinstateKey, "****", PaymentTransactionType.Charge), ct);
-                    if (!recharge.Success) return (false, recharge.FailureReason ?? "Reinstatement charge failed; the booking was not reinstated.", 0m);
-                }
-                foreach (var b in group)
-                {
-                    FareCalculator.AdjustSeats(b.Flight, b.SeatClassId, -b.PassengerCount);
-                    b.BookingStatus = BookingStatus.Active;
-                    b.CancellationNumber = null;
-                    b.UpdatedAt = DateTime.UtcNow;
-                }
-                if (refunded > 0m)
-                {
-                    db.Payments.Add(new Payment
+                    foreach (var b in group)
                     {
-                        BookingId = primary.BookingId, Amount = refunded, CreditCardNumberMasked = "****",
-                        TransactionType = PaymentTransactionType.Charge, Status = PaymentStatus.Completed,
-                        IdempotencyKey = reinstateKey, GatewayTransactionId = recharge!.GatewayTransactionId, FailureReason = recharge.FailureReason
+                        FareCalculator.AdjustSeats(b.Flight, b.SeatClassId, -b.PassengerCount);
+                        b.BookingStatus = BookingStatus.Active;
+                        b.CancellationNumber = null;
+                        b.UpdatedAt = DateTime.UtcNow;
+                    }
+                    if (providerTransactionId is not null)
+                    {
+                        db.Payments.Add(new Payment
+                        {
+                            BookingId = primary.BookingId, Amount = refunded, CreditCardNumberMasked = "****",
+                            TransactionType = PaymentTransactionType.Charge, Status = PaymentStatus.Completed,
+                            IdempotencyKey = reinstateKey, GatewayTransactionId = providerTransactionId
+                        });
+                    }
+                    // Record the reinstatement operation, referencing the cancellation it reverses.
+                    db.LifecycleOperations.Add(new LifecycleOperation
+                    {
+                        OperationKey = reinstateKey, OperationType = LifecycleOperationType.Reinstatement,
+                        BookingId = bookingId, ReversesOperationId = cancelOp.LifecycleOperationId
+                    });
+                    // Re-award exactly the SkyMiles that were reversed by that cancellation.
+                    if (cancelOp.MilesReversed > 0)
+                        await AwardMilesAsync(booking.UserId, primary, cancelOp.MilesReversed, ct);
+                    else if (refunded > 0m)
+                        await AddMilesAsync(booking.UserId, primary, ct);
+                    db.Notifications.Add(new Notification
+                    {
+                        UserId = booking.UserId, BookingId = booking.BookingId, Type = NotificationType.ScheduleChange,
+                        ScheduledSendDate = DateTime.UtcNow,
+                        LastError = $"Administrative override by {actor}: Cancelled -> Active"
                     });
                 }
-                // Record the reinstatement operation, referencing the cancellation it reverses.
-                db.LifecycleOperations.Add(new LifecycleOperation
+
+                if (refunded == 0m)
                 {
-                    OperationKey = reinstateKey, OperationType = LifecycleOperationType.Reinstatement,
-                    BookingId = bookingId, ReversesOperationId = cancelOp.LifecycleOperationId
-                });
-                // Re-award exactly the SkyMiles that were reversed by that cancellation.
-                if (cancelOp.MilesReversed > 0)
-                    await AwardMilesAsync(booking.UserId, primary, cancelOp.MilesReversed, ct);
-                else if (refunded > 0m)
-                    await AddMilesAsync(booking.UserId, primary, ct);
-                db.Notifications.Add(new Notification
-                {
-                    UserId = booking.UserId, BookingId = booking.BookingId, Type = NotificationType.ScheduleChange,
-                    ScheduledSendDate = DateTime.UtcNow,
-                    LastError = $"Administrative override by {actor}: Cancelled -> Active"
-                });
-                try { await db.SaveChangesAsync(ct); }
-                catch (DbUpdateConcurrencyException) { return (false, "Inventory changed while reinstating this booking. Please retry.", 0m); }
-                catch (DbUpdateException)
-                {
-                    // A concurrent request already recorded the reinstatement charge (unique idempotency index).
-                    // The ledger is the source of truth: treat as an idempotent replay, never a double award.
-                    if (await db.Payments.AnyAsync(x => x.IdempotencyKey == reinstateKey)) return (true, "No change.", 0m);
-                    return (false, "The reinstatement could not be recorded. Please retry.", 0m);
+                    await ApplyReinstatementAsync(null);
+                    try { await db.SaveChangesAsync(ct); }
+                    catch (DbUpdateConcurrencyException) { return (false, "Inventory changed while reinstating this booking. Please retry.", 0m); }
+                    return (true, $"Booking reinstated by {actor}.", 0m);
                 }
+
+                var outcome = await paymentOrchestrator.ExecuteAsync(
+                    new PaymentIntent(primary.BookingId, refunded, PaymentTransactionType.Charge, reinstateKey),
+                    async op => await ApplyReinstatementAsync(op.ProviderTransactionId), ct);
+
+                if (outcome.Outcome == PaymentOrchestrationOutcome.Declined)
+                    return (false, outcome.FailureReason ?? "Reinstatement charge failed; the booking was not reinstated.", 0m);
+                if (outcome.NeedsReconciliation)
+                    return (false, "The reinstatement charge succeeded but the booking could not be updated; it requires reconciliation.", 0m);
+                if (!outcome.Success) return (false, outcome.FailureReason ?? "Reinstatement charge failed; the booking was not reinstated.", 0m);
                 return (true, $"Booking reinstated by {actor}.", 0m);
             }
             finally { gate.Release(); }

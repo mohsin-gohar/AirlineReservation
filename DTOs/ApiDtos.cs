@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using AirlineReservation.Models;
 namespace AirlineReservation.DTOs;
 public record RegisterRequest([Required, EmailAddress] string Email, [Required, MinLength(8)] string Password, [Required] string FirstName, [Required] string LastName);
@@ -59,3 +59,9 @@ public record CityResponse(
 
 public record SkyMilesTransactionResponse(
     int SkyMilesTransactionId, int MilesChange, string? Reason, DateTime Date);
+public class CancellationRuleRequest
+{
+    [Range(0, 3650)] public int MinimumDaysBeforeDeparture { get; set; }
+    [Range(0, 3650)] public int? MaximumDaysBeforeDeparture { get; set; }
+    [Range(0, 100)] public decimal RefundPercentage { get; set; }
+}

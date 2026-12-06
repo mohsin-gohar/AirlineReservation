@@ -134,10 +134,20 @@ public class AdminCancellationPolicyController(ApplicationDbContext db) : Contro
 {
     /// <summary>Lists cancellation policies.</summary>
     [HttpGet] public async Task<IActionResult> List()=>Ok(await db.CancellationRules.ToListAsync());
-    /// <summary>Creates a cancellation policy.</summary>
-    [HttpPost] public async Task<IActionResult> Create(CancellationRule rule){db.CancellationRules.Add(rule);await db.SaveChangesAsync();return Ok(rule);}
-    /// <summary>Updates a cancellation policy.</summary>
-    [HttpPut("{id:int}")] public async Task<IActionResult> Update(int id,CancellationRule rule){if(id!=rule.CancellationRuleId)return BadRequest();db.Update(rule);await db.SaveChangesAsync();return Ok(rule);}
+    /// <summary>Creates a cancellation policy from a validated DTO (same rules as the MVC form).</summary>
+    [HttpPost] public async Task<IActionResult> Create(CancellationRuleRequest r){
+        if(!ModelState.IsValid)return ValidationProblem(ModelState);
+        if(r.MaximumDaysBeforeDeparture.HasValue && r.MaximumDaysBeforeDeparture < r.MinimumDaysBeforeDeparture)return BadRequest("Maximum days cannot be less than minimum days.");
+        if(await db.CancellationRules.AnyAsync(x=>x.MinimumDaysBeforeDeparture==r.MinimumDaysBeforeDeparture&&x.MaximumDaysBeforeDeparture==r.MaximumDaysBeforeDeparture))return Conflict("A rule with the same day range already exists.");
+        var rule=new CancellationRule{MinimumDaysBeforeDeparture=r.MinimumDaysBeforeDeparture,MaximumDaysBeforeDeparture=r.MaximumDaysBeforeDeparture,RefundPercentage=r.RefundPercentage};
+        db.CancellationRules.Add(rule);await db.SaveChangesAsync();return Ok(rule);}
+    /// <summary>Updates a cancellation policy from a validated DTO.</summary>
+    [HttpPut("{id:int}")] public async Task<IActionResult> Update(int id,CancellationRuleRequest r){
+        if(!ModelState.IsValid)return ValidationProblem(ModelState);
+        if(r.MaximumDaysBeforeDeparture.HasValue && r.MaximumDaysBeforeDeparture < r.MinimumDaysBeforeDeparture)return BadRequest("Maximum days cannot be less than minimum days.");
+        var rule=await db.CancellationRules.FindAsync(id);if(rule==null)return NotFound();
+        rule.MinimumDaysBeforeDeparture=r.MinimumDaysBeforeDeparture;rule.MaximumDaysBeforeDeparture=r.MaximumDaysBeforeDeparture;rule.RefundPercentage=r.RefundPercentage;
+        await db.SaveChangesAsync();return Ok(rule);}
     /// <summary>Deletes a cancellation policy.</summary>
     [HttpDelete("{id:int}")] public async Task<IActionResult> Delete(int id){var r=await db.CancellationRules.FindAsync(id);if(r==null)return NotFound();db.Remove(r);await db.SaveChangesAsync();return NoContent();}
 }

@@ -60,35 +60,46 @@ public sealed class ReservationBackgroundService(
                      && b.BookingStatus == BookingStatus.Active
                      && b.HoldReleasedAt == null
                      && b.CreatedAt.AddHours(48) < now)
+            .OrderBy(b => b.BookingId)
             .Select(b => b.BookingId)
+            .Take(200)
             .ToListAsync(ct);
 
-        var cancellationNumber = await NewCancellationNumberAsync(db, ct);
+        var released = 0; var skipped = 0; var failed = 0;
         foreach (var id in candidates)
         {
-            // Atomic claim: only the instance that sets HoldReleasedAt (affected == 1) owns this row.
-            var claimed = await ClaimHoldAsync(db, id, now, cancellationNumber, ct);
-            if (!claimed) continue;
-
-            var booking = await db.Bookings.Include(b => b.Flight).SingleOrDefaultAsync(b => b.BookingId == id, ct);
-            if (booking?.Flight is null) continue;
-
-            FareCalculator.AdjustSeats(booking.Flight, booking.SeatClassId, booking.PassengerCount);
-            await db.SaveChangesAsync(ct);
+            try
+            {
+                if (await ReleaseHoldAsync(db, id, now, ct)) released++;
+                else skipped++;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch (Exception ex)
+            {
+                failed++;
+                // The claim is rolled back with the failed transaction, so the hold is retried next pass.
+                logger.LogError(ex, "Hold expiry failed for booking {BookingId}; it will be retried on the next pass.", id);
+            }
         }
+        if (released + skipped + failed > 0)
+            logger.LogInformation("Hold expiry pass: {Released} released, {Skipped} skipped, {Failed} failed.", released, skipped, failed);
     }
 
     /// <summary>
-    /// Atomically claims an expired hold. On a relational provider this is a single conditional
-    /// UPDATE (ExecuteUpdateAsync) whose affected-row count decides ownership, which is the only
-    /// correct cross-instance guarantee. The InMemory provider used by unit tests cannot translate
-    /// ExecuteUpdate, so a single-threaded equivalent is used there — it validates the claim LOGIC
-    /// only and is NOT evidence of SQL Server transactional behaviour.
+    /// Releases one expired hold. On a relational provider the claim (HoldReleasedAt) and the
+    /// inventory release are committed in ONE transaction: a crash or failure before commit rolls
+    /// both back, so the hold is retried instead of being left claimed-but-unreleased. The
+    /// conditional UPDATE decides ownership across instances, and Flight.RowVersion protects the
+    /// seat counter. The InMemory provider has no transactions and is used for LOGIC tests only.
     /// </summary>
-    private static async Task<bool> ClaimHoldAsync(ApplicationDbContext db, int id, DateTime now, string cancellationNumber, CancellationToken ct)
+    private static async Task<bool> ReleaseHoldAsync(ApplicationDbContext db, int id, DateTime now, CancellationToken ct)
     {
+        // Per-booking reference; never reuse one number across several bookings.
+        var cancellationNumber = await NewCancellationNumberAsync(db, ct);
+
         if (db.Database.IsRelational())
         {
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
             var claimed = await db.Bookings
                 .Where(b => b.BookingId == id && b.HoldReleasedAt == null
                          && b.BookingStatus == BookingStatus.Active
@@ -98,17 +109,28 @@ public sealed class ReservationBackgroundService(
                                           .SetProperty(b => b.BookingStatus, BookingStatus.Cancelled)
                                           .SetProperty(b => b.CancellationNumber, cancellationNumber)
                                           .SetProperty(b => b.UpdatedAt, now), ct);
-            return claimed == 1;
+            if (claimed != 1) { await tx.RollbackAsync(ct); return false; }
+
+            var booking = await db.Bookings.AsNoTracking().Include(b => b.Flight).SingleAsync(b => b.BookingId == id, ct);
+            if (booking.Flight is null) { await tx.RollbackAsync(ct); return false; }
+            // Release seats in the transaction; SaveChanges uses the same connection/transaction.
+            var flight = await db.Flights.SingleAsync(f => f.FlightId == booking.FlightId, ct);
+            FareCalculator.AdjustSeats(flight, booking.SeatClassId, booking.PassengerCount);
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return true;
         }
 
-        var booking = await db.Bookings.SingleOrDefaultAsync(b => b.BookingId == id && b.HoldReleasedAt == null
-            && b.BookingStatus == BookingStatus.Active && b.BookingType == BookingType.Blocked
-            && b.CreatedAt.AddHours(48) < now, ct);
-        if (booking is null) return false;
-        booking.HoldReleasedAt = now;
-        booking.BookingStatus = BookingStatus.Cancelled;
-        booking.CancellationNumber = cancellationNumber;
-        booking.UpdatedAt = now;
+        // InMemory: single-threaded logic equivalent (no transaction support).
+        var held = await db.Bookings.Include(b => b.Flight).SingleOrDefaultAsync(b => b.BookingId == id
+            && b.HoldReleasedAt == null && b.BookingStatus == BookingStatus.Active
+            && b.BookingType == BookingType.Blocked && b.CreatedAt.AddHours(48) < now, ct);
+        if (held?.Flight is null) return false;
+        held.HoldReleasedAt = now;
+        held.BookingStatus = BookingStatus.Cancelled;
+        held.CancellationNumber = cancellationNumber;
+        held.UpdatedAt = now;
+        FareCalculator.AdjustSeats(held.Flight, held.SeatClassId, held.PassengerCount);
         await db.SaveChangesAsync(ct);
         return true;
     }

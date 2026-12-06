@@ -8,6 +8,7 @@ using AirlineReservation.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
@@ -17,9 +18,9 @@ namespace AirlineReservation.Controllers;
 public class AuthController(ApplicationDbContext db, IPasswordHasher<User> hasher, IConfiguration config) : ControllerBase
 {
     /// <summary>Registers a user and initializes the SkyMiles balance.</summary>
-    [HttpPost("register")] public async Task<ActionResult<TokenResponse>> Register(RegisterRequest request) { if (!ModelState.IsValid) return ValidationProblem(ModelState); if (await db.Users.AnyAsync(x => x.Email == request.Email)) return Conflict("Email is already registered."); var user=new User { Email=request.Email, FirstName=request.FirstName, LastName=request.LastName, Password=string.Empty, Role=UserRole.RegisteredUser }; user.PasswordHash=hasher.HashPassword(user, request.Password); db.Users.Add(user); await db.SaveChangesAsync(); return Ok(Token(user)); }
+    [HttpPost("register"), EnableRateLimiting("public-lookup")] public async Task<ActionResult<TokenResponse>> Register(RegisterRequest request) { if (!ModelState.IsValid) return ValidationProblem(ModelState); if (await db.Users.AnyAsync(x => x.Email == request.Email)) return Conflict("Email is already registered."); var user=new User { Email=request.Email, FirstName=request.FirstName, LastName=request.LastName, Password=string.Empty, Role=UserRole.RegisteredUser }; user.PasswordHash=hasher.HashPassword(user, request.Password); db.Users.Add(user); await db.SaveChangesAsync(); return Ok(Token(user)); }
     /// <summary>Authenticates a registered user.</summary>
-    [HttpPost("login")] public async Task<ActionResult<TokenResponse>> Login(LoginRequest request) { var user=await db.Users.SingleOrDefaultAsync(x=>x.Email==request.Email); if(user==null) return Unauthorized("Invalid credentials."); if(string.IsNullOrEmpty(user.PasswordHash) || hasher.VerifyHashedPassword(user,user.PasswordHash,request.Password)==PasswordVerificationResult.Failed) return Unauthorized("Invalid credentials."); return Ok(Token(user)); }
+    [HttpPost("login"), EnableRateLimiting("public-lookup")] public async Task<ActionResult<TokenResponse>> Login(LoginRequest request) { var user=await db.Users.SingleOrDefaultAsync(x=>x.Email==request.Email); if(user==null) return Unauthorized("Invalid credentials."); if(string.IsNullOrEmpty(user.PasswordHash) || hasher.VerifyHashedPassword(user,user.PasswordHash,request.Password)==PasswordVerificationResult.Failed) return Unauthorized("Invalid credentials."); return Ok(Token(user)); }
     /// <summary>Issues a limited guest token for read-only endpoints.</summary>
     [HttpPost("guest")] public ActionResult<TokenResponse> Guest() => Ok(Token(new User { UserId=0, Role=UserRole.Guest }));
     private TokenResponse Token(User user) { var expires=DateTime.UtcNow.AddHours(2); var claims=new[]{new Claim(ClaimTypes.NameIdentifier,user.UserId.ToString()),new Claim(ClaimTypes.Role,user.Role.ToString())}; var key=new SymmetricSecurityKey(Encoding.UTF8.GetBytes(config["Jwt:Key"]!)); var issuer=config["Jwt:Issuer"]??"SkyPulse"; var audience=config["Jwt:Audience"]??"SkyPulse"; var token=new JwtSecurityToken(issuer:issuer,audience:audience,claims:claims,expires:expires,notBefore:DateTime.UtcNow,signingCredentials:new SigningCredentials(key,SecurityAlgorithms.HmacSha256)); return new TokenResponse(new JwtSecurityTokenHandler().WriteToken(token),expires,user.Role.ToString()); }
@@ -48,10 +49,10 @@ public class UserProfileController(ApplicationDbContext db) : ControllerBase
 public class CityController(ApplicationDbContext db) : ControllerBase
 {
     /// <summary>Resolves all matching city names, including qualifiers.</summary>
-    [HttpGet("resolve")] public async Task<IActionResult> Resolve(string name)=>Ok(await db.Cities.AsNoTracking().Where(x=>x.CityName.Contains(name))
+    [HttpGet("resolve"), EnableRateLimiting("public-lookup")] public async Task<IActionResult> Resolve(string name)=>Ok(await db.Cities.AsNoTracking().Where(x=>x.CityName.Contains(name))
         .Select(x=>new CityResponse(x.CityId,x.CityName,x.StateOrRegion,x.Country,x.NearestServicedCityId,x.NearestServicedCity!.CityName,x.DistanceToNearestServicedCity)).ToListAsync());
     /// <summary>Returns the nearest serviced city and configured distance.</summary>
-    [HttpGet("{id:int}/nearest-serviced")] public async Task<IActionResult> Nearest(int id)=>Ok(await db.Cities.AsNoTracking().Where(x=>x.CityId==id)
+    [HttpGet("{id:int}/nearest-serviced"), EnableRateLimiting("public-lookup")] public async Task<IActionResult> Nearest(int id)=>Ok(await db.Cities.AsNoTracking().Where(x=>x.CityId==id)
         .Select(x=>new CityResponse(x.CityId,x.CityName,x.StateOrRegion,x.Country,x.NearestServicedCityId,x.NearestServicedCity!.CityName,x.DistanceToNearestServicedCity)).SingleOrDefaultAsync());
 }
 
@@ -59,7 +60,7 @@ public class CityController(ApplicationDbContext db) : ControllerBase
 public class FlightSearchController(ApplicationDbContext db, FlightSearchService search) : ControllerBase
 {
     /// <summary>Searches operational itineraries (direct + connecting) via the authoritative service.</summary>
-    [HttpPost("search")]
+    [HttpPost("search"), EnableRateLimiting("public-lookup")]
     public async Task<IActionResult> Search(FlightSearchRequest request)
     {
         if (request.DepartureDate.Date < DateTime.Today) return BadRequest("Departure date cannot be in the past.");
@@ -96,7 +97,7 @@ public class FlightSearchController(ApplicationDbContext db, FlightSearchService
         return Ok(results);
     }
     /// <summary>Returns public arrival and departure details for a flight date.</summary>
-    [HttpGet("{flightNumber}/details")] public async Task<IActionResult> Details(string flightNumber,DateTime date)=>Ok(await db.Flights.Where(x=>x.FlightNumber==flightNumber&&x.DepartureDate.Date==date.Date).Select(x=>new{x.FlightNumber,x.DepartureTime,x.ArrivalTime,x.Duration,x.FlightStatus}).SingleOrDefaultAsync());
+    [HttpGet("{flightNumber}/details"), EnableRateLimiting("public-lookup")] public async Task<IActionResult> Details(string flightNumber,DateTime date)=>Ok(await db.Flights.Where(x=>x.FlightNumber==flightNumber&&x.DepartureDate.Date==date.Date).Select(x=>new{x.FlightNumber,x.DepartureTime,x.ArrivalTime,x.Duration,x.FlightStatus}).SingleOrDefaultAsync());
 }
 
 [ApiController, Route("api/routes")]

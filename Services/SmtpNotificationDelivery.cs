@@ -47,10 +47,11 @@ public sealed class SmtpNotificationDelivery(
     {
         var host = configuration["Notifications:Smtp:Host"];
         var port = int.TryParse(configuration["Notifications:Smtp:Port"], out var p) ? p : 587;
-        var user = configuration["Notifications:Smtp:User"];
-        var pass = configuration["Notifications:Smtp:Password"];
-        var from = configuration["Notifications:Smtp:From"] ?? user ?? "no-reply@skypulse.local";
-        var enableSsl = !string.Equals(configuration["Notifications:Smtp:EnableSsl"], "false", StringComparison.OrdinalIgnoreCase);
+        var user = configuration[SmtpSettings.UserKey];
+        var pass = configuration[SmtpSettings.PasswordKey];
+        // Same resolution as startup validation (SmtpSettings), never a different key.
+        var from = SmtpSettings.ResolveSender(configuration) ?? "no-reply@skypulse.local";
+        var enableSsl = !string.Equals(configuration[SmtpSettings.EnableSslKey], "false", StringComparison.OrdinalIgnoreCase);
 
         using var client = new SmtpClient(host, port) { EnableSsl = enableSsl };
         if (!string.IsNullOrWhiteSpace(user))

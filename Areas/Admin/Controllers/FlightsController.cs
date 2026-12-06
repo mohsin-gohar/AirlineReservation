@@ -19,7 +19,7 @@ public class FlightsController(ApplicationDbContext db) : Controller
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(Flight flight)
+    public async Task<IActionResult> Create([Bind("FlightNumber,OriginCityId,DestinationCityId,OriginAirportId,DestinationAirportId,DepartureDate,DepartureTime,ArrivalTime,Duration,EconomySeats,BusinessSeats,TicketPrice,FlightStatus")] Flight flight)
     {
         await ValidateFlight(flight, isNew: true);
         if (!ModelState.IsValid) { await LoadCitiesAsync(); return View(flight); }
@@ -40,14 +40,30 @@ public class FlightsController(ApplicationDbContext db) : Controller
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Edit(Flight flight)
     {
-        if (!await db.Flights.AnyAsync(x => x.FlightId == flight.FlightId)) return NotFound();
+        // Allow-listed update: only editable scalar fields are copied onto the tracked entity.
+        // This prevents overposting (RowVersion, navigation properties, identity fields) while
+        // keeping optimistic concurrency against the value loaded from the database.
+        var existing = await db.Flights.FindAsync(flight.FlightId);
+        if (existing is null) return NotFound();
         await ValidateFlight(flight, isNew: false);
         if (!ModelState.IsValid) { await LoadCitiesAsync(); return View(flight); }
         try
         {
-            db.Update(flight);
+            existing.FlightNumber = flight.FlightNumber;
+            existing.OriginCityId = flight.OriginCityId;
+            existing.DestinationCityId = flight.DestinationCityId;
+            existing.OriginAirportId = flight.OriginAirportId;
+            existing.DestinationAirportId = flight.DestinationAirportId;
+            existing.DepartureDate = flight.DepartureDate;
+            existing.DepartureTime = flight.DepartureTime;
+            existing.ArrivalTime = flight.ArrivalTime;
+            existing.Duration = flight.Duration;
+            existing.EconomySeats = Math.Max(0, flight.EconomySeats);
+            existing.BusinessSeats = Math.Max(0, flight.BusinessSeats);
+            existing.TicketPrice = flight.TicketPrice;
+            existing.FlightStatus = flight.FlightStatus;
             await db.SaveChangesAsync();
-            TempData["Message"] = $"Flight {flight.FlightNumber} updated.";
+            TempData["Message"] = $"Flight {existing.FlightNumber} updated.";
         }
         catch (DbUpdateConcurrencyException)
         {
