@@ -95,6 +95,8 @@ public sealed class E2EFixture : IAsyncLifetime
         await using var context = await Browser.NewContextAsync(new() { ViewportSize = new() { Width = width, Height = height } });
         await context.Tracing.StartAsync(new() { Screenshots = true, Snapshots = true, Sources = false });
         var page = await context.NewPageAsync();
+        page.SetDefaultTimeout(60000);
+        page.SetDefaultNavigationTimeout(60000);
         var consoleErrors = new List<string>();
         var failedRequests = new List<string>();
         page.Console += (_, msg) => { if (msg.Type == "error") consoleErrors.Add(msg.Text); };

@@ -46,7 +46,7 @@ jobs:
         ports:
           - 1433:1433
         options: >-
-          --health-cmd "bash -c 'cat < /dev/null > /dev/tcp/localhost/1433'"
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$MSSQL_SA_PASSWORD\" -C -Q \"SELECT 1\""
           --health-interval 10s --health-timeout 5s --health-retries 30
     steps:
       - uses: actions/checkout@v4
@@ -96,7 +96,7 @@ jobs:
         env:
           E2E_BROWSER: ${{ matrix.browser }}
         run: >
-          dotnet test AirlineReservation.E2E/AirlineReservation.E2E.csproj --no-build --nologo
+          dotnet test AirlineReservation.E2E/AirlineReservation.E2E.csproj --nologo
           --logger "trx;LogFileName=e2e-${{ matrix.browser }}.trx" --results-directory TestResults
       - name: Upload E2E results, screenshots and traces
         if: always()
