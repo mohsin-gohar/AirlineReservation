@@ -134,6 +134,17 @@ public sealed class PaymentOrchestrator(
             if (tx is not null) await tx.RollbackAsync(ct);
             // Discard in-memory changes from the failed commit; the durable operation history remains.
             db.ChangeTracker.Clear();
+            // A concurrent request may have recorded the identical ledger row first (unique key).
+            // Only an exact match (key, booking, amount, type) counts as the same operation.
+            var recorded = await db.Payments.AsNoTracking().FirstOrDefaultAsync(x =>
+                x.IdempotencyKey == intent.OperationKey && x.BookingId == intent.BookingId
+                && x.Amount == intent.Amount && x.TransactionType == intent.TransactionType
+                && x.Status == PaymentStatus.Completed, ct);
+            if (recorded is not null)
+            {
+                await MarkReconciledAsync(intent.OperationKey, "Concurrent request recorded the matching ledger row.", ct);
+                return new(PaymentOrchestrationOutcome.AlreadyCompleted, recorded.GatewayTransactionId, OperationKey: intent.OperationKey);
+            }
             await MarkReconciliationAsync(intent.OperationKey,
                 $"Provider succeeded but local commit failed ({ex.GetType().Name}); manual reconciliation required.", ct);
             logger.LogError(ex, "Payment {OperationKey} succeeded at the provider but the local commit failed. Correlation {CorrelationId}.",
@@ -171,6 +182,18 @@ public sealed class PaymentOrchestrator(
                 return new(PaymentOrchestrationOutcome.Unknown, op.ProviderTransactionId,
                     "A previous attempt for this key is incomplete; manual reconciliation is required.", intent.OperationKey);
         }
+    }
+
+    private async Task MarkReconciledAsync(string operationKey, string note, CancellationToken ct)
+    {
+        db.ChangeTracker.Clear();
+        var op = await db.PaymentOperations.FirstOrDefaultAsync(x => x.OperationKey == operationKey, ct);
+        if (op is null) return;
+        op.Status = PaymentOperationStatus.Reconciled;
+        op.ReconciliationNote = note;
+        op.ReconciledAt = DateTime.UtcNow;
+        op.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
     }
 
     private async Task MarkReconciliationAsync(string operationKey, string reason, CancellationToken ct)

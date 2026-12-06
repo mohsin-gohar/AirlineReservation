@@ -237,6 +237,70 @@ public class Phase28PaymentOrchestrationTests
     }
 
     [Fact]
+    public async Task ProviderException_BecomesRequiresReconciliation()
+    {
+        await using var db = CreateDb(Guid.NewGuid().ToString("N"));
+        var gw = new ScriptedGateway { ChargeBehavior = _ => throw new InvalidOperationException("gateway exploded") };
+        var result = await Orchestrator(db, gw).ExecuteAsync(Intent(), _ => Task.CompletedTask);
+        Assert.Equal(PaymentOrchestrationOutcome.Unknown, result.Outcome);
+        Assert.Equal(PaymentOperationStatus.RequiresReconciliation, (await db.PaymentOperations.SingleAsync()).Status);
+    }
+
+    [Fact]
+    public async Task RetryAfterDecline_DoesNotCallProviderAgain()
+    {
+        await using var db = CreateDb(Guid.NewGuid().ToString("N"));
+        var gw = new ScriptedGateway { ChargeBehavior = _ => new PaymentResult(false, null, "declined") };
+        var orch = Orchestrator(db, gw);
+        Assert.Equal(PaymentOrchestrationOutcome.Declined, (await orch.ExecuteAsync(Intent(), _ => Task.CompletedTask)).Outcome);
+        Assert.Equal(PaymentOrchestrationOutcome.Declined, (await orch.ExecuteAsync(Intent(), _ => Task.CompletedTask)).Outcome);
+        Assert.Equal(1, gw.ChargeCalls);
+    }
+
+    [Fact]
+    public async Task DuplicateRefundRequest_RefundsOnce()
+    {
+        await using var db = CreateDb(Guid.NewGuid().ToString("N"));
+        var gw = new ScriptedGateway();
+        var orch = Orchestrator(db, gw);
+        var refund = Intent(amount: 25m, type: PaymentTransactionType.Refund, key: "refund:dup");
+        var first = await orch.ExecuteAsync(refund, op => RecordLedger(db, op, op.Amount, op.TransactionType));
+        var second = await orch.ExecuteAsync(refund, _ => Task.CompletedTask);
+        Assert.Equal(PaymentOrchestrationOutcome.Succeeded, first.Outcome);
+        Assert.Equal(PaymentOrchestrationOutcome.AlreadyCompleted, second.Outcome);
+        Assert.Equal(1, gw.RefundCalls);
+        Assert.Equal(1, await db.Payments.CountAsync());
+    }
+
+    [Fact]
+    public async Task CriticalRecovery_ProviderSuccessThenDbFailure_NoRechargeAndSafeReconciliation()
+    {
+        await using var db = CreateDb(Guid.NewGuid().ToString("N"));
+        var gw = new ScriptedGateway();
+        var orch = Orchestrator(db, gw);
+
+        // 1-3: operation persisted, provider succeeds, local commit fails.
+        var failed = await orch.ExecuteAsync(Intent(), _ => throw new InvalidOperationException("db failure"));
+        Assert.Equal(PaymentOrchestrationOutcome.Unknown, failed.Outcome);
+
+        // 4-5: retry must not call the provider again.
+        var retry = await orch.ExecuteAsync(Intent(), _ => Task.CompletedTask);
+        Assert.Equal(PaymentOrchestrationOutcome.Unknown, retry.Outcome);
+        Assert.Equal(1, gw.ChargeCalls);
+
+        // 6: operation is marked for reconciliation.
+        var op = await db.PaymentOperations.SingleAsync();
+        Assert.Equal(PaymentOperationStatus.RequiresReconciliation, op.Status);
+        Assert.Equal("txn-c-1", op.ProviderTransactionId);
+
+        // 7: after provider evidence is recorded as a matching ledger row, reconciliation is safe.
+        db.Payments.Add(new Payment { BookingId = 1, Amount = 100m, TransactionType = PaymentTransactionType.Charge, Status = PaymentStatus.Completed, IdempotencyKey = op.OperationKey });
+        await db.SaveChangesAsync();
+        Assert.True(await new PaymentReconciliationService(db).ReconcileAsync(op.OperationKey));
+        Assert.Equal(PaymentOperationStatus.Reconciled, (await db.PaymentOperations.SingleAsync()).Status);
+    }
+
+    [Fact]
     public async Task DuplicateCancellationRequest_RefundsOnce()
     {
         await using var db = CreateDb(Guid.NewGuid().ToString("N"));

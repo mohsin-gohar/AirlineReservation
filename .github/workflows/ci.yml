@@ -5,39 +5,118 @@ on:
     branches: [main, submission/**, phase*, fix/**]
   pull_request:
 
+env:
+  DOTNET_VERSION: 8.0.x
+
 jobs:
-  build-test:
+  build-unit:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: ${{ env.DOTNET_VERSION }}
       - name: Restore
         run: dotnet restore AirlineReservation.sln
       - name: Build (warnings are errors)
         run: dotnet build AirlineReservation.sln --no-restore --nologo
       - name: Dependency vulnerability scan
         run: dotnet list AirlineReservation.sln package --vulnerable --include-transitive
-      - name: Unit tests (TRX artifact)
+      - name: Unit tests (SQL Server + E2E projects excluded)
         run: >
-          dotnet test AirlineReservation.sln --no-build --nologo
-          --logger "trx;LogFileName=test-results.trx"
-          --results-directory TestResults
-      - name: Publish build artifact
-        run: dotnet publish AirlineReservation.csproj --no-build -c Debug -o publish
-      - name: Upload test results
+          dotnet test AirlineReservation.Tests/AirlineReservation.Tests.csproj --no-build --nologo
+          --filter "FullyQualifiedName!~SqlServerIntegrationTests"
+          --logger "trx;LogFileName=unit.trx" --results-directory TestResults
+      - name: Upload unit test results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-results
+          name: unit-test-results
           path: TestResults
-      - name: Upload build artifact
+
+  sqlserver-integration:
+    runs-on: ubuntu-latest
+    # Requires the repository secret SQLSERVER_SA_PASSWORD (never committed).
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: Y
+          MSSQL_SA_PASSWORD: ${{ secrets.SQLSERVER_SA_PASSWORD }}
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1'"
+          --health-interval 10s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+      - name: Restore and build
+        run: |
+          dotnet restore AirlineReservation.sln
+          dotnet build AirlineReservation.sln --no-restore --nologo
+      - name: Migration validation (pending model changes)
+        run: |
+          dotnet tool install --global dotnet-ef --version 8.0.11
+          dotnet ef migrations has-pending-model-changes --project AirlineReservation.csproj --no-build
+      - name: SQL Server integration tests
+        env:
+          SQLSERVER_TEST_CONNECTION: "Server=localhost,1433;Database=master;User Id=sa;Password=${{ secrets.SQLSERVER_SA_PASSWORD }};TrustServerCertificate=True"
+        run: >
+          dotnet test AirlineReservation.Tests/AirlineReservation.Tests.csproj --no-build --nologo
+          --filter "FullyQualifiedName~SqlServerIntegrationTests"
+          --logger "trx;LogFileName=sqlserver.trx" --results-directory TestResults
+      - name: Upload SQL Server test results
+        if: always()
         uses: actions/upload-artifact@v4
+        with:
+          name: sqlserver-test-results
+          path: TestResults
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+      - name: Restore and build
+        run: |
+          dotnet restore AirlineReservation.sln
+          dotnet build AirlineReservation.sln --no-restore --nologo
+      - name: Install Playwright Chromium
+        run: pwsh AirlineReservation.E2E/bin/Debug/net8.0/playwright.ps1 install --with-deps chromium
+      - name: Playwright E2E (Chromium)
+        run: >
+          dotnet test AirlineReservation.E2E/AirlineReservation.E2E.csproj --no-build --nologo
+          --logger "trx;LogFileName=e2e.trx" --results-directory TestResults
+      - name: Upload E2E results, screenshots and traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results
+          path: |
+            TestResults
+            docs/audit/evidence/phase14
+
+  publish:
+    needs: [build-unit]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+      - run: dotnet restore AirlineReservation.sln
+      - run: dotnet publish AirlineReservation.csproj -c Release -o publish
+      - uses: actions/upload-artifact@v4
         with:
           name: published-app
           path: publish
-      # NOT configured here (would be fake otherwise):
-      # - SQL Server integration tests: requires a SQL Server service + SQLSERVER_CONNECTION secret.
-      # - Playwright browser tests: no Playwright project exists in this repository.
-      # - axe accessibility stage: no automated axe runner is committed.
+
+  # NOT configured (would otherwise be a fake success step):
+  # - axe accessibility stage: no automated axe runner is committed.
+  # - Firefox/WebKit: only Chromium is installed in the E2E job.
+  # - Real SMTP/payment provider checks: no credentials, and production intentionally fails closed.

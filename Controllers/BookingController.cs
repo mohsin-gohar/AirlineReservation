@@ -166,12 +166,16 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
     private static string NewIdempotencyKey() => Guid.NewGuid().ToString("N");
 
     // Validate passenger details, park the draft in session, continue to Block vs Buy.
-    // The Create view is a tuple model, so its fields post as "Request.*"; bind that prefix explicitly
-    // (the parameter name must not be "Request", which would shadow ControllerBase.Request).
+    // The Create view is a tuple model whose Razor-generated names are "Item1.*" (tuple element
+    // names are not preserved by the tag helpers). "Request.*" is also accepted for compatibility.
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> PassengerDetails([Bind(Prefix = "Request")] BookingRequest request)
+    public async Task<IActionResult> PassengerDetails(
+        [Bind(Prefix = "Item1")] BookingRequest item1,
+        [Bind(Prefix = "Request")] BookingRequest? legacyRequest = null)
     {
         if (UserId is null) return Login();
+        var request = item1.FlightId > 0 ? item1 : (legacyRequest ?? item1);
+        if (request.FlightId <= 0) { TempData["Error"] = "Your booking session expired. Please search again."; return RedirectToAction("Search", "Flight"); }
         var flight = await GetFlightAsync(request.FlightId);
         if (flight is null) return NotFound();
         if (flight.FlightStatus != FlightStatus.Scheduled) ModelState.AddModelError("", "This flight is no longer available for booking.");

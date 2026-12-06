@@ -10,10 +10,9 @@ namespace AirlineReservation.Tests;
 /// </summary>
 internal static class TestServices
 {
+    public static PaymentOrchestrator Orchestrator(ApplicationDbContext db, IPaymentGateway? gateway = null)
+        => new(db, gateway ?? new SandboxPaymentGateway(NullLogger<SandboxPaymentGateway>.Instance), NullLogger<PaymentOrchestrator>.Instance);
+
     public static ReservationService Reservation(ApplicationDbContext db, IPaymentGateway? gateway = null)
-    {
-        gateway ??= new SandboxPaymentGateway(NullLogger<SandboxPaymentGateway>.Instance);
-        var orchestrator = new PaymentOrchestrator(db, gateway, NullLogger<PaymentOrchestrator>.Instance);
-        return new ReservationService(db, orchestrator);
-    }
+        => new(db, Orchestrator(db, gateway));
 }

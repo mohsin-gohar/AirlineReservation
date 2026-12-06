@@ -64,7 +64,7 @@ public class Phase23ReinstatementValidationTests
             new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
             new Claim(ClaimTypes.Role, role)
         }, "test"));
-        return new PaymentController(db, new SandboxPaymentGateway(NullLogger<SandboxPaymentGateway>.Instance))
+        return new PaymentController(db, TestServices.Orchestrator(db))
         {
             ControllerContext = new ControllerContext { HttpContext = http }
         };

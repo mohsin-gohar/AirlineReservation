@@ -144,7 +144,7 @@ public class Phase22ReviewTests
         {
             new Claim(ClaimTypes.NameIdentifier, "1"), new Claim(ClaimTypes.Role, "Admin")
         }, "test"));
-        var controller = new PaymentController(db, new SandboxPaymentGateway(NullLogger<SandboxPaymentGateway>.Instance))
+        var controller = new PaymentController(db, TestServices.Orchestrator(db))
         {
             ControllerContext = new ControllerContext { HttpContext = http }
         };

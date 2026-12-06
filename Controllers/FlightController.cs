@@ -69,6 +69,8 @@ public class FlightController(ApplicationDbContext db, FlightSearchService fligh
         var servicedIds = await flightSearch.ServicedCityIdsAsync();
         if (!servicedIds.Contains(originId)) { var n = await flightSearch.FindNearestServicedCityAsync(originId); ModelState.AddModelError("OriginText", $"The origin city '{origin?.CityName}' is not serviced. Nearest serviced city: {n?.CityName ?? "none"} ({n?.DistanceToNearestServicedCity ?? 0} km away)."); return View("Search", model); }
         if (!servicedIds.Contains(destinationId)) { var n = await flightSearch.FindNearestServicedCityAsync(destinationId); ModelState.AddModelError("DestinationText", $"The destination city '{destination?.CityName}' is not serviced. Nearest serviced city: {n?.CityName ?? "none"} ({n?.DistanceToNearestServicedCity ?? 0} km away)."); return View("Search", model); }
+        // Same rule as the API: identical origin and destination is invalid.
+        if (originId == destinationId) { ModelState.AddModelError("DestinationText", "Origin and destination must differ."); return View("Search", model); }
 
         var seatClassId = model.SeatClassId > 0 ? model.SeatClassId : FlightSearchService.EconomySeatClassId;
         var travelers = Math.Max(1, model.TravelerCount);

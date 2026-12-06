@@ -8,6 +8,7 @@
     </PropertyGroup>
     <ItemGroup>
         <Compile Remove="AirlineReservation.Tests/**/*.cs" />
+        <Compile Remove="AirlineReservation.E2E/**/*.cs" />
     </ItemGroup>
     <ItemGroup>
         <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="8.0.11" />

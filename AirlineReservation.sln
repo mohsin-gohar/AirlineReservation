@@ -7,6 +7,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AirlineReservation", "Airli
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AirlineReservation.Tests", "AirlineReservation.Tests\AirlineReservation.Tests.csproj", "{DC6FB29E-2D4A-4783-A743-5BFB40DC54EA}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AirlineReservation.E2E", "AirlineReservation.E2E\AirlineReservation.E2E.csproj", "{0CFE1499-1B88-4912-9D3C-3407AF36472A}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -24,5 +26,9 @@ Global
 		{DC6FB29E-2D4A-4783-A743-5BFB40DC54EA}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{DC6FB29E-2D4A-4783-A743-5BFB40DC54EA}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{DC6FB29E-2D4A-4783-A743-5BFB40DC54EA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{0CFE1499-1B88-4912-9D3C-3407AF36472A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0CFE1499-1B88-4912-9D3C-3407AF36472A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0CFE1499-1B88-4912-9D3C-3407AF36472A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0CFE1499-1B88-4912-9D3C-3407AF36472A}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
