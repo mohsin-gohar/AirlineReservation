@@ -5,8 +5,9 @@ namespace AirlineReservation.E2E;
 
 /// <summary>
 /// axe-core scans (vendored axe.min.js) on public, authenticated and admin pages.
-/// Only critical/serious WCAG A/AA violations fail the test; automated scans alone are not a
-/// WCAG compliance claim (manual checks are listed in the Phase 15 report).
+/// Only critical/serious WCAG A/AA violations fail the test; every violation (including
+/// moderate/minor) is written to docs/audit/evidence/phase15 for the page-by-page record.
+/// Automated scans alone are not a WCAG compliance claim.
 /// </summary>
 [Collection("e2e")]
 public class AccessibilityTests(E2EFixture app)
@@ -17,32 +18,51 @@ public class AccessibilityTests(E2EFixture app)
     private static readonly string[] AuthenticatedPages =
         { "/Profile", "/Booking/MyBookings", "/Admin", "/Admin/Flights", "/Admin/Bookings", "/Admin/Users", "/Admin/CancellationPolicy" };
 
+    private sealed record AxeViolation(string Page, string Id, string? Impact, int Nodes, string Help, string Targets);
+
     [Fact]
     public Task Axe_PublicPages_NoCriticalOrSeriousViolations() => app.RunJourneyAsync(async page =>
     {
-        var results = new List<string>();
+        var all = new List<AxeViolation>();
         foreach (var path in PublicPages)
         {
             await page.GotoAsync(app.BaseUrl + path);
-            results.AddRange(await ScanAsync(page, path));
+            all.AddRange(await ScanAsync(page, path));
         }
-        Assert.True(results.Count == 0, "axe violations:\n" + string.Join("\n", results));
+        WriteEvidence(nameof(Axe_PublicPages_NoCriticalOrSeriousViolations), all);
+        AssertNoCriticalOrSerious(all);
     }, nameof(Axe_PublicPages_NoCriticalOrSeriousViolations));
 
     [Fact]
     public Task Axe_AuthenticatedAndAdminPages_NoCriticalOrSeriousViolations() => app.RunJourneyAsync(async page =>
     {
         await app.LoginAsync(page);
-        var results = new List<string>();
+        var all = new List<AxeViolation>();
         foreach (var path in AuthenticatedPages)
         {
             await page.GotoAsync(app.BaseUrl + path);
-            results.AddRange(await ScanAsync(page, path));
+            all.AddRange(await ScanAsync(page, path));
         }
-        Assert.True(results.Count == 0, "axe violations:\n" + string.Join("\n", results));
+        WriteEvidence(nameof(Axe_AuthenticatedAndAdminPages_NoCriticalOrSeriousViolations), all);
+        AssertNoCriticalOrSerious(all);
     }, nameof(Axe_AuthenticatedAndAdminPages_NoCriticalOrSeriousViolations));
 
-    private static async Task<List<string>> ScanAsync(IPage page, string path)
+    private static void AssertNoCriticalOrSerious(List<AxeViolation> all)
+    {
+        var blocking = all.Where(v => v.Impact is "critical" or "serious").ToList();
+        Assert.True(blocking.Count == 0,
+            "axe critical/serious violations:\n" + string.Join("\n", blocking.Select(v => $"{v.Page}: {v.Id} ({v.Impact}) x{v.Nodes} - {v.Help} [{v.Targets}]")));
+    }
+
+    private void WriteEvidence(string test, List<AxeViolation> all)
+    {
+        var dir = Path.Combine(app.RepoRoot, "docs", "audit", "evidence", "phase15");
+        Directory.CreateDirectory(dir);
+        var file = Path.Combine(dir, $"axe-{app.BrowserName}-{test}.json");
+        File.WriteAllText(file, JsonSerializer.Serialize(all, new JsonSerializerOptions { WriteIndented = true }));
+    }
+
+    private static async Task<List<AxeViolation>> ScanAsync(IPage page, string path)
     {
         var axePath = Path.Combine(AppContext.BaseDirectory, "Assets", "axe.min.js");
         await page.AddScriptTagAsync(new() { Path = axePath });
@@ -52,13 +72,16 @@ public class AccessibilityTests(E2EFixture app)
                 targets: v.nodes.slice(0, 3).map(n => n.target.join(' ')) })));
         }");
         using var doc = JsonDocument.Parse(json);
-        var list = new List<string>();
+        var list = new List<AxeViolation>();
         foreach (var v in doc.RootElement.EnumerateArray())
         {
-            var impact = v.GetProperty("impact").GetString();
-            if (impact is not ("critical" or "serious")) continue;
-            var targets = string.Join(", ", v.GetProperty("targets").EnumerateArray().Select(t => t.GetString()));
-            list.Add($"{path}: {v.GetProperty("id").GetString()} ({impact}) x{v.GetProperty("nodes").GetInt32()} - {v.GetProperty("help").GetString()} [{targets}]");
+            list.Add(new AxeViolation(
+                path,
+                v.GetProperty("id").GetString() ?? "",
+                v.GetProperty("impact").GetString(),
+                v.GetProperty("nodes").GetInt32(),
+                v.GetProperty("help").GetString() ?? "",
+                string.Join(", ", v.GetProperty("targets").EnumerateArray().Select(t => t.GetString()))));
         }
         return list;
     }
