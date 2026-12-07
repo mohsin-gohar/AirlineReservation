@@ -92,6 +92,21 @@ public class Phase28SearchAndInventoryValidationTests
     }
 
     [Fact]
+    public async Task ConnectingBooking_WithTooManyLegs_IsRejected()
+    {
+        await using var db = CreateDb(Guid.NewGuid().ToString("N"));
+        var request = new BookingRequest
+        {
+            LegFlightIds = new List<int> { 1, 2, 3, 4, 5 }, // MaxJourneyLegs is 4
+            NumberOfAdults = 1,
+            Passengers = { new PassengerInput { FirstName = "A", LastName = "B" } }
+        };
+        var result = await TestServices.Reservation(db).CreateAsync(1, request, block: true);
+        Assert.False(result.Success);
+        Assert.Contains("at most", result.Message);
+    }
+
+    [Fact]
     public async Task AdminSeats_NegativeValues_AreRejected()
     {
         await using var db = CreateDb(Guid.NewGuid().ToString("N"));

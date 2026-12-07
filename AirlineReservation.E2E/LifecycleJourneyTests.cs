@@ -32,6 +32,7 @@ public class LifecycleJourneyTests(E2EFixture app)
         var row = page.Locator("tr", new() { HasTextString = reference }).First;
         await row.Locator("select[name=newStatus]").SelectOptionAsync("Active");
         await row.Locator("button[type=submit]").ClickAsync();
+        await page.Locator("#confirmOk").ClickAsync();
         await page.WaitForLoadStateAsync(LoadState.DOMContentLoaded);
 
         var reinstated = page.Locator("tr", new() { HasTextString = reference }).First;

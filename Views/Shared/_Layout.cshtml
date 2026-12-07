@@ -40,6 +40,8 @@
         <div class="av-top-inner">
             <span class="av-top-msg">Booking management · Flight information · Customer support</span>
             <nav aria-label="Site utilities">
+                <a asp-controller="Home" asp-action="Destinations">Destinations</a>
+                <a asp-controller="Home" asp-action="Offers">Offers</a>
                 <a asp-controller="Flight" asp-action="Status">Flight information</a>
                 <a asp-controller="Booking" asp-action="Status">Booking management</a>
                 <a asp-controller="Home" asp-action="Contact">Customer support</a>
@@ -63,10 +65,10 @@
                     {
                         <li><a class="nav-link @Active("Booking","CheckIn")" asp-controller="Booking" asp-action="CheckIn">Check-in</a></li>
                     }
-                    <li><a class="nav-link @Active("Home","Destinations")" asp-controller="Home" asp-action="Destinations">Destinations</a></li>
-                    <li><a class="nav-link @Active("Home","Offers")" asp-controller="Home" asp-action="Offers">Offers</a></li>
-                    <li><a class="nav-link @Active("Home","About")" asp-controller="Home" asp-action="About">About</a></li>
-                    <li><a class="nav-link @Active("Home","Contact")" asp-controller="Home" asp-action="Contact">Contact</a></li>
+                    <li class="nav-more-mobile"><a class="nav-link @Active("Home","Destinations")" asp-controller="Home" asp-action="Destinations">Destinations</a></li>
+                    <li class="nav-more-mobile"><a class="nav-link @Active("Home","Offers")" asp-controller="Home" asp-action="Offers">Offers</a></li>
+                    <li class="nav-more-mobile"><a class="nav-link @Active("Home","About")" asp-controller="Home" asp-action="About">About</a></li>
+                    <li class="nav-more-mobile"><a class="nav-link @Active("Home","Contact")" asp-controller="Home" asp-action="Contact">Contact</a></li>
                     @if (uid != null)
                     {
                         <li class="nav-divider"></li>

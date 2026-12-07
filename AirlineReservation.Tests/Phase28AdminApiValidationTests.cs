@@ -66,6 +66,43 @@ public class Phase28AdminApiValidationTests
     }
 
     [Fact]
+    public async Task CancellationPolicyApi_RejectsOverlappingDayRange()
+    {
+        await using var db = CreateDb(Guid.NewGuid().ToString("N"));
+        db.CancellationRules.Add(new CancellationRule { MinimumDaysBeforeDeparture = 0, MaximumDaysBeforeDeparture = 6, RefundPercentage = 25 });
+        await db.SaveChangesAsync();
+        var controller = WithContext(new AdminCancellationPolicyController(db));
+        // 5-10 overlaps 0-6.
+        var result = await controller.Create(new CancellationRuleRequest { MinimumDaysBeforeDeparture = 5, MaximumDaysBeforeDeparture = 10, RefundPercentage = 50 });
+        Assert.IsType<ConflictObjectResult>(result);
+        Assert.Equal(1, await db.CancellationRules.CountAsync());
+    }
+
+    [Fact]
+    public async Task CancellationPolicyApi_OpenEndedRange_OverlapsLaterRange()
+    {
+        await using var db = CreateDb(Guid.NewGuid().ToString("N"));
+        db.CancellationRules.Add(new CancellationRule { MinimumDaysBeforeDeparture = 14, MaximumDaysBeforeDeparture = null, RefundPercentage = 100 });
+        await db.SaveChangesAsync();
+        var controller = WithContext(new AdminCancellationPolicyController(db));
+        var result = await controller.Create(new CancellationRuleRequest { MinimumDaysBeforeDeparture = 20, MaximumDaysBeforeDeparture = 30, RefundPercentage = 50 });
+        Assert.IsType<ConflictObjectResult>(result);
+    }
+
+    [Fact]
+    public async Task CancellationPolicyMvc_RejectsOverlap()
+    {
+        await using var db = CreateDb(Guid.NewGuid().ToString("N"));
+        db.CancellationRules.Add(new CancellationRule { MinimumDaysBeforeDeparture = 0, MaximumDaysBeforeDeparture = 6, RefundPercentage = 25 });
+        await db.SaveChangesAsync();
+        var controller = new CancellationPolicyController(db);
+        var result = await controller.Create(new CancellationRule { MinimumDaysBeforeDeparture = 5, MaximumDaysBeforeDeparture = 10, RefundPercentage = 50 });
+        Assert.IsType<ViewResult>(result);
+        Assert.False(controller.ModelState.IsValid);
+        Assert.Equal(1, await db.CancellationRules.CountAsync());
+    }
+
+    [Fact]
     public async Task CancellationPolicyApi_UpdateUnknownId_ReturnsNotFound()
     {
         await using var db = CreateDb(Guid.NewGuid().ToString("N"));

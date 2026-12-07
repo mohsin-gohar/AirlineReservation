@@ -19,6 +19,8 @@ public class Phase28RateLimitAndHealthTests
     [Theory]
     [InlineData(typeof(AuthController), "Login")]
     [InlineData(typeof(AuthController), "Register")]
+    [InlineData(typeof(AccountController), "Login")]
+    [InlineData(typeof(AccountController), "Register")]
     [InlineData(typeof(CityController), "Resolve")]
     [InlineData(typeof(CityController), "Nearest")]
     [InlineData(typeof(FlightSearchController), "Search")]

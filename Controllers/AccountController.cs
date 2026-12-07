@@ -2,12 +2,13 @@ using AirlineReservation.Data;
 using AirlineReservation.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 namespace AirlineReservation.Controllers;
 public class AccountController(ApplicationDbContext db, IPasswordHasher<User> hasher) : Controller
 {
     public IActionResult Register() => View();
-    [HttpPost, ValidateAntiForgeryToken] public async Task<IActionResult> Register(RegisterViewModel model)
+    [HttpPost, ValidateAntiForgeryToken, EnableRateLimiting("public-lookup")] public async Task<IActionResult> Register(RegisterViewModel model)
     {
         if (!ModelState.IsValid) return View(model);
         if (await db.Users.AnyAsync(x => x.Email == model.Email)) { ModelState.AddModelError("Email", "Email is already registered."); return View(model); }
@@ -36,7 +37,7 @@ public class AccountController(ApplicationDbContext db, IPasswordHasher<User> ha
     private static string? MaskPayment(string? raw) =>
         string.IsNullOrWhiteSpace(raw) ? null : Services.PaymentMask.Mask(raw);
     public IActionResult Login() => View();
-    [HttpPost, ValidateAntiForgeryToken] public async Task<IActionResult> Login(string email, string password)
+    [HttpPost, ValidateAntiForgeryToken, EnableRateLimiting("public-lookup")] public async Task<IActionResult> Login(string email, string password)
     {
         var user = await db.Users.SingleOrDefaultAsync(x => x.Email == email);
         if (user is null || !VerifyPassword(user, password)) { ModelState.AddModelError("", "Invalid email or password."); return View(); }

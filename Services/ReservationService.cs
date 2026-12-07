@@ -198,6 +198,9 @@ public class ReservationService(ApplicationDbContext db, PaymentOrchestrator pay
         var legIds = request.LegFlightIds.Distinct().ToList();
         var count = request.PassengerCount;
         if (count <= 0) return (false, "At least one passenger is required.", null);
+        // Same journey bound as the search engine; never accept an unbounded leg list from a client.
+        if (legIds.Count > FlightSearchService.MaxJourneyLegs)
+            return (false, $"A journey can have at most {FlightSearchService.MaxJourneyLegs} legs.", null);
 
         var flights = new List<Flight>();
         foreach (var id in legIds)

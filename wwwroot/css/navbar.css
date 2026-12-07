@@ -8,9 +8,11 @@
 .brand-logo svg{width:22px;height:22px;fill:var(--main-text)}
 .brand-name{font-family:var(--font-display);font-weight:800;font-size:1.15rem;color:var(--main-text);line-height:1.1;display:block;transition:color .3s}
 .brand-sub{display:block;font-size:.58rem;font-weight:700;letter-spacing:.22em;color:var(--secondary-text);transition:color .3s}
-.nav-menu{display:flex;align-items:center;justify-content:space-between;flex:1;gap:var(--s3);min-width:0}
+.nav-menu{display:flex;align-items:center;justify-content:space-between;flex:1;gap:12px;min-width:0}
 .nav-links{display:flex;list-style:none;gap:4px;margin:0;padding:0}
-.nav-link{display:block;padding:10px 14px;border-radius:var(--r-md);color:var(--secondary-text);text-decoration:none;font-size:.92rem;font-weight:600;transition:background .25s,color .25s;white-space:nowrap}
+.nav-link{display:block;padding:10px 12px;border-radius:var(--r-md);color:var(--secondary-text);text-decoration:none;font-size:.92rem;font-weight:600;transition:background .25s,color .25s;white-space:nowrap}
+/* Secondary links are available in the utility strip/footer on desktop; show them only in the mobile drawer. */
+@media (min-width:1280px){ .nav-more-mobile{display:none !important} }
 .nav-link:hover{background:rgba(242,232,223,.8);color:var(--main-text)}
 .nav-link.active{color:var(--main-text);background:rgba(242,232,223,.9)}
 .nav-auth{display:flex;align-items:center;gap:10px}
@@ -44,9 +46,11 @@ body.nav-overlay .site-nav.is-scrolled .nav-toggle{background:#fff;border-color:
 body.nav-overlay .site-nav.is-scrolled .nav-toggle span,body.nav-overlay .site-nav.is-scrolled .nav-toggle span::before,body.nav-overlay .site-nav.is-scrolled .nav-toggle span::after{background:var(--midnight-ink)}
 
 /* Mobile nav menu */
-/* The desktop menu (11 links + auth) overflows below ~1100px, so switch to the
-   hamburger menu for small laptops/tablets as well as phones. */
-@media (max-width:1099px){
+/* The desktop menu (primary links + account block) needs ~1160px of usable width,
+   so switch to the hamburger menu for tablets and small laptops as well as phones.
+   Secondary pages (About, Contact, Destinations, Offers) stay reachable from the
+   utility strip and footer menus at every width. */
+@media (max-width:1279px){
   .nav-toggle{display:block}
   .nav-menu{position:fixed;top:var(--nav-h);left:0;right:0;flex-direction:column;align-items:stretch;background:var(--pure-white);border-bottom:1px solid var(--border);padding:var(--s2) var(--s3) var(--s3);gap:var(--s2);transform:translateY(-12px);opacity:0;pointer-events:none;transition:transform .3s,opacity .3s;box-shadow:var(--shadow-lg);max-height:calc(100vh - var(--nav-h));overflow:auto}
   .nav-menu.open{transform:none;opacity:1;pointer-events:auto}

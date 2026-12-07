@@ -41,16 +41,22 @@
                     <td><span class="badge-status @badge">@b.BookingStatus</span></td>
                     <td class="price-cell">@b.TotalPrice.ToString("C")</td>
                     <td>
-                        <form asp-action="OverrideStatus" method="post" style="display:flex;gap:6px;justify-content:flex-end;align-items:center">
-                            @Html.AntiForgeryToken()
-                            <input type="hidden" name="id" value="@b.BookingId" />
-                            <select name="newStatus" class="input" style="padding:4px 8px;font-size:.82rem;width:auto" aria-label="Select new status">
-                                <option value="Active" selected="@(b.BookingStatus == BookingStatus.Active)">Active</option>
-                                <option value="Cancelled" selected="@(b.BookingStatus == BookingStatus.Cancelled)">Cancelled</option>
-                                <option value="Rescheduled" selected="@(b.BookingStatus == BookingStatus.Rescheduled)">Rescheduled</option>
-                            </select>
-                            <button class="btn btn-ghost btn-sm" type="submit" style="padding:4px 10px;font-size:.8rem">Save</button>
-                        </form>
+                        @if (b.BookingStatus == BookingStatus.Rescheduled)
+                        {
+                            <span class="badge-status badge-rescheduled" title="Rescheduled bookings are produced by the reschedule workflow and are not overridable">Rescheduled - workflow managed</span>
+                        }
+                        else
+                        {
+                            <form asp-action="OverrideStatus" method="post" style="display:flex;gap:6px;justify-content:flex-end;align-items:center" data-confirm data-confirm-message="Override the status of this booking? Seat inventory, refunds and SkyMiles are adjusted by the server.">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@b.BookingId" />
+                                <select name="newStatus" class="input" style="padding:4px 8px;font-size:.82rem;width:auto" aria-label="Select new status">
+                                    <option value="Active" selected="@(b.BookingStatus == BookingStatus.Active)">Active</option>
+                                    <option value="Cancelled" selected="@(b.BookingStatus == BookingStatus.Cancelled)">Cancelled</option>
+                                </select>
+                                <button class="btn btn-ghost btn-sm" type="submit" style="padding:4px 10px;font-size:.8rem">Save</button>
+                            </form>
+                        }
                     </td>
                 </tr>
             }

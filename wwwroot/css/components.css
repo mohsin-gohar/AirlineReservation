@@ -23,7 +23,7 @@ select.input,select.form-control{background-image:url("data:image/svg+xml,%3Csvg
 .chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:var(--r-md);background:var(--pure-white);border:1px solid var(--border);font-size:.8rem;font-weight:600;color:var(--main-text)}
 .chip svg{width:14px;height:14px;fill:var(--burnished-copper)}
 .panel{background:var(--pure-white);border:1px solid var(--border);border-radius:var(--r-lg);padding:var(--s3);box-shadow:var(--shadow-xs)}
-#toastStack{position:fixed;right:24px;bottom:24px;z-index:3000;display:flex;flex-direction:column;gap:12px;max-width:min(380px,calc(100vw - 48px))}
+#toastStack{position:fixed;right:24px;bottom:24px;z-index:3000;display:flex;flex-direction:column;gap:12px;max-width:min(380px,calc(100vw - 48px));overflow-x:clip;overflow-y:visible}
 .toast-item{display:flex;align-items:flex-start;gap:12px;background:var(--deep-ink);color:#fff;padding:14px 16px;border-radius:var(--r-lg);box-shadow:var(--shadow-lg);transform:translateX(120%);opacity:0;transition:transform .4s cubic-bezier(.22,.61,.36,1),opacity .4s;font-size:.92rem;line-height:1.45}
 .toast-item.show{transform:none;opacity:1}
 .toast-ico{width:22px;height:22px;flex-shrink:0;border-radius:var(--r-md);display:grid;place-items:center;margin-top:1px}

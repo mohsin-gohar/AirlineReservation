@@ -31,6 +31,7 @@ public class CancellationPolicyController(ApplicationDbContext db) : Controller
             ModelState.AddModelError("MinimumDaysBeforeDeparture", "Minimum days must be 0 or greater.");
         if (rule.MaximumDaysBeforeDeparture.HasValue && rule.MaximumDaysBeforeDeparture < rule.MinimumDaysBeforeDeparture)
             ModelState.AddModelError("MaximumDaysBeforeDeparture", "Maximum days cannot be less than minimum days.");
+        await ValidateNoOverlapAsync(rule);
 
         if (!ModelState.IsValid) return View(rule);
 
@@ -59,6 +60,7 @@ public class CancellationPolicyController(ApplicationDbContext db) : Controller
             ModelState.AddModelError("MinimumDaysBeforeDeparture", "Minimum days must be 0 or greater.");
         if (rule.MaximumDaysBeforeDeparture.HasValue && rule.MaximumDaysBeforeDeparture < rule.MinimumDaysBeforeDeparture)
             ModelState.AddModelError("MaximumDaysBeforeDeparture", "Maximum days cannot be less than minimum days.");
+        await ValidateNoOverlapAsync(rule);
 
         if (!ModelState.IsValid) return View(rule);
 
@@ -79,4 +81,19 @@ public class CancellationPolicyController(ApplicationDbContext db) : Controller
         TempData["Message"] = "Cancellation rule deleted.";
         return RedirectToAction(nameof(Index));
     }
+
+    // A departure day must be governed by exactly one rule: ranges may not overlap.
+    // A null maximum means "and beyond", so it overlaps any later range.
+    private async Task ValidateNoOverlapAsync(CancellationRule rule)
+    {
+        var others = await db.CancellationRules
+            .Where(r => r.CancellationRuleId != rule.CancellationRuleId)
+            .Select(r => new { r.MinimumDaysBeforeDeparture, r.MaximumDaysBeforeDeparture })
+            .ToListAsync();
+        if (others.Any(o => Overlaps(rule.MinimumDaysBeforeDeparture, rule.MaximumDaysBeforeDeparture, o.MinimumDaysBeforeDeparture, o.MaximumDaysBeforeDeparture)))
+            ModelState.AddModelError("MinimumDaysBeforeDeparture", "This day range overlaps an existing cancellation rule.");
+    }
+
+    internal static bool Overlaps(int min, int? max, int otherMin, int? otherMax)
+        => (max is null || otherMin <= max) && (otherMax is null || min <= otherMax);
 }

@@ -51,4 +51,5 @@
 .detail-card small{color:var(--secondary-text);font-size:.75rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase}
 .detail-card p{margin:4px 0 0;font-size:.9rem;color:var(--secondary-text)}
 @media (max-width:991px){.flight-card{grid-template-columns:1fr}.flight-price{border-left:0;border-top:1px solid var(--border);padding:var(--s2) 0 0;flex-direction:row;justify-content:space-between;align-items:center;min-width:0}.detail-grid{grid-template-columns:1fr 1fr}.timeline{min-width:0}}
+@media (max-width:575px){.flight-price{flex-wrap:wrap;gap:8px}.flight-price .btn{margin-left:auto}}
 @media (max-width:575px){.detail-grid{grid-template-columns:1fr}.route-title{font-size:1.2rem}}

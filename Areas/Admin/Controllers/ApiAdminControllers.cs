@@ -68,6 +68,10 @@ public class AdminBookingController(ApplicationDbContext db, ReservationService 
     {
         var b = await db.Bookings.FindAsync(id);
         if (b is null) return NotFound();
+        // Rescheduled is produced by the reschedule workflow (which creates the replacement leg),
+        // never by a status override; only Active <-> Cancelled is a valid administrative transition.
+        if (request.Status is not (BookingStatus.Active or BookingStatus.Cancelled))
+            return BadRequest("Only Active and Cancelled can be overridden; Rescheduled is managed by the reschedule workflow.");
         var actor = $"api-admin#{User.Identity?.Name ?? "unknown"}";
         var result = await reservations.OverrideStatusAsync(id, request.Status, actor);
         if (!result.Success) return BadRequest(result.Message);
@@ -156,7 +160,7 @@ public class AdminCancellationPolicyController(ApplicationDbContext db) : Contro
     [HttpPost] public async Task<IActionResult> Create(CancellationRuleRequest r){
         if(!ModelState.IsValid)return ValidationProblem(ModelState);
         if(r.MaximumDaysBeforeDeparture.HasValue && r.MaximumDaysBeforeDeparture < r.MinimumDaysBeforeDeparture)return BadRequest("Maximum days cannot be less than minimum days.");
-        if(await db.CancellationRules.AnyAsync(x=>x.MinimumDaysBeforeDeparture==r.MinimumDaysBeforeDeparture&&x.MaximumDaysBeforeDeparture==r.MaximumDaysBeforeDeparture))return Conflict("A rule with the same day range already exists.");
+        if(await HasOverlapAsync(r.MinimumDaysBeforeDeparture,r.MaximumDaysBeforeDeparture,null))return Conflict("This day range overlaps an existing cancellation rule.");
         var rule=new CancellationRule{MinimumDaysBeforeDeparture=r.MinimumDaysBeforeDeparture,MaximumDaysBeforeDeparture=r.MaximumDaysBeforeDeparture,RefundPercentage=r.RefundPercentage};
         db.CancellationRules.Add(rule);await db.SaveChangesAsync();return Ok(rule);}
     /// <summary>Updates a cancellation policy from a validated DTO.</summary>
@@ -164,8 +168,10 @@ public class AdminCancellationPolicyController(ApplicationDbContext db) : Contro
         if(!ModelState.IsValid)return ValidationProblem(ModelState);
         if(r.MaximumDaysBeforeDeparture.HasValue && r.MaximumDaysBeforeDeparture < r.MinimumDaysBeforeDeparture)return BadRequest("Maximum days cannot be less than minimum days.");
         var rule=await db.CancellationRules.FindAsync(id);if(rule==null)return NotFound();
+        if(await HasOverlapAsync(r.MinimumDaysBeforeDeparture,r.MaximumDaysBeforeDeparture,id))return Conflict("This day range overlaps an existing cancellation rule.");
         rule.MinimumDaysBeforeDeparture=r.MinimumDaysBeforeDeparture;rule.MaximumDaysBeforeDeparture=r.MaximumDaysBeforeDeparture;rule.RefundPercentage=r.RefundPercentage;
         await db.SaveChangesAsync();return Ok(rule);}
+    private async Task<bool> HasOverlapAsync(int min,int? max,int? excludeId){ var others=await db.CancellationRules.Where(x=>excludeId==null||x.CancellationRuleId!=excludeId).Select(x=>new{x.MinimumDaysBeforeDeparture,x.MaximumDaysBeforeDeparture}).ToListAsync(); return others.Any(o=>(max==null||o.MinimumDaysBeforeDeparture<=max)&&(o.MaximumDaysBeforeDeparture==null||min<=o.MaximumDaysBeforeDeparture)); }
     /// <summary>Deletes a cancellation policy.</summary>
     [HttpDelete("{id:int}")] public async Task<IActionResult> Delete(int id){var r=await db.CancellationRules.FindAsync(id);if(r==null)return NotFound();db.Remove(r);await db.SaveChangesAsync();return NoContent();}
 }
