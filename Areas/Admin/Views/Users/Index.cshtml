@@ -1,25 +1,119 @@
 @model IEnumerable<AirlineReservation.Models.UserWithStats>
 @using AirlineReservation.Models
-@{ ViewData["Title"] = "Users"; }
-<div class="table-toolbar">
-    <input class="input" type="search" placeholder="Search travelers…" data-table-filter="#usersTable" aria-label="Search users" />
+@{
+    ViewData["Title"] = "Users";
+    var q = ViewBag.Query as string;
+    var selectedRole = ViewBag.SelectedRole as UserRole?;
+    var currentPage = (int)(ViewBag.CurrentPage ?? 1);
+    var totalPages = (int)(ViewBag.TotalPages ?? 1);
+    var totalCount = (int)(ViewBag.TotalCount ?? 0);
+}
+
+<div class="section-head">
+    <div>
+        <span class="eyebrow">Admin Console</span>
+        <h2>User Management</h2>
+        <p class="text-muted">Total registered accounts: @totalCount</p>
+    </div>
+    <a asp-action="Create" class="btn btn-primary">+ Create User</a>
 </div>
+
+@if (TempData["Message"] != null)
+{
+    <div class="alert alert-success mt-2">@TempData["Message"]</div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger mt-2">@TempData["Error"]</div>
+}
+
+<form method="get" class="table-toolbar" style="display:flex;gap:12px;align-items:center;margin-bottom:16px;flex-wrap:wrap">
+    <input name="q" value="@q" class="input" type="search" placeholder="Search by name or email…" style="max-width:300px" aria-label="Search users" />
+    <label for="roleFilter" style="font-size:.85rem;font-weight:600">Role</label>
+    <select id="roleFilter" name="role" class="input" style="max-width:180px" onchange="this.form.submit()" aria-label="Filter by role" title="Filter by role">
+        <option value="">All Roles</option>
+        @foreach (UserRole r in Enum.GetValues(typeof(UserRole)))
+        {
+            <option value="@r" selected="@(selectedRole == r)">@r</option>
+        }
+    </select>
+    <button type="submit" class="btn btn-secondary btn-sm">Filter</button>
+    @if (!string.IsNullOrWhiteSpace(q) || selectedRole.HasValue)
+    {
+        <a asp-action="Index" class="btn btn-ghost btn-sm">Clear</a>
+    }
+</form>
+
 <div class="admin-panel reveal in">
     <table class="data-table" id="usersTable">
-        <thead><tr><th>Traveler</th><th>Email</th><th>Role</th><th>SkyMiles</th><th>Active bookings</th><th>Member since</th></tr></thead>
+        <thead>
+            <tr>
+                <th>Traveler</th>
+                <th>Email</th>
+                <th>Role</th>
+                <th>SkyMiles</th>
+                <th>Active Bookings</th>
+                <th>Member Since</th>
+                <th style="text-align:right">Actions</th>
+            </tr>
+        </thead>
         <tbody>
-            @foreach (var u in Model ?? Enumerable.Empty<UserWithStats>())
+            @if (Model != null && Model.Any())
             {
-                var roleBadge = u.User.Role switch { UserRole.Admin => "badge-blocked", UserRole.Clerk => "badge-rescheduled", UserRole.Guest => "badge-neutral", _ => "badge-active" };
+                @foreach (var u in Model)
+                {
+                    var roleBadge = u.User.Role switch {
+                        UserRole.Admin => "badge-active",
+                        UserRole.Clerk => "badge-scheduled",
+                        UserRole.Guest => "badge-neutral",
+                        _ => "badge-status"
+                    };
+                    <tr>
+                        <td>
+                            <div class="user-cell">
+                                <span class="avatar-dot">@string.Join("", ((u.User.FirstName ?? "U") + (u.User.LastName ?? "K")).Take(2).ToArray()).ToUpper()</span>
+                                <span><b>@u.User.FirstName @u.User.LastName</b><small>@(string.IsNullOrWhiteSpace(u.User.PhoneNumber) ? "No phone" : u.User.PhoneNumber)</small></span>
+                            </div>
+                        </td>
+                        <td>@u.User.Email</td>
+                        <td><span class="badge-status @roleBadge">@u.User.Role</span></td>
+                        <td class="price-cell">@u.User.SkyMiles.ToString("N0")</td>
+                        <td>@u.ActiveBookings</td>
+                        <td>@u.User.CreatedAt.ToString("MMM yyyy")</td>
+                        <td style="text-align:right">
+                            <div class="action-cell">
+                                <a asp-action="Details" asp-route-id="@u.User.UserId" class="icon-btn" title="View details">
+                                    <svg viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>
+                                </a>
+                                <a asp-action="Edit" asp-route-id="@u.User.UserId" class="icon-btn" title="Edit user">
+                                    <svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            }
+            else
+            {
                 <tr>
-                    <td><div class="user-cell"><span class="avatar-dot">@string.Join("", ((u.User.FirstName ?? "U") + (u.User.LastName ?? "K")).Take(2).ToArray()).ToUpper()</span><span><b>@u.User.FirstName @u.User.LastName</b><small>@u.User.PhoneNumber</small></span></div></td>
-                    <td>@u.User.Email</td>
-                    <td><span class="badge-status @roleBadge">@u.User.Role</span></td>
-                    <td class="price-cell">@u.User.SkyMiles.ToString("N0")</td>
-                    <td>@u.ActiveBookings</td>
-                    <td>@u.User.CreatedAt.ToString("MMM yyyy")</td>
+                    <td colspan="7" style="text-align:center;padding:24px;color:var(--secondary-text)">No users found.</td>
                 </tr>
             }
         </tbody>
     </table>
 </div>
+
+@if (totalPages > 1)
+{
+    <div style="display:flex;justify-content:center;gap:8px;margin-top:20px">
+        @if (currentPage > 1)
+        {
+            <a asp-action="Index" asp-route-q="@q" asp-route-role="@selectedRole" asp-route-page="@(currentPage - 1)" class="btn btn-ghost btn-sm">« Prev</a>
+        }
+        <span style="align-self:center;font-size:.9rem">Page @currentPage of @totalPages</span>
+        @if (currentPage < totalPages)
+        {
+            <a asp-action="Index" asp-route-q="@q" asp-route-role="@selectedRole" asp-route-page="@(currentPage + 1)" class="btn btn-ghost btn-sm">Next »</a>
+        }
+    </div>
+}

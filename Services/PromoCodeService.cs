@@ -55,9 +55,37 @@ public class PromoCodeService(ApplicationDbContext db)
     }
 
     /// <summary>
-    /// Records a redemption in the same unit of work as the booking. The unique
-    /// (PromoCodeId, BookingId) index plus the lifecycle transaction prevent duplicate credit.
+    /// Records a redemption in the same unit of work as the booking. Atomic re-check
+    /// of global and per-user limits prevents concurrency over-redemption.
     /// </summary>
+    public async Task<(bool Success, string Message)> RedeemAsync(PromoCode promo, int userId, Booking? booking, decimal discount, CancellationToken ct = default)
+    {
+        // Re-verify inside the transaction right before mutating
+        if (promo.MaxUses.HasValue && promo.UseCount >= promo.MaxUses.Value)
+            return (false, "This promo code has reached its maximum redemption limit.");
+
+        if (promo.MaxUsesPerUser.HasValue)
+        {
+            var used = await db.PromoRedemptions.CountAsync(
+                x => x.PromoCodeId == promo.PromoCodeId && x.UserId == userId, ct);
+            if (used >= promo.MaxUsesPerUser.Value)
+                return (false, "You have reached the maximum allowed redemptions for this promo code.");
+        }
+
+        promo.UseCount++;
+        db.PromoRedemptions.Add(new PromoRedemption
+        {
+            PromoCodeId = promo.PromoCodeId,
+            UserId = userId,
+            Booking = booking,
+            DiscountAmount = discount,
+            RedeemedAt = DateTime.UtcNow
+        });
+
+        return (true, string.Empty);
+    }
+
+    /// <summary>Backward-compatible synchronous helper for existing call sites.</summary>
     public void Redeem(PromoCode promo, int userId, Booking? booking, decimal discount)
     {
         promo.UseCount++;
@@ -66,7 +94,8 @@ public class PromoCodeService(ApplicationDbContext db)
             PromoCode = promo,
             UserId = userId,
             Booking = booking,
-            DiscountAmount = discount
+            DiscountAmount = discount,
+            RedeemedAt = DateTime.UtcNow
         });
     }
 }

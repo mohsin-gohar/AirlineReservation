@@ -1,0 +1,82 @@
+@model AirlineReservation.Models.User
+@using AirlineReservation.Models
+@{
+    ViewData["Title"] = $"User — {Model.FirstName} {Model.LastName}";
+    var recentBookings = ViewBag.RecentBookings as List<Booking> ?? new List<Booking>();
+}
+
+<div class="section-head">
+    <div>
+        <span class="eyebrow">User Management</span>
+        <h2>@Model.FirstName @Model.LastName</h2>
+        <p class="text-muted">@Model.Email · Member since @Model.CreatedAt.ToString("MMMM dd, yyyy")</p>
+    </div>
+    <div style="display:flex;gap:10px">
+        <a asp-action="Edit" asp-route-id="@Model.UserId" class="btn btn-primary">Edit User</a>
+        <a asp-action="Index" class="btn btn-ghost">Back to List</a>
+    </div>
+</div>
+
+@if (TempData["Message"] != null)
+{
+    <div class="alert alert-success mt-2">@TempData["Message"]</div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger mt-2">@TempData["Error"]</div>
+}
+
+<div class="booking-layout" style="margin-top:20px">
+    <div class="booking-main">
+        <div class="aside-card">
+            <h3>Account Details</h3>
+            <div class="fare-row"><span>User ID</span><span>#@Model.UserId</span></div>
+            <div class="fare-row"><span>Full Name</span><span>@Model.FirstName @Model.LastName</span></div>
+            <div class="fare-row"><span>Email</span><span>@Model.Email</span></div>
+            <div class="fare-row"><span>Phone Number</span><span>@(string.IsNullOrWhiteSpace(Model.PhoneNumber) ? "Not provided" : Model.PhoneNumber)</span></div>
+            <div class="fare-row"><span>Role</span><span>@Model.Role</span></div>
+            <div class="fare-row"><span>SkyMiles Balance</span><span>@Model.SkyMiles.ToString("N0") pts</span></div>
+            <div class="fare-row"><span>Gender</span><span>@(Model.Gender ?? "Not specified")</span></div>
+            <div class="fare-row"><span>Age</span><span>@(Model.Age > 0 ? Model.Age.ToString() : "Not specified")</span></div>
+            <div class="fare-row"><span>Address</span><span>@(Model.Address ?? "Not specified")</span></div>
+        </div>
+
+        <div class="aside-card" style="margin-top:20px">
+            <h3>Admin Password Reset</h3>
+            <form asp-action="AdminResetPassword" method="post" style="display:flex;gap:12px;align-items:flex-end">
+                <input type="hidden" name="userId" value="@Model.UserId" />
+                <div class="field" style="flex:1">
+                    <label for="newPassword">New Password</label>
+                    <input id="newPassword" name="newPassword" type="password" class="input" placeholder="Minimum 8 characters" required minlength="8" />
+                </div>
+                <button type="submit" class="btn btn-primary" onclick="return confirm('Are you sure you want to reset this user password?')">Reset Password</button>
+            </form>
+        </div>
+    </div>
+
+    <aside class="booking-aside">
+        <div class="aside-card">
+            <h3>Recent Bookings (@recentBookings.Count)</h3>
+            @if (recentBookings.Any())
+            {
+                <div style="display:flex;flex-direction:column;gap:10px">
+                    @foreach (var b in recentBookings)
+                    {
+                        <div style="border-bottom:1px solid var(--border);padding-bottom:10px">
+                            <div style="display:flex;justify-content:space-between">
+                                <b>Ref: @(b.ConfirmationNumber ?? b.BookingId.ToString())</b>
+                                <span class="badge-status">@b.BookingStatus</span>
+                            </div>
+                            <small class="text-muted">Flight @(b.Flight?.FlightNumber ?? b.FlightId.ToString()) · @b.BookingDate.ToString("MMM dd, yyyy")</small>
+                            <div><strong>@b.TotalPrice.ToString("C")</strong></div>
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <p class="text-muted" style="margin:0">No bookings found for this user.</p>
+            }
+        </div>
+    </aside>
+</div>

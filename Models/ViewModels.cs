@@ -131,6 +131,27 @@ public class UserWithStats
     public int ActiveBookings { get; set; }
 }
 
+public class AdminUserCreateViewModel
+{
+    [Required, StringLength(50)] public string FirstName { get; set; } = string.Empty;
+    [Required, StringLength(50)] public string LastName { get; set; } = string.Empty;
+    [Required, EmailAddress, StringLength(100)] public string Email { get; set; } = string.Empty;
+    [Required, MinLength(8)] public string Password { get; set; } = string.Empty;
+    [Phone] public string? PhoneNumber { get; set; }
+    public UserRole Role { get; set; } = UserRole.RegisteredUser;
+}
+
+public class AdminUserEditViewModel
+{
+    public int UserId { get; set; }
+    [Required, StringLength(50)] public string FirstName { get; set; } = string.Empty;
+    [Required, StringLength(50)] public string LastName { get; set; } = string.Empty;
+    [Required, EmailAddress, StringLength(100)] public string Email { get; set; } = string.Empty;
+    [Phone] public string? PhoneNumber { get; set; }
+    public UserRole Role { get; set; } = UserRole.RegisteredUser;
+    public int SkyMiles { get; set; }
+}
+
 public class FlightStatusViewModel
 {
     [StringLength(20)] public string? FlightNumber { get; set; }

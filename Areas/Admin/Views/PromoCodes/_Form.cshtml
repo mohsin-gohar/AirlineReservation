@@ -24,7 +24,7 @@
             </div>
             <div class="field">
                 <label asp-for="DiscountType">Discount type</label>
-                <select asp-for="DiscountType" class="input">
+                <select asp-for="DiscountType" class="input" aria-label="Discount type">
                     <option value="@PromoDiscountType.Percentage">Percentage (%)</option>
                     <option value="@PromoDiscountType.FixedAmount">Fixed amount</option>
                 </select>

@@ -69,7 +69,7 @@ public class AccessibilityTests(E2EFixture app)
         var json = await page.EvaluateAsync<string>(@"async () => {
             const r = await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa'] } });
             return JSON.stringify(r.violations.map(v => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.length,
-                targets: v.nodes.slice(0, 3).map(n => n.target.join(' ')) })));
+                targets: v.nodes.slice(0, 3).map(n => (n.target.join(' ') + ' [' + (n.html || '') + ']')) })));
         }");
         using var doc = JsonDocument.Parse(json);
         var list = new List<AxeViolation>();

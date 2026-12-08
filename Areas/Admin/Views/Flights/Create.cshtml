@@ -20,14 +20,14 @@
             <div class="form-section-title">Route</div>
             <div class="field">
                 <label asp-for="OriginCityId">Origin city</label>
-                <select asp-for="OriginCityId" class="input" asp-items="@(new SelectList(ViewBag.Cities, "CityId", "CityName"))">
+                <select asp-for="OriginCityId" class="input" asp-items="@(new SelectList(ViewBag.Cities, "CityId", "CityName"))" aria-label="Origin city">
                     <option value="">Select origin</option>
                 </select>
                 <span asp-validation-for="OriginCityId" class="text-danger"></span>
             </div>
             <div class="field">
                 <label asp-for="DestinationCityId">Destination city</label>
-                <select asp-for="DestinationCityId" class="input" asp-items="@(new SelectList(ViewBag.Cities, "CityId", "CityName"))">
+                <select asp-for="DestinationCityId" class="input" asp-items="@(new SelectList(ViewBag.Cities, "CityId", "CityName"))" aria-label="Destination city">
                     <option value="">Select destination</option>
                 </select>
                 <span asp-validation-for="DestinationCityId" class="text-danger"></span>
@@ -62,7 +62,7 @@
             </div>
             <div class="field">
                 <label asp-for="FlightStatus">Status</label>
-                <select asp-for="FlightStatus" class="input" asp-items="Html.GetEnumSelectList<FlightStatus>()"></select>
+                <select asp-for="FlightStatus" class="input" asp-items="Html.GetEnumSelectList<FlightStatus>()" aria-label="Flight status"></select>
             </div>
         </div>
         <div style="display:flex;gap:12px;margin-top:var(--s3)">

@@ -37,31 +37,29 @@ public class AuthController(ApplicationDbContext db, IPasswordHasher<User> hashe
 
         // Store a single-use, time-limited reset token, then deliver it through the configured
         // notification transport (SMTP in production, logged preview in development).
-        user.PasswordResetKey = $"pwd-reset:{user.UserId}:{Guid.NewGuid():N}";
+        var (storedKey, externalToken) = PasswordResetTokenHelper.GenerateToken(user.UserId);
+        user.PasswordResetKey = storedKey;
         user.PasswordResetExpiry = DateTime.UtcNow.AddHours(1);
         await db.SaveChangesAsync();
 
-        try { await delivery.SendPasswordResetAsync(user.Email, user.PasswordResetKey); }
+        try { await delivery.SendPasswordResetAsync(user.Email, externalToken); }
         catch { /* never reveal delivery/account state to the caller */ }
 
         return Ok(generic);
     }
 
-    [HttpPost("reset-password"), EnableRateLimiting("public-lookup")]
+    [HttpPost("api-reset-password"), EnableRateLimiting("public-lookup")]
     public async Task<ActionResult<TokenResponse>> ResetPassword(ResetPasswordRequest request)
     {
         if (request == null || string.IsNullOrWhiteSpace(request.Token) || string.IsNullOrWhiteSpace(request.NewPassword))
             return BadRequest("Token and new password are required.");
 
         var parts = request.Token.Split(':');
-        if (parts.Length != 3 || parts[0] != "pwd-reset") return BadRequest("Invalid token format.");
-
-        if (!int.TryParse(parts[1], out int userId)) return BadRequest("Invalid token format.");
+        if (parts.Length != 3 || !string.Equals(parts[0], "pwd-reset", StringComparison.Ordinal) || !int.TryParse(parts[1], out int userId))
+            return BadRequest("Invalid token format.");
 
         var user = await db.Users.FindAsync(userId);
-        if (user == null || user.PasswordResetKey == null || user.PasswordResetExpiry < DateTime.UtcNow)
-            return BadRequest("Invalid or expired reset token.");
-        if (!string.Equals(user.PasswordResetKey, request.Token, StringComparison.Ordinal))
+        if (user == null || !PasswordResetTokenHelper.ValidateToken(user.PasswordResetKey, request.Token, userId, user.PasswordResetExpiry))
             return BadRequest("Invalid or expired reset token.");
 
         if (request.NewPassword.Length < 8)

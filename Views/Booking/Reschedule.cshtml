@@ -57,10 +57,28 @@
                     </label>
                 }
             }
-            <div style="display:flex;gap:12px;flex-wrap:wrap">
+            <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:20px">
                 <button class="btn btn-primary" type="submit" id="rescheduleSubmit" disabled>Confirm new flight(s)</button>
                 <a class="btn btn-ghost" asp-action="MyBookings">Keep current flight</a>
             </div>
         </form>
     }
+</div>
+@section Scripts {
+    <script>
+        (function () {
+            var radios = document.querySelectorAll('input[type="radio"]');
+            var btn = document.getElementById('rescheduleSubmit');
+            if (!radios.length || !btn) return;
+            function check() {
+                var isRound = @(ViewBag.IsRoundTrip is true ? "true" : "false");
+                var outbound = document.querySelector('input[name="newFlightId"]:checked');
+                var inbound = document.querySelector('input[name="returnFlightId"]:checked');
+                btn.disabled = isRound ? !(outbound && inbound) : !outbound;
+            }
+            radios.forEach(function (r) { r.addEventListener('change', check); });
+            check();
+        })();
+    </script>
+}
 </div>

@@ -50,15 +50,26 @@ public sealed class SmtpNotificationDelivery(
             return new NotificationDeliveryResult(false, "Recipient email address is missing.");
         try
         {
-            var baseUrl = (configuration["App:PublicBaseUrl"] ?? "http://localhost:5000").TrimEnd('/');
-            var link = $"{baseUrl}/reset-password?token={Uri.EscapeDataString(resetToken)}";
+            var rawBaseUrl = configuration["App:PublicBaseUrl"];
+            var env = configuration["ASPNETCORE_ENVIRONMENT"] ?? "Development";
+            if (string.Equals(env, "Production", StringComparison.OrdinalIgnoreCase))
+            {
+                if (string.IsNullOrWhiteSpace(rawBaseUrl) || rawBaseUrl.Contains("localhost", StringComparison.OrdinalIgnoreCase))
+                {
+                    logger.LogError("App:PublicBaseUrl must be configured in Production and cannot contain localhost.");
+                    return new NotificationDeliveryResult(false, "Missing or invalid production App:PublicBaseUrl configuration.");
+                }
+            }
+
+            var baseUrl = (rawBaseUrl ?? "http://localhost:5000").TrimEnd('/');
+            var link = $"{baseUrl}/Account/ResetPassword?token={Uri.EscapeDataString(resetToken)}";
             var body = $"Hi,\n\nWe received a request to reset your SkyPulse password. Open the link below within one hour to choose a new password:\n\n{link}\n\nIf you did not request this, you can safely ignore this email.\n\n— SkyPulse Airlines";
             await SendEmailAsync(email, "SkyPulse password reset", body, ct);
             return new NotificationDeliveryResult(true, null);
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "SMTP password-reset delivery failed.");
+            logger.LogWarning(ex, "SMTP password-reset delivery failed safely without exposing credentials.");
             return new NotificationDeliveryResult(false, ex.Message);
         }
     }

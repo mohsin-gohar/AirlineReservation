@@ -1,0 +1,53 @@
+@model AirlineReservation.Models.AdminUserCreateViewModel
+@using AirlineReservation.Models
+@{ ViewData["Title"] = "Create User"; }
+
+<div class="section-head">
+    <div>
+        <span class="eyebrow">User Management</span>
+        <h2>Create New User</h2>
+    </div>
+    <a asp-action="Index" class="btn btn-ghost">Back to List</a>
+</div>
+
+<div class="form-card" style="max-width:600px;margin:20px 0">
+    <form asp-action="Create" method="post">
+        <div asp-validation-summary="All" class="validation-summary-errors"></div>
+        <div class="form-grid">
+            <div class="field">
+                <label asp-for="FirstName">First Name</label>
+                <input asp-for="FirstName" class="form-input" required />
+                <span asp-validation-for="FirstName" class="text-danger"></span>
+            </div>
+            <div class="field">
+                <label asp-for="LastName">Last Name</label>
+                <input asp-for="LastName" class="form-input" required />
+                <span asp-validation-for="LastName" class="text-danger"></span>
+            </div>
+            <div class="field wide">
+                <label asp-for="Email">Email Address</label>
+                <input asp-for="Email" type="email" class="form-input" required />
+                <span asp-validation-for="Email" class="text-danger"></span>
+            </div>
+            <div class="field wide">
+                <label asp-for="Password">Password</label>
+                <input asp-for="Password" type="password" class="form-input" required minlength="8" placeholder="At least 8 characters" />
+                <span asp-validation-for="Password" class="text-danger"></span>
+            </div>
+            <div class="field">
+                <label asp-for="PhoneNumber">Phone Number</label>
+                <input asp-for="PhoneNumber" class="form-input" placeholder="e.g. +1 555 000 0000" />
+                <span asp-validation-for="PhoneNumber" class="text-danger"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Role">Role</label>
+                <select asp-for="Role" class="form-select" asp-items="Html.GetEnumSelectList<UserRole>()" aria-label="Role"></select>
+                <span asp-validation-for="Role" class="text-danger"></span>
+            </div>
+        </div>
+        <div style="margin-top:20px;display:flex;gap:12px">
+            <button type="submit" class="btn btn-primary">Create User</button>
+            <a asp-action="Index" class="btn btn-ghost">Cancel</a>
+        </div>
+    </form>
+</div>

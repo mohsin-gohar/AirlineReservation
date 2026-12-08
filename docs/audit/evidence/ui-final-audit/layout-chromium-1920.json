@@ -51,7 +51,7 @@
     "path": "/Home/About",
     "status": 200,
     "overflow": 0,
-    "textLength": 1478,
+    "textLength": 1477,
     "brokenLocalImages": [],
     "offenders": []
   },
@@ -187,7 +187,7 @@
     "path": "/Admin/Users",
     "status": 200,
     "overflow": 0,
-    "textLength": 408,
+    "textLength": 566,
     "brokenLocalImages": [],
     "offenders": []
   },

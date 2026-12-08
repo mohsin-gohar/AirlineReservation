@@ -48,12 +48,13 @@ Updated: 2026-12-08
 ## Phase 8 — SkyMiles (COMPLETE, verified)
 - Existing earning/redemption reversal + reinstatement preserved; tests green.
 
-## Phase 9 — Notifications / email (COMPLETE code paths; external SMTP creds required for real sends)
-- `INotificationDelivery.SendPasswordResetAsync` (default-safe) + `SmtpNotificationDelivery` SMTP implementation + `LoggingNotificationDelivery` preview.
-- Password reset: API + MVC `ForgotPassword`/`ResetPassword`, single-use time-limited token, no plaintext storage, enumeration-safe, rate limiting, anti-forgery, views, login link. Email contains a one-hour link to `/reset-password?token=…`.
-- Booking confirmation, blocking reminder, schedule change, cancellation + refund emails queued; SMTP templates; background dispatcher with retry/idempotency.
-- Password-reset email delivery wired; only real SMTP credentials/`Notifications:Provider=smtp` are external.
-- Tests: `Phase31PasswordResetDeliveryTests`, cancellation-notification test.
+## Phase 9 — Notifications / email (COMPLETE code paths + local SMTP verification; external SMTP creds required for real inbox delivery)
+- `INotificationDelivery.SendPasswordResetAsync` (non-breaking default) + `SmtpNotificationDelivery` SMTP implementation + `LoggingNotificationDelivery` preview.
+- SMTP correct sender/recipient/subject + reset link `/Account/ResetPassword?token=…`; one-hour single-use token; no plaintext; enumeration-safe; rate limiting; anti-forgery; login link.
+- **Local SMTP capture test** (`Phase33SmtpSendTests`) verifies actual emitted message against an in-process server (no external credentials).
+- Booking confirmation, blocking reminder, schedule change, cancellation + refund emails queued; SMTP templates; background dispatcher retry/idempotency.
+- Production `App:PublicBaseUrl` validation rejects localhost/missing base URL; `SmtpSettings.ValidateForProduction` checks host/port/sender/TLS/credentials.
+- Only real inbox delivery needs real SMTP credentials/`Notifications:Provider=smtp`.
 
 ## Phase 10 — UI / responsive (COMPLETE; verified via Playwright E2E visual smoke tests)
 - Seat map responsive styles; responsive admin promo forms; existing responsive layouts preserved.
@@ -65,7 +66,7 @@ Updated: 2026-12-08
 - Promo redemption transactional with booking; redemption caps rechecked server-side.
 
 ## Phase 12 — Final QA (COMPLETE automated; all unit & E2E tests passing)
-- Full unit/integration test suite: **195 passed, 7 skipped (local SQL Server dependency), 0 failed** (Total 202).
+- Full unit/integration test suite: **201 passed, 7 skipped, 0 failed** (Total 208); skipped items are environment-dependent checks not available in this run.
 - Full Playwright E2E test suite: **41 passed, 0 skipped, 0 failed** (Total 41).
 - Build: **0 warnings / 0 errors** (`TreatWarningsAsErrors=true`).
 - `dotnet ef migrations has-pending-model-changes`: none. All EF Core migrations up to date (`Phase30SeatsAndPromoCodes`).

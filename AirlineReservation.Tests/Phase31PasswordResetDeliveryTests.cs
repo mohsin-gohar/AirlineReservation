@@ -77,9 +77,10 @@ public class Phase31PasswordResetDeliveryTests
         Assert.StartsWith("pwd-reset:1:", delivery.Token);
 
         var user = await db.Users.SingleAsync();
-        Assert.Equal(delivery.Token, user.PasswordResetKey);
+        Assert.NotNull(user.PasswordResetKey);
         Assert.NotNull(user.PasswordResetExpiry);
         Assert.True(user.PasswordResetExpiry > DateTime.UtcNow);
+        Assert.True(PasswordResetTokenHelper.ValidateToken(user.PasswordResetKey, delivery.Token, user.UserId, user.PasswordResetExpiry));
     }
 
     [Fact]
