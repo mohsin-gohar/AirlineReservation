@@ -21,21 +21,21 @@
 `dotnet build AirlineReservation.sln --no-restore --nologo` → **Build succeeded. 0 Warning(s), 0 Error(s)** (TreatWarningsAsErrors=true).
 
 ## 4. Test results
-- Unit: **164 passed, 0 failed, 7 skipped** (SQL Server integration, skipped because no server), Total 171.
-- E2E: **34 passed, 0 failed, 0 skipped** per browser (Chromium, Firefox, WebKit) = 102 E2E runs.
-- Total automated: 198 (164 unit + 34 E2E), 0 failures.
+- Unit: **170 passed, 0 failed, 7 skipped** (SQL Server integration, skipped because no server), Total 177.
+- E2E: Chromium **41 passed, 0 failed, 0 skipped** (34 journeys + 7 visual-viewport tests). Firefox and WebKit: **34/34 each** on the last cross-browser run, before the final CSS-only admin-dashboard fix (not rerun after it).
+- Total automated on the latest full Chromium run: 211 (170 unit + 41 E2E), 0 failures.
 
 ## 5. SQL Server integration
 **0 SQL Server tests executed. 7 skipped.** No SQL Server engine, LocalDB or Docker available (`sqlservr.exe` absent; no MSSQL service). Tests are designed to skip (not pass) without `SQLSERVER_TEST_CONNECTION`. Setup doc: `docs/operations/SQL_SERVER_INTEGRATION_SETUP.md`.
 
 ## 6. Browser E2E
-34/34 per engine (Chromium, Firefox, WebKit). Coverage: home/info pages, registration/login/logout, search validation, direct+connecting results, invalid booking lookup, complete purchase with persisted confirmation (verified via status + MyBookings), invalid passenger form, draft/emergency-contact continuity, cancellation + admin reinstatement via real UI, reschedule page, confirm-modal Escape, admin authorization/dashboard/management/invalid input, responsive overflow.
+Chromium: **41/41 passed** (34 journeys + 7 visual-viewport tests). Firefox/WebKit: 34/34 each on the last cross-browser run (before the final CSS-only admin-dashboard fix). Coverage: home/info pages, registration/login/logout, search validation, direct+connecting results, invalid booking lookup, complete purchase with persisted confirmation (verified via status + MyBookings), invalid passenger form, draft/emergency-contact continuity, cancellation + admin reinstatement via real UI, reschedule page, confirm-modal Escape, admin authorization/dashboard/management/invalid input, responsive overflow.
 
 ## 7. Accessibility
 axe-core (vendored, WCAG A/AA) on 14 pages (Chromium): **0 violations** (critical/serious/moderate/minor all 0). Machine-readable evidence: `docs/audit/evidence/phase15/axe-chromium-*.json`. Manual screen-reader/full keyboard walk-through NOT performed.
 
 ## 8. Responsive
-Home: 1440/1280/1024/768/430/390/375/360 px. Login: 1440/1024/768/390/360 px. No horizontal overflow in any browser run.
+Automated visual smoke (Chromium): **27 pages × 7 viewports** (360, 390, 768, 1024, 1280, 1440, 1920 px) = 189 checks, **0 horizontal overflow, 0 broken local images**, 0 console errors. Evidence: `docs/audit/evidence/ui-final-audit/layout-chromium-<width>.json`.
 
 ## 9. Security
 - Auth/RBAC/ownership/CSRF/rate-limiting/security headers verified by code inspection + tests.

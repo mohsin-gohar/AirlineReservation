@@ -1,0 +1,1935 @@
+[
+  {
+    "path": "/",
+    "status": 200,
+    "overflow": 0,
+    "textLength": 4040,
+    "brokenLocalImages": [],
+    "offenders": [
+      {
+        "$id": "2",
+        "tag": "a",
+        "id": null,
+        "cls": "skip-link",
+        "left": -999,
+        "right": -856,
+        "width": 143,
+        "pos": "absolute"
+      }
+    ]
+  },
+  {
+    "path": "/Flight/Search",
+    "status": 200,
+    "overflow": 0,
+    "textLength": 1188,
+    "brokenLocalImages": [],
+    "offenders": [
+      {
+        "$id": "2",
+        "tag": "a",
+        "id": null,
+        "cls": "skip-link",
+        "left": -999,
+        "right": -856,
+        "width": 143,
+        "pos": "absolute"
+      }
+    ]
+  },
+  {
+    "path": "/Flight/Status",
+    "status": 200,
+    "overflow": 0,
+    "textLength": 812,
+    "brokenLocalImages": [],
+    "offenders": [
+      {
+        "$id": "2",
+        "tag": "a",
+        "id": null,
+        "cls": "skip-link",
+        "left": -999,
+        "right": -856,
+        "width": 143,
+        "pos": "absolute"
+      }
+    ]
+  },
+  {
+    "path": "/Flight/Details/1",
+    "status": 200,
+    "overflow": 0,
+    "textLength": 992,
+    "brokenLocalImages": [],
+    "offenders": [
+      {
+        "$id": "2",
+        "tag": "a",
+        "id": null,
+        "cls": "skip-link",
+        "left": -999,
+        "right": -856,
+        "width": 143,
+        "pos": "absolute"
+      }
+    ]
+  },
+  {
+    "path": "/Account/Login",
+    "status": 200,
+    "overflow": 0,
+    "textLength": 979,
+    "brokenLocalImages": [],
+    "offenders": [
+      {
+        "$id": "2",
+        "tag": "a",
+        "id": null,
+        "cls": "skip-link",
+        "left": -999,
+        "right": -856,
+        "width": 143,
+        "pos": "absolute"
+      }
+    ]
+  },
+  {
+    "path": "/Account/Register",
+    "status": 200,
+    "overflow": 0,
+    "textLength": 1134,
+    "brokenLocalImages": [],
+    "offenders": [
+      {
+        "$id": "2",
+        "tag": "a",
+        "id": null,
+        "cls": "skip-link",
+        "left": -999,
+        "right": -856,
+        "width": 143,
+        "pos": "absolute"
+      }
+    ]
+  },
+  {
+    "path": "/Home/About",
+    "status": 200,
+    "overflow": 0,
+    "textLength": 1376,
+    "brokenLocalImages": [],
+    "offenders": [
+      {
+        "$id": "2",
+        "tag": "a",
+        "id": null,
+        "cls": "skip-link",
+        "left": -999,
+        "right": -856,
+        "width": 143,
+        "pos": "absolute"
+      }
+    ]
+  },
+  {
+    "path": "/Home/Contact",
+    "status": 200,
+    "overflow": 0,
+    "textLength": 966,
+    "brokenLocalImages": [],
+    "offenders": [
+      {
+        "$id": "2",
+        "tag": "a",
+        "id": null,
+        "cls": "skip-link",
+        "left": -999,
+        "right": -856,
+        "width": 143,
+        "pos": "absolute"
+      }
+    ]
+  },
+  {
+    "path": "/Home/Privacy",
+    "status": 200,
+    "overflow": 0,
+    "textLength": 1429,
+    "brokenLocalImages": [],
+    "offenders": [
+      {
+        "$id": "2",
+        "tag": "a",
+        "id": null,
+        "cls": "skip-link",
+        "left": -999,
+        "right": -856,
+        "width": 143,
+        "pos": "absolute"
+      }
+    ]
+  },
+  {
+    "path": "/Home/Destinations",
+    "status": 200,
+    "overflow": 0,
+    "textLength": 1386,
+    "brokenLocalImages": [],
+    "offenders": [
+      {
+        "$id": "2",
+        "tag": "a",
+        "id": null,
+        "cls": "skip-link",
+        "left": -999,
+        "right": -856,
+        "width": 143,
+        "pos": "absolute"
+      }
+    ]
+  },
+  {
+    "path": "/Home/Offers",
+    "status": 200,
+    "overflow": 0,
+    "textLength": 2209,
+    "brokenLocalImages": [],
+    "offenders": [
+      {
+        "$id": "2",
+        "tag": "a",
+        "id": null,
+        "cls": "skip-link",
+        "left": -999,
+        "right": -856,
+        "width": 143,
+        "pos": "absolute"
+      }
+    ]
+  },
+  {
+    "path": "/Profile",
+    "status": 200,
+    "overflow": 0,
+    "textLength": 1439,
+    "brokenLocalImages": [],
+    "offenders": [
+      {
+        "$id": "2",
+        "tag": "a",
+        "id": null,
+        "cls": "skip-link",
+        "left": -999,
+        "right": -856,
+        "width": 143,
+        "pos": "absolute"
+      }
+    ]
+  },
+  {
+    "path": "/Profile/Edit",
+    "status": 200,
+    "overflow": 0,
+    "textLength": 884,
+    "brokenLocalImages": [],
+    "offenders": [
+      {
+        "$id": "2",
+        "tag": "a",
+        "id": null,
+        "cls": "skip-link",
+        "left": -999,
+        "right": -856,
+        "width": 143,
+        "pos": "absolute"
+      }
+    ]
+  },
+  {
+    "path": "/Booking/MyBookings",
+    "status": 200,
+    "overflow": 0,
+    "textLength": 1489,
+    "brokenLocalImages": [],
+    "offenders": [
+      {
+        "$id": "2",
+        "tag": "a",
+        "id": null,
+        "cls": "skip-link",
+        "left": -999,
+        "right": -856,
+        "width": 143,
+        "pos": "absolute"
+      }
+    ]
+  },
+  {
+    "path": "/Booking/CheckIn",
+    "status": 200,
+    "overflow": 0,
+    "textLength": 1391,
+    "brokenLocalImages": [],
+    "offenders": [
+      {
+        "$id": "2",
+        "tag": "a",
+        "id": null,
+        "cls": "skip-link",
+        "left": -999,
+        "right": -856,
+        "width": 143,
+        "pos": "absolute"
+      }
+    ]
+  },
+  {
+    "path": "/Booking/Status",
+    "status": 200,
+    "overflow": 0,
+    "textLength": 1058,
+    "brokenLocalImages": [],
+    "offenders": [
+      {
+        "$id": "2",
+        "tag": "div",
+        "id": null,
+        "cls": "bp-main",
+        "left": 17,
+        "right": 381,
+        "width": 364,
+        "pos": "static"
+      },
+      {
+        "$id": "3",
+        "tag": "div",
+        "id": null,
+        "cls": "bp-stub",
+        "left": 17,
+        "right": 381,
+        "width": 364,
+        "pos": "static"
+      },
+      {
+        "$id": "4",
+        "tag": "a",
+        "id": null,
+        "cls": "skip-link",
+        "left": -999,
+        "right": -856,
+        "width": 143,
+        "pos": "absolute"
+      }
+    ]
+  },
+  {
+    "path": "/Home/Dashboard",
+    "status": 200,
+    "overflow": 0,
+    "textLength": 1230,
+    "brokenLocalImages": [],
+    "offenders": [
+      {
+        "$id": "2",
+        "tag": "table",
+        "id": null,
+        "cls": "data-table",
+        "left": 17,
+        "right": 828,
+        "width": 811,
+        "pos": "static"
+      },
+      {
+        "$id": "3",
+        "tag": "thead",
+        "id": null,
+        "cls": "",
+        "left": 17,
+        "right": 828,
+        "width": 811,
+        "pos": "static"
+      },
+      {
+        "$id": "4",
+        "tag": "tr",
+        "id": null,
+        "cls": "",
+        "left": 17,
+        "right": 828,
+        "width": 811,
+        "pos": "static"
+      },
+      {
+        "$id": "5",
+        "tag": "th",
+        "id": null,
+        "cls": "",
+        "left": 718,
+        "right": 828,
+        "width": 110,
+        "pos": "static"
+      },
+      {
+        "$id": "6",
+        "tag": "tbody",
+        "id": null,
+        "cls": "",
+        "left": 17,
+        "right": 828,
+        "width": 811,
+        "pos": "static"
+      },
+      {
+        "$id": "7",
+        "tag": "tr",
+        "id": null,
+        "cls": "",
+        "left": 17,
+        "right": 828,
+        "width": 811,
+        "pos": "static"
+      },
+      {
+        "$id": "8",
+        "tag": "td",
+        "id": null,
+        "cls": "",
+        "left": 718,
+        "right": 828,
+        "width": 110,
+        "pos": "static"
+      },
+      {
+        "$id": "9",
+        "tag": "tr",
+        "id": null,
+        "cls": "",
+        "left": 17,
+        "right": 828,
+        "width": 811,
+        "pos": "static"
+      },
+      {
+        "$id": "10",
+        "tag": "td",
+        "id": null,
+        "cls": "",
+        "left": 718,
+        "right": 828,
+        "width": 110,
+        "pos": "static"
+      },
+      {
+        "$id": "11",
+        "tag": "tr",
+        "id": null,
+        "cls": "",
+        "left": 17,
+        "right": 828,
+        "width": 811,
+        "pos": "static"
+      },
+      {
+        "$id": "12",
+        "tag": "td",
+        "id": null,
+        "cls": "",
+        "left": 718,
+        "right": 828,
+        "width": 110,
+        "pos": "static"
+      },
+      {
+        "$id": "13",
+        "tag": "tr",
+        "id": null,
+        "cls": "",
+        "left": 17,
+        "right": 828,
+        "width": 811,
+        "pos": "static"
+      },
+      {
+        "$id": "14",
+        "tag": "td",
+        "id": null,
+        "cls": "",
+        "left": 718,
+        "right": 828,
+        "width": 110,
+        "pos": "static"
+      },
+      {
+        "$id": "15",
+        "tag": "a",
+        "id": null,
+        "cls": "btn btn-ghost btn-sm",
+        "left": 742,
+        "right": 804,
+        "width": 62,
+        "pos": "static"
+      },
+      {
+        "$id": "16",
+        "tag": "a",
+        "id": null,
+        "cls": "btn btn-ghost btn-sm",
+        "left": 742,
+        "right": 804,
+        "width": 62,
+        "pos": "static"
+      }
+    ]
+  },
+  {
+    "path": "/Booking/Create?flightId=1",
+    "status": 200,
+    "overflow": 0,
+    "textLength": 1175,
+    "brokenLocalImages": [],
+    "offenders": [
+      {
+        "$id": "2",
+        "tag": "a",
+        "id": null,
+        "cls": "skip-link",
+        "left": -999,
+        "right": -856,
+        "width": 143,
+        "pos": "absolute"
+      }
+    ]
+  },
+  {
+    "path": "/Admin",
+    "status": 200,
+    "overflow": 0,
+    "textLength": 1720,
+    "brokenLocalImages": [],
+    "offenders": [
+      {
+        "$id": "2",
+        "tag": "table",
+        "id": null,
+        "cls": "data-table",
+        "left": 13,
+        "right": 786,
+        "width": 773,
+        "pos": "static"
+      },
+      {
+        "$id": "3",
+        "tag": "thead",
+        "id": null,
+        "cls": "",
+        "left": 13,
+        "right": 786,
+        "width": 773,
+        "pos": "static"
+      },
+      {
+        "$id": "4",
+        "tag": "tr",
+        "id": null,
+        "cls": "",
+        "left": 13,
+        "right": 786,
+        "width": 773,
+        "pos": "static"
+      },
+      {
+        "$id": "5",
+        "tag": "th",
+        "id": null,
+        "cls": "",
+        "left": 690,
+        "right": 786,
+        "width": 96,
+        "pos": "static"
+      },
+      {
+        "$id": "6",
+        "tag": "tbody",
+        "id": null,
+        "cls": "",
+        "left": 13,
+        "right": 786,
+        "width": 773,
+        "pos": "static"
+      },
+      {
+        "$id": "7",
+        "tag": "tr",
+        "id": null,
+        "cls": "",
+        "left": 13,
+        "right": 786,
+        "width": 773,
+        "pos": "static"
+      },
+      {
+        "$id": "8",
+        "tag": "td",
+        "id": null,
+        "cls": "price-cell",
+        "left": 690,
+        "right": 786,
+        "width": 96,
+        "pos": "static"
+      },
+      {
+        "$id": "9",
+        "tag": "tr",
+        "id": null,
+        "cls": "",
+        "left": 13,
+        "right": 786,
+        "width": 773,
+        "pos": "static"
+      },
+      {
+        "$id": "10",
+        "tag": "td",
+        "id": null,
+        "cls": "price-cell",
+        "left": 690,
+        "right": 786,
+        "width": 96,
+        "pos": "static"
+      },
+      {
+        "$id": "11",
+        "tag": "tr",
+        "id": null,
+        "cls": "",
+        "left": 13,
+        "right": 786,
+        "width": 773,
+        "pos": "static"
+      },
+      {
+        "$id": "12",
+        "tag": "td",
+        "id": null,
+        "cls": "price-cell",
+        "left": 690,
+        "right": 786,
+        "width": 96,
+        "pos": "static"
+      },
+      {
+        "$id": "13",
+        "tag": "tr",
+        "id": null,
+        "cls": "",
+        "left": 13,
+        "right": 786,
+        "width": 773,
+        "pos": "static"
+      },
+      {
+        "$id": "14",
+        "tag": "td",
+        "id": null,
+        "cls": "price-cell",
+        "left": 690,
+        "right": 786,
+        "width": 96,
+        "pos": "static"
+      },
+      {
+        "$id": "15",
+        "tag": "th",
+        "id": null,
+        "cls": "",
+        "left": 571,
+        "right": 690,
+        "width": 119,
+        "pos": "static"
+      },
+      {
+        "$id": "16",
+        "tag": "td",
+        "id": null,
+        "cls": "",
+        "left": 571,
+        "right": 690,
+        "width": 119,
+        "pos": "static"
+      }
+    ]
+  },
+  {
+    "path": "/Admin/Flights",
+    "status": 200,
+    "overflow": 0,
+    "textLength": 871,
+    "brokenLocalImages": [],
+    "offenders": [
+      {
+        "$id": "2",
+        "tag": "table",
+        "id": "flightsTable",
+        "cls": "data-table",
+        "left": 13,
+        "right": 893,
+        "width": 880,
+        "pos": "static"
+      },
+      {
+        "$id": "3",
+        "tag": "thead",
+        "id": null,
+        "cls": "",
+        "left": 13,
+        "right": 893,
+        "width": 880,
+        "pos": "static"
+      },
+      {
+        "$id": "4",
+        "tag": "tr",
+        "id": null,
+        "cls": "",
+        "left": 13,
+        "right": 893,
+        "width": 880,
+        "pos": "static"
+      },
+      {
+        "$id": "5",
+        "tag": "th",
+        "id": null,
+        "cls": "",
+        "left": 773,
+        "right": 893,
+        "width": 120,
+        "pos": "static"
+      },
+      {
+        "$id": "6",
+        "tag": "tbody",
+        "id": null,
+        "cls": "",
+        "left": 13,
+        "right": 893,
+        "width": 880,
+        "pos": "static"
+      },
+      {
+        "$id": "7",
+        "tag": "tr",
+        "id": null,
+        "cls": "",
+        "left": 13,
+        "right": 893,
+        "width": 880,
+        "pos": "static"
+      },
+      {
+        "$id": "8",
+        "tag": "td",
+        "id": null,
+        "cls": "",
+        "left": 773,
+        "right": 893,
+        "width": 120,
+        "pos": "static"
+      },
+      {
+        "$id": "9",
+        "tag": "tr",
+        "id": null,
+        "cls": "",
+        "left": 13,
+        "right": 893,
+        "width": 880,
+        "pos": "static"
+      },
+      {
+        "$id": "10",
+        "tag": "td",
+        "id": null,
+        "cls": "",
+        "left": 773,
+        "right": 893,
+        "width": 120,
+        "pos": "static"
+      },
+      {
+        "$id": "11",
+        "tag": "tr",
+        "id": null,
+        "cls": "",
+        "left": 13,
+        "right": 893,
+        "width": 880,
+        "pos": "static"
+      },
+      {
+        "$id": "12",
+        "tag": "td",
+        "id": null,
+        "cls": "",
+        "left": 773,
+        "right": 893,
+        "width": 120,
+        "pos": "static"
+      },
+      {
+        "$id": "13",
+        "tag": "tr",
+        "id": null,
+        "cls": "",
+        "left": 13,
+        "right": 893,
+        "width": 880,
+        "pos": "static"
+      },
+      {
+        "$id": "14",
+        "tag": "td",
+        "id": null,
+        "cls": "",
+        "left": 773,
+        "right": 893,
+        "width": 120,
+        "pos": "static"
+      },
+      {
+        "$id": "15",
+        "tag": "tr",
+        "id": null,
+        "cls": "",
+        "left": 13,
+        "right": 893,
+        "width": 880,
+        "pos": "static"
+      },
+      {
+        "$id": "16",
+        "tag": "td",
+        "id": null,
+        "cls": "",
+        "left": 773,
+        "right": 893,
+        "width": 120,
+        "pos": "static"
+      }
+    ]
+  },
+  {
+    "path": "/Admin/Flights/Create",
+    "status": 200,
+    "overflow": 0,
+    "textLength": 616,
+    "brokenLocalImages": [],
+    "offenders": [
+      {
+        "$id": "2",
+        "tag": "aside",
+        "id": "adminSidebar",
+        "cls": "admin-sidebar",
+        "left": -264,
+        "right": 0,
+        "width": 264,
+        "pos": "fixed"
+      },
+      {
+        "$id": "3",
+        "tag": "a",
+        "id": null,
+        "cls": "admin-brand",
+        "left": -264,
+        "right": 0,
+        "width": 264,
+        "pos": "static"
+      },
+      {
+        "$id": "4",
+        "tag": "nav",
+        "id": null,
+        "cls": "admin-nav",
+        "left": -264,
+        "right": 0,
+        "width": 264,
+        "pos": "static"
+      },
+      {
+        "$id": "5",
+        "tag": "span",
+        "id": null,
+        "cls": "group",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "6",
+        "tag": "a",
+        "id": null,
+        "cls": "",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "7",
+        "tag": "a",
+        "id": null,
+        "cls": "active",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "8",
+        "tag": "a",
+        "id": null,
+        "cls": "",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "9",
+        "tag": "a",
+        "id": null,
+        "cls": "",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "10",
+        "tag": "a",
+        "id": null,
+        "cls": "",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "11",
+        "tag": "div",
+        "id": null,
+        "cls": "divider",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "12",
+        "tag": "a",
+        "id": null,
+        "cls": "",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "13",
+        "tag": "div",
+        "id": null,
+        "cls": "divider",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "14",
+        "tag": "span",
+        "id": null,
+        "cls": "group",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "15",
+        "tag": "a",
+        "id": null,
+        "cls": "",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "16",
+        "tag": "form",
+        "id": null,
+        "cls": "",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      }
+    ]
+  },
+  {
+    "path": "/Admin/Flights/Edit/1",
+    "status": 200,
+    "overflow": 0,
+    "textLength": 586,
+    "brokenLocalImages": [],
+    "offenders": [
+      {
+        "$id": "2",
+        "tag": "aside",
+        "id": "adminSidebar",
+        "cls": "admin-sidebar",
+        "left": -264,
+        "right": 0,
+        "width": 264,
+        "pos": "fixed"
+      },
+      {
+        "$id": "3",
+        "tag": "a",
+        "id": null,
+        "cls": "admin-brand",
+        "left": -264,
+        "right": 0,
+        "width": 264,
+        "pos": "static"
+      },
+      {
+        "$id": "4",
+        "tag": "nav",
+        "id": null,
+        "cls": "admin-nav",
+        "left": -264,
+        "right": 0,
+        "width": 264,
+        "pos": "static"
+      },
+      {
+        "$id": "5",
+        "tag": "span",
+        "id": null,
+        "cls": "group",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "6",
+        "tag": "a",
+        "id": null,
+        "cls": "",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "7",
+        "tag": "a",
+        "id": null,
+        "cls": "active",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "8",
+        "tag": "a",
+        "id": null,
+        "cls": "",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "9",
+        "tag": "a",
+        "id": null,
+        "cls": "",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "10",
+        "tag": "a",
+        "id": null,
+        "cls": "",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "11",
+        "tag": "div",
+        "id": null,
+        "cls": "divider",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "12",
+        "tag": "a",
+        "id": null,
+        "cls": "",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "13",
+        "tag": "div",
+        "id": null,
+        "cls": "divider",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "14",
+        "tag": "span",
+        "id": null,
+        "cls": "group",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "15",
+        "tag": "a",
+        "id": null,
+        "cls": "",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "16",
+        "tag": "form",
+        "id": null,
+        "cls": "",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      }
+    ]
+  },
+  {
+    "path": "/Admin/Bookings",
+    "status": 200,
+    "overflow": 0,
+    "textLength": 993,
+    "brokenLocalImages": [],
+    "offenders": [
+      {
+        "$id": "2",
+        "tag": "table",
+        "id": "bookingsTable",
+        "cls": "data-table",
+        "left": 13,
+        "right": 1338,
+        "width": 1325,
+        "pos": "static"
+      },
+      {
+        "$id": "3",
+        "tag": "thead",
+        "id": null,
+        "cls": "",
+        "left": 13,
+        "right": 1338,
+        "width": 1325,
+        "pos": "static"
+      },
+      {
+        "$id": "4",
+        "tag": "tr",
+        "id": null,
+        "cls": "",
+        "left": 13,
+        "right": 1338,
+        "width": 1325,
+        "pos": "static"
+      },
+      {
+        "$id": "5",
+        "tag": "th",
+        "id": null,
+        "cls": "",
+        "left": 1156,
+        "right": 1338,
+        "width": 182,
+        "pos": "static"
+      },
+      {
+        "$id": "6",
+        "tag": "tbody",
+        "id": null,
+        "cls": "",
+        "left": 13,
+        "right": 1338,
+        "width": 1325,
+        "pos": "static"
+      },
+      {
+        "$id": "7",
+        "tag": "tr",
+        "id": null,
+        "cls": "",
+        "left": 13,
+        "right": 1338,
+        "width": 1325,
+        "pos": "static"
+      },
+      {
+        "$id": "8",
+        "tag": "td",
+        "id": null,
+        "cls": "",
+        "left": 1156,
+        "right": 1338,
+        "width": 182,
+        "pos": "static"
+      },
+      {
+        "$id": "9",
+        "tag": "tr",
+        "id": null,
+        "cls": "",
+        "left": 13,
+        "right": 1338,
+        "width": 1325,
+        "pos": "static"
+      },
+      {
+        "$id": "10",
+        "tag": "td",
+        "id": null,
+        "cls": "",
+        "left": 1156,
+        "right": 1338,
+        "width": 182,
+        "pos": "static"
+      },
+      {
+        "$id": "11",
+        "tag": "tr",
+        "id": null,
+        "cls": "",
+        "left": 13,
+        "right": 1338,
+        "width": 1325,
+        "pos": "static"
+      },
+      {
+        "$id": "12",
+        "tag": "td",
+        "id": null,
+        "cls": "",
+        "left": 1156,
+        "right": 1338,
+        "width": 182,
+        "pos": "static"
+      },
+      {
+        "$id": "13",
+        "tag": "tr",
+        "id": null,
+        "cls": "",
+        "left": 13,
+        "right": 1338,
+        "width": 1325,
+        "pos": "static"
+      },
+      {
+        "$id": "14",
+        "tag": "td",
+        "id": null,
+        "cls": "",
+        "left": 1156,
+        "right": 1338,
+        "width": 182,
+        "pos": "static"
+      },
+      {
+        "$id": "15",
+        "tag": "form",
+        "id": "ref: \u003CNode\u003E",
+        "cls": "",
+        "left": 1180,
+        "right": 1314,
+        "width": 134,
+        "pos": "static"
+      },
+      {
+        "$id": "16",
+        "tag": "button",
+        "id": null,
+        "cls": "btn btn-ghost btn-sm",
+        "left": 1264,
+        "right": 1314,
+        "width": 50,
+        "pos": "static"
+      }
+    ]
+  },
+  {
+    "path": "/Admin/Users",
+    "status": 200,
+    "overflow": 0,
+    "textLength": 398,
+    "brokenLocalImages": [],
+    "offenders": [
+      {
+        "$id": "2",
+        "tag": "table",
+        "id": "usersTable",
+        "cls": "data-table",
+        "left": 13,
+        "right": 1189,
+        "width": 1176,
+        "pos": "static"
+      },
+      {
+        "$id": "3",
+        "tag": "thead",
+        "id": null,
+        "cls": "",
+        "left": 13,
+        "right": 1189,
+        "width": 1176,
+        "pos": "static"
+      },
+      {
+        "$id": "4",
+        "tag": "tr",
+        "id": null,
+        "cls": "",
+        "left": 13,
+        "right": 1189,
+        "width": 1176,
+        "pos": "static"
+      },
+      {
+        "$id": "5",
+        "tag": "th",
+        "id": null,
+        "cls": "",
+        "left": 1031,
+        "right": 1189,
+        "width": 158,
+        "pos": "static"
+      },
+      {
+        "$id": "6",
+        "tag": "tbody",
+        "id": null,
+        "cls": "",
+        "left": 13,
+        "right": 1189,
+        "width": 1176,
+        "pos": "static"
+      },
+      {
+        "$id": "7",
+        "tag": "tr",
+        "id": null,
+        "cls": "",
+        "left": 13,
+        "right": 1189,
+        "width": 1176,
+        "pos": "static"
+      },
+      {
+        "$id": "8",
+        "tag": "td",
+        "id": null,
+        "cls": "",
+        "left": 1031,
+        "right": 1189,
+        "width": 158,
+        "pos": "static"
+      },
+      {
+        "$id": "9",
+        "tag": "tr",
+        "id": null,
+        "cls": "",
+        "left": 13,
+        "right": 1189,
+        "width": 1176,
+        "pos": "static"
+      },
+      {
+        "$id": "10",
+        "tag": "td",
+        "id": null,
+        "cls": "",
+        "left": 1031,
+        "right": 1189,
+        "width": 158,
+        "pos": "static"
+      },
+      {
+        "$id": "11",
+        "tag": "th",
+        "id": null,
+        "cls": "",
+        "left": 849,
+        "right": 1031,
+        "width": 182,
+        "pos": "static"
+      },
+      {
+        "$id": "12",
+        "tag": "td",
+        "id": null,
+        "cls": "",
+        "left": 849,
+        "right": 1031,
+        "width": 182,
+        "pos": "static"
+      },
+      {
+        "$id": "13",
+        "tag": "td",
+        "id": null,
+        "cls": "",
+        "left": 849,
+        "right": 1031,
+        "width": 182,
+        "pos": "static"
+      },
+      {
+        "$id": "14",
+        "tag": "th",
+        "id": null,
+        "cls": "",
+        "left": 729,
+        "right": 849,
+        "width": 119,
+        "pos": "static"
+      },
+      {
+        "$id": "15",
+        "tag": "td",
+        "id": null,
+        "cls": "price-cell",
+        "left": 729,
+        "right": 849,
+        "width": 119,
+        "pos": "static"
+      },
+      {
+        "$id": "16",
+        "tag": "td",
+        "id": null,
+        "cls": "price-cell",
+        "left": 729,
+        "right": 849,
+        "width": 119,
+        "pos": "static"
+      }
+    ]
+  },
+  {
+    "path": "/Admin/CancellationPolicy",
+    "status": 200,
+    "overflow": 0,
+    "textLength": 364,
+    "brokenLocalImages": [],
+    "offenders": [
+      {
+        "$id": "2",
+        "tag": "table",
+        "id": "rulesTable",
+        "cls": "data-table",
+        "left": 13,
+        "right": 887,
+        "width": 874,
+        "pos": "static"
+      },
+      {
+        "$id": "3",
+        "tag": "thead",
+        "id": null,
+        "cls": "",
+        "left": 13,
+        "right": 887,
+        "width": 874,
+        "pos": "static"
+      },
+      {
+        "$id": "4",
+        "tag": "tr",
+        "id": null,
+        "cls": "",
+        "left": 13,
+        "right": 887,
+        "width": 874,
+        "pos": "static"
+      },
+      {
+        "$id": "5",
+        "tag": "th",
+        "id": null,
+        "cls": "",
+        "left": 767,
+        "right": 887,
+        "width": 120,
+        "pos": "static"
+      },
+      {
+        "$id": "6",
+        "tag": "tbody",
+        "id": null,
+        "cls": "",
+        "left": 13,
+        "right": 887,
+        "width": 874,
+        "pos": "static"
+      },
+      {
+        "$id": "7",
+        "tag": "tr",
+        "id": null,
+        "cls": "",
+        "left": 13,
+        "right": 887,
+        "width": 874,
+        "pos": "static"
+      },
+      {
+        "$id": "8",
+        "tag": "td",
+        "id": null,
+        "cls": "",
+        "left": 767,
+        "right": 887,
+        "width": 120,
+        "pos": "static"
+      },
+      {
+        "$id": "9",
+        "tag": "tr",
+        "id": null,
+        "cls": "",
+        "left": 13,
+        "right": 887,
+        "width": 874,
+        "pos": "static"
+      },
+      {
+        "$id": "10",
+        "tag": "td",
+        "id": null,
+        "cls": "",
+        "left": 767,
+        "right": 887,
+        "width": 120,
+        "pos": "static"
+      },
+      {
+        "$id": "11",
+        "tag": "tr",
+        "id": null,
+        "cls": "",
+        "left": 13,
+        "right": 887,
+        "width": 874,
+        "pos": "static"
+      },
+      {
+        "$id": "12",
+        "tag": "td",
+        "id": null,
+        "cls": "",
+        "left": 767,
+        "right": 887,
+        "width": 120,
+        "pos": "static"
+      },
+      {
+        "$id": "13",
+        "tag": "div",
+        "id": null,
+        "cls": "action-cell",
+        "left": 791,
+        "right": 863,
+        "width": 72,
+        "pos": "static"
+      },
+      {
+        "$id": "14",
+        "tag": "form",
+        "id": null,
+        "cls": "",
+        "left": 829,
+        "right": 863,
+        "width": 34,
+        "pos": "static"
+      },
+      {
+        "$id": "15",
+        "tag": "button",
+        "id": null,
+        "cls": "icon-btn danger",
+        "left": 829,
+        "right": 863,
+        "width": 34,
+        "pos": "static"
+      },
+      {
+        "$id": "16",
+        "tag": "div",
+        "id": null,
+        "cls": "action-cell",
+        "left": 791,
+        "right": 863,
+        "width": 72,
+        "pos": "static"
+      }
+    ]
+  },
+  {
+    "path": "/Admin/CancellationPolicy/Create",
+    "status": 200,
+    "overflow": 0,
+    "textLength": 355,
+    "brokenLocalImages": [],
+    "offenders": [
+      {
+        "$id": "2",
+        "tag": "aside",
+        "id": "adminSidebar",
+        "cls": "admin-sidebar",
+        "left": -264,
+        "right": 0,
+        "width": 264,
+        "pos": "fixed"
+      },
+      {
+        "$id": "3",
+        "tag": "a",
+        "id": null,
+        "cls": "admin-brand",
+        "left": -264,
+        "right": 0,
+        "width": 264,
+        "pos": "static"
+      },
+      {
+        "$id": "4",
+        "tag": "nav",
+        "id": null,
+        "cls": "admin-nav",
+        "left": -264,
+        "right": 0,
+        "width": 264,
+        "pos": "static"
+      },
+      {
+        "$id": "5",
+        "tag": "span",
+        "id": null,
+        "cls": "group",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "6",
+        "tag": "a",
+        "id": null,
+        "cls": "",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "7",
+        "tag": "a",
+        "id": null,
+        "cls": "",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "8",
+        "tag": "a",
+        "id": null,
+        "cls": "",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "9",
+        "tag": "a",
+        "id": null,
+        "cls": "",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "10",
+        "tag": "a",
+        "id": null,
+        "cls": "active",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "11",
+        "tag": "div",
+        "id": null,
+        "cls": "divider",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "12",
+        "tag": "a",
+        "id": null,
+        "cls": "",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "13",
+        "tag": "div",
+        "id": null,
+        "cls": "divider",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "14",
+        "tag": "span",
+        "id": null,
+        "cls": "group",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "15",
+        "tag": "a",
+        "id": null,
+        "cls": "",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "16",
+        "tag": "form",
+        "id": null,
+        "cls": "",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      }
+    ]
+  },
+  {
+    "path": "/Admin/Reports",
+    "status": 200,
+    "overflow": 0,
+    "textLength": 626,
+    "brokenLocalImages": [],
+    "offenders": [
+      {
+        "$id": "2",
+        "tag": "aside",
+        "id": "adminSidebar",
+        "cls": "admin-sidebar",
+        "left": -264,
+        "right": 0,
+        "width": 264,
+        "pos": "fixed"
+      },
+      {
+        "$id": "3",
+        "tag": "a",
+        "id": null,
+        "cls": "admin-brand",
+        "left": -264,
+        "right": 0,
+        "width": 264,
+        "pos": "static"
+      },
+      {
+        "$id": "4",
+        "tag": "nav",
+        "id": null,
+        "cls": "admin-nav",
+        "left": -264,
+        "right": 0,
+        "width": 264,
+        "pos": "static"
+      },
+      {
+        "$id": "5",
+        "tag": "span",
+        "id": null,
+        "cls": "group",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "6",
+        "tag": "a",
+        "id": null,
+        "cls": "",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "7",
+        "tag": "a",
+        "id": null,
+        "cls": "",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "8",
+        "tag": "a",
+        "id": null,
+        "cls": "",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "9",
+        "tag": "a",
+        "id": null,
+        "cls": "",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "10",
+        "tag": "a",
+        "id": null,
+        "cls": "",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "11",
+        "tag": "div",
+        "id": null,
+        "cls": "divider",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "12",
+        "tag": "a",
+        "id": null,
+        "cls": "active",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "13",
+        "tag": "div",
+        "id": null,
+        "cls": "divider",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "14",
+        "tag": "span",
+        "id": null,
+        "cls": "group",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "15",
+        "tag": "a",
+        "id": null,
+        "cls": "",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      },
+      {
+        "$id": "16",
+        "tag": "form",
+        "id": null,
+        "cls": "",
+        "left": -250,
+        "right": -14,
+        "width": 236,
+        "pos": "static"
+      }
+    ]
+  }
+]

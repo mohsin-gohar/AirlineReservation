@@ -72,6 +72,7 @@ public class VisualSmokeTests(E2EFixture app)
                     const offenders = [...document.querySelectorAll('body *')]
                         .map(el => ({ el, r: el.getBoundingClientRect() }))
                         .filter(x => x.r.width > 0 && (x.r.right > cw + 1 || x.r.left < -1))
+                        .sort((a, b) => b.r.right - a.r.right)
                         .slice(0, 15)
                         .map(x => ({
                             tag: x.el.tagName.toLowerCase(),
@@ -79,7 +80,8 @@ public class VisualSmokeTests(E2EFixture app)
                             cls: (x.el.getAttribute('class') || '').slice(0, 80),
                             left: Math.round(x.r.left),
                             right: Math.round(x.r.right),
-                            width: Math.round(x.r.width)
+                            width: Math.round(x.r.width),
+                            pos: getComputedStyle(x.el).position
                         }));
                     return {
                         overflow: document.documentElement.scrollWidth - window.innerWidth,
