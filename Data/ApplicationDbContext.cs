@@ -24,6 +24,9 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<SkyMilesTransaction> SkyMilesTransactions => Set<SkyMilesTransaction>();
     public DbSet<NewsletterSubscription> NewsletterSubscriptions => Set<NewsletterSubscription>();
+    public DbSet<SeatAssignment> SeatAssignments => Set<SeatAssignment>();
+    public DbSet<PromoCode> PromoCodes => Set<PromoCode>();
+    public DbSet<PromoRedemption> PromoRedemptions => Set<PromoRedemption>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -106,6 +109,31 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         modelBuilder.Entity<NewsletterSubscription>().HasIndex(x => x.Email).IsUnique();
         modelBuilder.Entity<NewsletterSubscription>().HasKey(x => x.SubscriptionId);
         modelBuilder.Entity<NewsletterSubscription>().Property(x => x.SubscribedAt).IsRequired();
+
+        // Seat selection: one seat per passenger, and one passenger can never hold two seats.
+        modelBuilder.Entity<SeatAssignment>().HasIndex(x => new { x.FlightId, x.SeatNumber }).IsUnique();
+        modelBuilder.Entity<SeatAssignment>()
+            .HasOne(x => x.Flight).WithMany().HasForeignKey(x => x.FlightId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<SeatAssignment>()
+            .HasOne(x => x.Passenger).WithOne(x => x.Seat).HasForeignKey<SeatAssignment>(x => x.PassengerId)
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<SeatAssignment>().Property(x => x.SeatNumber).HasMaxLength(5);
+
+        // Promo codes: code unique, monetary precision, and one redemption per booking.
+        modelBuilder.Entity<PromoCode>().HasIndex(x => x.Code).IsUnique();
+        modelBuilder.Entity<PromoCode>().Property(x => x.Value).HasPrecision(18, 2);
+        modelBuilder.Entity<PromoCode>().Property(x => x.MinimumSpend).HasPrecision(18, 2);
+        modelBuilder.Entity<PromoRedemption>()
+            .HasIndex(x => new { x.PromoCodeId, x.BookingId }).IsUnique().HasFilter("[BookingId] IS NOT NULL");
+        modelBuilder.Entity<PromoRedemption>().Property(x => x.DiscountAmount).HasPrecision(18, 2);
+        modelBuilder.Entity<PromoRedemption>()
+            .HasOne(x => x.PromoCode).WithMany(x => x.Redemptions).HasForeignKey(x => x.PromoCodeId)
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<PromoRedemption>()
+            .HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<PromoRedemption>()
+            .HasOne(x => x.Booking).WithMany().HasForeignKey(x => x.BookingId).OnDelete(DeleteBehavior.SetNull);
+        modelBuilder.Entity<Booking>().Property(x => x.DiscountAmount).HasPrecision(18, 2);
 
         modelBuilder.Entity<City>().HasData(
             new City { CityId = 1, CityName = "New York", StateOrRegion = "New York", Country = "USA" },

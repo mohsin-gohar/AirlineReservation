@@ -5,18 +5,7 @@
     "overflow": 0,
     "textLength": 4140,
     "brokenLocalImages": [],
-    "offenders": [
-      {
-        "$id": "2",
-        "tag": "a",
-        "id": null,
-        "cls": "skip-link",
-        "left": -999,
-        "right": -856,
-        "width": 143,
-        "pos": "absolute"
-      }
-    ]
+    "offenders": []
   },
   {
     "path": "/Flight/Search",
@@ -24,18 +13,7 @@
     "overflow": 0,
     "textLength": 1288,
     "brokenLocalImages": [],
-    "offenders": [
-      {
-        "$id": "2",
-        "tag": "a",
-        "id": null,
-        "cls": "skip-link",
-        "left": -999,
-        "right": -856,
-        "width": 143,
-        "pos": "absolute"
-      }
-    ]
+    "offenders": []
   },
   {
     "path": "/Flight/Status",
@@ -43,18 +21,7 @@
     "overflow": 0,
     "textLength": 912,
     "brokenLocalImages": [],
-    "offenders": [
-      {
-        "$id": "2",
-        "tag": "a",
-        "id": null,
-        "cls": "skip-link",
-        "left": -999,
-        "right": -856,
-        "width": 143,
-        "pos": "absolute"
-      }
-    ]
+    "offenders": []
   },
   {
     "path": "/Flight/Details/1",
@@ -62,37 +29,15 @@
     "overflow": 0,
     "textLength": 1092,
     "brokenLocalImages": [],
-    "offenders": [
-      {
-        "$id": "2",
-        "tag": "a",
-        "id": null,
-        "cls": "skip-link",
-        "left": -999,
-        "right": -856,
-        "width": 143,
-        "pos": "absolute"
-      }
-    ]
+    "offenders": []
   },
   {
     "path": "/Account/Login",
     "status": 200,
     "overflow": 0,
-    "textLength": 1079,
+    "textLength": 1098,
     "brokenLocalImages": [],
-    "offenders": [
-      {
-        "$id": "2",
-        "tag": "a",
-        "id": null,
-        "cls": "skip-link",
-        "left": -999,
-        "right": -856,
-        "width": 143,
-        "pos": "absolute"
-      }
-    ]
+    "offenders": []
   },
   {
     "path": "/Account/Register",
@@ -100,37 +45,15 @@
     "overflow": 0,
     "textLength": 1234,
     "brokenLocalImages": [],
-    "offenders": [
-      {
-        "$id": "2",
-        "tag": "a",
-        "id": null,
-        "cls": "skip-link",
-        "left": -999,
-        "right": -856,
-        "width": 143,
-        "pos": "absolute"
-      }
-    ]
+    "offenders": []
   },
   {
     "path": "/Home/About",
     "status": 200,
     "overflow": 0,
-    "textLength": 1475,
+    "textLength": 1478,
     "brokenLocalImages": [],
-    "offenders": [
-      {
-        "$id": "2",
-        "tag": "a",
-        "id": null,
-        "cls": "skip-link",
-        "left": -999,
-        "right": -856,
-        "width": 143,
-        "pos": "absolute"
-      }
-    ]
+    "offenders": []
   },
   {
     "path": "/Home/Contact",
@@ -138,18 +61,7 @@
     "overflow": 0,
     "textLength": 1066,
     "brokenLocalImages": [],
-    "offenders": [
-      {
-        "$id": "2",
-        "tag": "a",
-        "id": null,
-        "cls": "skip-link",
-        "left": -999,
-        "right": -856,
-        "width": 143,
-        "pos": "absolute"
-      }
-    ]
+    "offenders": []
   },
   {
     "path": "/Home/Privacy",
@@ -157,18 +69,7 @@
     "overflow": 0,
     "textLength": 1529,
     "brokenLocalImages": [],
-    "offenders": [
-      {
-        "$id": "2",
-        "tag": "a",
-        "id": null,
-        "cls": "skip-link",
-        "left": -999,
-        "right": -856,
-        "width": 143,
-        "pos": "absolute"
-      }
-    ]
+    "offenders": []
   },
   {
     "path": "/Home/Destinations",
@@ -176,18 +77,7 @@
     "overflow": 0,
     "textLength": 1486,
     "brokenLocalImages": [],
-    "offenders": [
-      {
-        "$id": "2",
-        "tag": "a",
-        "id": null,
-        "cls": "skip-link",
-        "left": -999,
-        "right": -856,
-        "width": 143,
-        "pos": "absolute"
-      }
-    ]
+    "offenders": []
   },
   {
     "path": "/Home/Offers",
@@ -195,37 +85,15 @@
     "overflow": 0,
     "textLength": 2309,
     "brokenLocalImages": [],
-    "offenders": [
-      {
-        "$id": "2",
-        "tag": "a",
-        "id": null,
-        "cls": "skip-link",
-        "left": -999,
-        "right": -856,
-        "width": 143,
-        "pos": "absolute"
-      }
-    ]
+    "offenders": []
   },
   {
     "path": "/Profile",
     "status": 200,
     "overflow": 0,
-    "textLength": 1538,
+    "textLength": 1539,
     "brokenLocalImages": [],
-    "offenders": [
-      {
-        "$id": "2",
-        "tag": "a",
-        "id": null,
-        "cls": "skip-link",
-        "left": -999,
-        "right": -856,
-        "width": 143,
-        "pos": "absolute"
-      }
-    ]
+    "offenders": []
   },
   {
     "path": "/Profile/Edit",
@@ -233,18 +101,7 @@
     "overflow": 0,
     "textLength": 984,
     "brokenLocalImages": [],
-    "offenders": [
-      {
-        "$id": "2",
-        "tag": "a",
-        "id": null,
-        "cls": "skip-link",
-        "left": -999,
-        "right": -856,
-        "width": 143,
-        "pos": "absolute"
-      }
-    ]
+    "offenders": []
   },
   {
     "path": "/Booking/MyBookings",
@@ -252,18 +109,7 @@
     "overflow": 0,
     "textLength": 1589,
     "brokenLocalImages": [],
-    "offenders": [
-      {
-        "$id": "2",
-        "tag": "a",
-        "id": null,
-        "cls": "skip-link",
-        "left": -999,
-        "right": -856,
-        "width": 143,
-        "pos": "absolute"
-      }
-    ]
+    "offenders": []
   },
   {
     "path": "/Booking/CheckIn",
@@ -271,81 +117,37 @@
     "overflow": 0,
     "textLength": 1491,
     "brokenLocalImages": [],
-    "offenders": [
-      {
-        "$id": "2",
-        "tag": "a",
-        "id": null,
-        "cls": "skip-link",
-        "left": -999,
-        "right": -856,
-        "width": 143,
-        "pos": "absolute"
-      }
-    ]
+    "offenders": []
   },
   {
     "path": "/Booking/Status",
     "status": 200,
     "overflow": 0,
-    "textLength": 1158,
+    "textLength": 1182,
     "brokenLocalImages": [],
-    "offenders": [
-      {
-        "$id": "2",
-        "tag": "a",
-        "id": null,
-        "cls": "skip-link",
-        "left": -999,
-        "right": -856,
-        "width": 143,
-        "pos": "absolute"
-      }
-    ]
+    "offenders": []
   },
   {
     "path": "/Home/Dashboard",
     "status": 200,
     "overflow": 0,
-    "textLength": 1330,
+    "textLength": 1329,
     "brokenLocalImages": [],
-    "offenders": [
-      {
-        "$id": "2",
-        "tag": "a",
-        "id": null,
-        "cls": "skip-link",
-        "left": -999,
-        "right": -856,
-        "width": 143,
-        "pos": "absolute"
-      }
-    ]
+    "offenders": []
   },
   {
     "path": "/Booking/Create?flightId=1",
     "status": 200,
     "overflow": 0,
-    "textLength": 1312,
+    "textLength": 2489,
     "brokenLocalImages": [],
-    "offenders": [
-      {
-        "$id": "2",
-        "tag": "a",
-        "id": null,
-        "cls": "skip-link",
-        "left": -999,
-        "right": -856,
-        "width": 143,
-        "pos": "absolute"
-      }
-    ]
+    "offenders": []
   },
   {
     "path": "/Admin",
     "status": 200,
     "overflow": 0,
-    "textLength": 1718,
+    "textLength": 1730,
     "brokenLocalImages": [],
     "offenders": [
       {
@@ -354,8 +156,8 @@
         "id": null,
         "cls": "data-table",
         "left": 885,
-        "right": 1446,
-        "width": 561,
+        "right": 1450,
+        "width": 565,
         "pos": "static"
       },
       {
@@ -364,8 +166,8 @@
         "id": null,
         "cls": "",
         "left": 885,
-        "right": 1446,
-        "width": 561,
+        "right": 1450,
+        "width": 565,
         "pos": "static"
       },
       {
@@ -374,8 +176,8 @@
         "id": null,
         "cls": "",
         "left": 885,
-        "right": 1446,
-        "width": 561,
+        "right": 1450,
+        "width": 565,
         "pos": "static"
       },
       {
@@ -383,8 +185,8 @@
         "tag": "th",
         "id": null,
         "cls": "",
-        "left": 1353,
-        "right": 1446,
+        "left": 1357,
+        "right": 1450,
         "width": 93,
         "pos": "static"
       },
@@ -394,8 +196,8 @@
         "id": null,
         "cls": "",
         "left": 885,
-        "right": 1446,
-        "width": 561,
+        "right": 1450,
+        "width": 565,
         "pos": "static"
       },
       {
@@ -404,8 +206,8 @@
         "id": null,
         "cls": "",
         "left": 885,
-        "right": 1446,
-        "width": 561,
+        "right": 1450,
+        "width": 565,
         "pos": "static"
       },
       {
@@ -413,8 +215,8 @@
         "tag": "td",
         "id": null,
         "cls": "price-cell",
-        "left": 1353,
-        "right": 1446,
+        "left": 1357,
+        "right": 1450,
         "width": 93,
         "pos": "static"
       },
@@ -424,8 +226,8 @@
         "id": null,
         "cls": "",
         "left": 885,
-        "right": 1446,
-        "width": 561,
+        "right": 1450,
+        "width": 565,
         "pos": "static"
       },
       {
@@ -433,20 +235,10 @@
         "tag": "td",
         "id": null,
         "cls": "price-cell",
-        "left": 1353,
-        "right": 1446,
+        "left": 1357,
+        "right": 1450,
         "width": 93,
         "pos": "static"
-      },
-      {
-        "$id": "11",
-        "tag": "a",
-        "id": null,
-        "cls": "skip-link",
-        "left": -999,
-        "right": -856,
-        "width": 143,
-        "pos": "absolute"
       }
     ]
   },
@@ -454,64 +246,31 @@
     "path": "/Admin/Flights",
     "status": 200,
     "overflow": 0,
-    "textLength": 869,
+    "textLength": 881,
     "brokenLocalImages": [],
-    "offenders": [
-      {
-        "$id": "2",
-        "tag": "a",
-        "id": null,
-        "cls": "skip-link",
-        "left": -999,
-        "right": -856,
-        "width": 143,
-        "pos": "absolute"
-      }
-    ]
+    "offenders": []
   },
   {
     "path": "/Admin/Flights/Create",
     "status": 200,
     "overflow": 0,
-    "textLength": 614,
+    "textLength": 626,
     "brokenLocalImages": [],
-    "offenders": [
-      {
-        "$id": "2",
-        "tag": "a",
-        "id": null,
-        "cls": "skip-link",
-        "left": -999,
-        "right": -856,
-        "width": 143,
-        "pos": "absolute"
-      }
-    ]
+    "offenders": []
   },
   {
     "path": "/Admin/Flights/Edit/1",
     "status": 200,
     "overflow": 0,
-    "textLength": 584,
+    "textLength": 596,
     "brokenLocalImages": [],
-    "offenders": [
-      {
-        "$id": "2",
-        "tag": "a",
-        "id": null,
-        "cls": "skip-link",
-        "left": -999,
-        "right": -856,
-        "width": 143,
-        "pos": "absolute"
-      }
-    ]
+    "offenders": []
   },
   {
     "path": "/Admin/Bookings",
     "status": 200,
     "overflow": 0,
-    "textLength": 991,
+    "textLength": 1003,
     "brokenLocalImages": [],
     "offenders": [
       {
@@ -520,8 +279,8 @@
         "id": "bookingsTable",
         "cls": "data-table",
         "left": 297,
-        "right": 1622,
-        "width": 1325,
+        "right": 1619,
+        "width": 1322,
         "pos": "static"
       },
       {
@@ -530,8 +289,8 @@
         "id": null,
         "cls": "",
         "left": 297,
-        "right": 1622,
-        "width": 1325,
+        "right": 1619,
+        "width": 1322,
         "pos": "static"
       },
       {
@@ -540,8 +299,8 @@
         "id": null,
         "cls": "",
         "left": 297,
-        "right": 1622,
-        "width": 1325,
+        "right": 1619,
+        "width": 1322,
         "pos": "static"
       },
       {
@@ -549,8 +308,8 @@
         "tag": "th",
         "id": null,
         "cls": "",
-        "left": 1440,
-        "right": 1622,
+        "left": 1438,
+        "right": 1619,
         "width": 182,
         "pos": "static"
       },
@@ -560,8 +319,8 @@
         "id": null,
         "cls": "",
         "left": 297,
-        "right": 1622,
-        "width": 1325,
+        "right": 1619,
+        "width": 1322,
         "pos": "static"
       },
       {
@@ -570,8 +329,8 @@
         "id": null,
         "cls": "",
         "left": 297,
-        "right": 1622,
-        "width": 1325,
+        "right": 1619,
+        "width": 1322,
         "pos": "static"
       },
       {
@@ -579,8 +338,8 @@
         "tag": "td",
         "id": null,
         "cls": "",
-        "left": 1440,
-        "right": 1622,
+        "left": 1438,
+        "right": 1619,
         "width": 182,
         "pos": "static"
       },
@@ -590,8 +349,8 @@
         "id": null,
         "cls": "",
         "left": 297,
-        "right": 1622,
-        "width": 1325,
+        "right": 1619,
+        "width": 1322,
         "pos": "static"
       },
       {
@@ -599,8 +358,8 @@
         "tag": "td",
         "id": null,
         "cls": "",
-        "left": 1440,
-        "right": 1622,
+        "left": 1438,
+        "right": 1619,
         "width": 182,
         "pos": "static"
       },
@@ -610,8 +369,8 @@
         "id": null,
         "cls": "",
         "left": 297,
-        "right": 1622,
-        "width": 1325,
+        "right": 1619,
+        "width": 1322,
         "pos": "static"
       },
       {
@@ -619,8 +378,8 @@
         "tag": "td",
         "id": null,
         "cls": "",
-        "left": 1440,
-        "right": 1622,
+        "left": 1438,
+        "right": 1619,
         "width": 182,
         "pos": "static"
       },
@@ -630,8 +389,8 @@
         "id": null,
         "cls": "",
         "left": 297,
-        "right": 1622,
-        "width": 1325,
+        "right": 1619,
+        "width": 1322,
         "pos": "static"
       },
       {
@@ -639,8 +398,8 @@
         "tag": "td",
         "id": null,
         "cls": "",
-        "left": 1440,
-        "right": 1622,
+        "left": 1438,
+        "right": 1619,
         "width": 182,
         "pos": "static"
       },
@@ -649,8 +408,8 @@
         "tag": "form",
         "id": "ref: \u003CNode\u003E",
         "cls": "",
-        "left": 1464,
-        "right": 1598,
+        "left": 1462,
+        "right": 1595,
         "width": 134,
         "pos": "static"
       },
@@ -659,8 +418,8 @@
         "tag": "button",
         "id": null,
         "cls": "btn btn-ghost btn-sm",
-        "left": 1548,
-        "right": 1598,
+        "left": 1546,
+        "right": 1595,
         "width": 50,
         "pos": "static"
       }
@@ -670,7 +429,7 @@
     "path": "/Admin/Users",
     "status": 200,
     "overflow": 0,
-    "textLength": 396,
+    "textLength": 408,
     "brokenLocalImages": [],
     "offenders": [
       {
@@ -679,8 +438,8 @@
         "id": "usersTable",
         "cls": "data-table",
         "left": 297,
-        "right": 1473,
-        "width": 1176,
+        "right": 1477,
+        "width": 1180,
         "pos": "static"
       },
       {
@@ -689,8 +448,8 @@
         "id": null,
         "cls": "",
         "left": 297,
-        "right": 1473,
-        "width": 1176,
+        "right": 1477,
+        "width": 1180,
         "pos": "static"
       },
       {
@@ -699,8 +458,8 @@
         "id": null,
         "cls": "",
         "left": 297,
-        "right": 1473,
-        "width": 1176,
+        "right": 1477,
+        "width": 1180,
         "pos": "static"
       },
       {
@@ -708,8 +467,8 @@
         "tag": "th",
         "id": null,
         "cls": "",
-        "left": 1315,
-        "right": 1473,
+        "left": 1319,
+        "right": 1477,
         "width": 158,
         "pos": "static"
       },
@@ -719,8 +478,8 @@
         "id": null,
         "cls": "",
         "left": 297,
-        "right": 1473,
-        "width": 1176,
+        "right": 1477,
+        "width": 1180,
         "pos": "static"
       },
       {
@@ -729,8 +488,8 @@
         "id": null,
         "cls": "",
         "left": 297,
-        "right": 1473,
-        "width": 1176,
+        "right": 1477,
+        "width": 1180,
         "pos": "static"
       },
       {
@@ -738,8 +497,8 @@
         "tag": "td",
         "id": null,
         "cls": "",
-        "left": 1315,
-        "right": 1473,
+        "left": 1319,
+        "right": 1477,
         "width": 158,
         "pos": "static"
       },
@@ -749,8 +508,8 @@
         "id": null,
         "cls": "",
         "left": 297,
-        "right": 1473,
-        "width": 1176,
+        "right": 1477,
+        "width": 1180,
         "pos": "static"
       },
       {
@@ -758,20 +517,10 @@
         "tag": "td",
         "id": null,
         "cls": "",
-        "left": 1315,
-        "right": 1473,
+        "left": 1319,
+        "right": 1477,
         "width": 158,
         "pos": "static"
-      },
-      {
-        "$id": "11",
-        "tag": "a",
-        "id": null,
-        "cls": "skip-link",
-        "left": -999,
-        "right": -856,
-        "width": 143,
-        "pos": "absolute"
       }
     ]
   },
@@ -779,57 +528,24 @@
     "path": "/Admin/CancellationPolicy",
     "status": 200,
     "overflow": 0,
-    "textLength": 362,
+    "textLength": 374,
     "brokenLocalImages": [],
-    "offenders": [
-      {
-        "$id": "2",
-        "tag": "a",
-        "id": null,
-        "cls": "skip-link",
-        "left": -999,
-        "right": -856,
-        "width": 143,
-        "pos": "absolute"
-      }
-    ]
+    "offenders": []
   },
   {
     "path": "/Admin/CancellationPolicy/Create",
     "status": 200,
     "overflow": 0,
-    "textLength": 353,
+    "textLength": 365,
     "brokenLocalImages": [],
-    "offenders": [
-      {
-        "$id": "2",
-        "tag": "a",
-        "id": null,
-        "cls": "skip-link",
-        "left": -999,
-        "right": -856,
-        "width": 143,
-        "pos": "absolute"
-      }
-    ]
+    "offenders": []
   },
   {
     "path": "/Admin/Reports",
     "status": 200,
     "overflow": 0,
-    "textLength": 624,
+    "textLength": 636,
     "brokenLocalImages": [],
-    "offenders": [
-      {
-        "$id": "2",
-        "tag": "a",
-        "id": null,
-        "cls": "skip-link",
-        "left": -999,
-        "right": -856,
-        "width": 143,
-        "pos": "absolute"
-      }
-    ]
+    "offenders": []
   }
 ]

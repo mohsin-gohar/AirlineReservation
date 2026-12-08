@@ -77,7 +77,22 @@ else
                         <div><small>Arrives</small><b>@Model.Flight?.ArrivalTime.ToString(@"hh\:mm")</b></div>
                         <div><small>Cabin</small><b>@(Model.SeatClassId == 2 ? "Business" : "Economy")</b></div>
                         <div><small>Travelers</small><b>@Model.PassengerCount</b></div>
+                        @if (Model.DiscountAmount > 0)
+                        {
+                            <div><small>Promo @(Model.PromoCode ?? "applied")</small><b>-@Model.DiscountAmount.ToString("C")</b></div>
+                        }
                     </div>
+                    @if (Model.Passengers.Count > 0)
+                    {
+                        var seatByPassenger = ViewBag.SeatByPassenger as Dictionary<int, string> ?? new Dictionary<int, string>();
+                        <ul class="pax-list" style="margin:10px 0 0;font-size:.88rem;list-style:none;padding:0">
+                            @foreach (var p in Model.Passengers)
+                            {
+                                var seatNumber = seatByPassenger.TryGetValue(p.PassengerId, out var pickedSeat) ? pickedSeat : "Auto";
+                                <li style="padding:4px 0"><b>@p.FirstName @p.LastName</b> · Seat @seatNumber</li>
+                            }
+                        </ul>
+                    }
                     @if (isMultiLeg)
                     {
                         <ol class="leg-list" style="margin:10px 0 0;padding-left:18px;font-size:.88rem">

@@ -48,6 +48,10 @@ public class BookingRequest
     public string IdempotencyKey { get; set; } = Guid.NewGuid().ToString("N");
     [StringLength(150)] public string? EmergencyContactName { get; set; }
     [Phone, StringLength(25)] public string? EmergencyContactPhone { get; set; }
+    // Optional promo code; validated and priced server-side (never trusted from the client).
+    [StringLength(40)] public string? PromoCode { get; set; }
+    // Optional passenger-to-seat choices for the primary flight (in passenger order).
+    public List<string> SeatNumbers { get; set; } = new();
     [NotMapped] public int PassengerCount => NumberOfAdults + NumberOfChildren + NumberOfSeniors;
     [NotMapped] public string SeatClassName => SeatClassId == 2 ? "Business" : "Economy";
     // Authoritative per-traveler fare, resolved server-side on every step. Never trusted from the client.
@@ -78,6 +82,18 @@ public class RegisterViewModel
     [StringLength(20)] public string? Gender { get; set; }
     [Range(0, 120)] public int? Age { get; set; }
     [StringLength(50)] public string? PreferredPaymentMethod { get; set; }
+}
+
+public class ForgotPasswordViewModel
+{
+    [Required, EmailAddress] public string Email { get; set; } = string.Empty;
+}
+
+public class ResetPasswordViewModel
+{
+    [Required] public string Token { get; set; } = string.Empty;
+    [Required, StringLength(100, MinimumLength = 8), DataType(DataType.Password)] public string Password { get; set; } = string.Empty;
+    [Required, DataType(DataType.Password), Compare(nameof(Password), ErrorMessage = "The passwords do not match.")] public string ConfirmPassword { get; set; } = string.Empty;
 }
 
 public class ProfileEditViewModel

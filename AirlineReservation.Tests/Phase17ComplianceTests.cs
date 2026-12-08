@@ -230,7 +230,7 @@ public class Phase17ComplianceTests
     {
         await using var db = CreateDb();
         var hasher = new PasswordHasher<User>();
-        var controller = new AccountController(db, hasher);
+        var controller = new AccountController(db, hasher, new LoggingNotificationDelivery(NullLogger<LoggingNotificationDelivery>.Instance));
         controller.ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { Session = new FakeSession() } };
         var model = new RegisterViewModel
         {

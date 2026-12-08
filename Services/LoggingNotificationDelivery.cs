@@ -25,4 +25,12 @@ public sealed class LoggingNotificationDelivery(ILogger<LoggingNotificationDeliv
             return Task.FromResult(new NotificationDeliveryResult(false, ex.Message));
         }
     }
+
+    public Task<NotificationDeliveryResult> SendPasswordResetAsync(string email, string resetToken, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        // Preview transport: log that a reset WOULD be delivered (never log the token itself).
+        logger.LogInformation("PREVIEW (no SMTP configured — email NOT actually sent): would deliver a password-reset link to {Email}.", email);
+        return Task.FromResult(new NotificationDeliveryResult(true, null));
+    }
 }

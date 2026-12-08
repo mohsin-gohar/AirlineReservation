@@ -160,13 +160,14 @@ public class Phase18ComplianceTests
     }
 
     [Fact]
-    public async Task Connecting_Reschedule_IsRejected()
+    public async Task Connecting_Reschedule_MovesAllLegsAtomically()
     {
         var day = DateTime.Today.AddDays(30);
         await using var db = CreateDb(User(),
             Flight(1, 1, 2, day, new TimeSpan(10, 0, 0), new TimeSpan(12, 0, 0), 200m),
             Flight(2, 2, 3, day, new TimeSpan(14, 0, 0), new TimeSpan(17, 0, 0), 250m),
-            Flight(3, 1, 2, day.AddDays(1), new TimeSpan(10, 0, 0), new TimeSpan(12, 0, 0), 220m));
+            Flight(3, 1, 2, day.AddDays(1), new TimeSpan(10, 0, 0), new TimeSpan(12, 0, 0), 220m),
+            Flight(4, 2, 3, day.AddDays(1), new TimeSpan(14, 0, 0), new TimeSpan(17, 0, 0), 260m));
         var service = CreateService(db);
         var created = await service.CreateAsync(1, new BookingRequest
         {
@@ -175,11 +176,25 @@ public class Phase18ComplianceTests
             Passengers = { new PassengerInput { FirstName = "Ada", LastName = "Lovelace" } }
         }, block: false);
         Assert.True(created.Success);
+        var primaryId = created.Booking!.BookingId;
 
-        var result = await service.RescheduleAsync(1, created.Booking!.BookingId, newFlightId: 3, returnFlightId: null);
+        var result = await service.RescheduleAsync(1, primaryId, newFlightId: 3, returnFlightId: null, legFlightIds: new List<int> { 3, 4 });
 
-        Assert.False(result.Success);
-        Assert.Contains("Connecting", result.Message);
+        Assert.True(result.Success);
+        var itineraryId = (await db.Bookings.FindAsync(primaryId))!.ItineraryId!.Value;
+        var legFlights = await db.ItineraryLegs.Where(l => l.ItineraryId == itineraryId).OrderBy(l => l.Sequence).Select(l => l.FlightId).ToListAsync();
+        Assert.Equal(new List<int> { 3, 4 }, legFlights);
+        var moved = await db.Bookings.Where(b => b.ItineraryId == itineraryId).OrderBy(b => b.DepartureDate).Select(b => b.FlightId).ToListAsync();
+        Assert.Equal(new List<int> { 3, 4 }, moved);
+        // Inventory: old legs restored, new legs reserved.
+        Assert.Equal(100, (await db.Flights.FindAsync(1))!.EconomySeats);
+        Assert.Equal(100, (await db.Flights.FindAsync(2))!.EconomySeats);
+        Assert.Equal(99, (await db.Flights.FindAsync(3))!.EconomySeats);
+        Assert.Equal(99, (await db.Flights.FindAsync(4))!.EconomySeats);
+        // Concrete seats moved with inventory.
+        Assert.Equal(0, await db.SeatAssignments.CountAsync(s => s.FlightId == 1 || s.FlightId == 2));
+        Assert.Equal(1, await db.SeatAssignments.CountAsync(s => s.FlightId == 3));
+        Assert.Equal(1, await db.SeatAssignments.CountAsync(s => s.FlightId == 4));
     }
 
     // ---- D. Revenue is derived from the completed payment ledger ----

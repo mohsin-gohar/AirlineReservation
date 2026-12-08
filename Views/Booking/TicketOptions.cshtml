@@ -6,6 +6,8 @@
     var flight = Model.Flight;
     var pax = req.PassengerCount;
     var total = req.TotalPrice;
+    var promoDiscount = ViewBag.PromoDiscount is decimal pd ? pd : 0m;
+    var payable = total - promoDiscount;
     var canBlock = flight.Departure > DateTime.Now.AddDays(14);
     // Every leg of the journey: connecting legs from ViewBag.Legs, otherwise the primary flight plus
     // the selected return flight for round trips.
@@ -67,10 +69,10 @@
                     <span class="flag">Recommended</span>
                     <span class="eyebrow">Buy ticket</span>
                     <h3>Instant e-ticket</h3>
-                    <div class="price-line">@total.ToString("C") <small>· charged once today</small></div>
+                    <div class="price-line">@payable.ToString("C") <small>· charged once today</small></div>
                     <ul class="option-feats">
                         <li><svg viewBox="0 0 24 24"><path d="M9 16.2l-3.5-3.5-1.4 1.4 4.9 4.9L20.3 7.7l-1.4-1.4z"/></svg>Immediate confirmation and e-ticket</li>
-                        <li><svg viewBox="0 0 24 24"><path d="M9 16.2l-3.5-3.5-1.4 1.4 4.9 4.9L20.3 7.7l-1.4-1.4z"/></svg>SkyMiles earned on the full fare</li>
+                        <li><svg viewBox="0 0 24 24"><path d="M9 16.2l-3.5-3.5-1.4 1.4 4.9 4.9L20.3 7.7l-1.4-1.4z"/></svg>SkyMiles earned on your fare</li>
                         <li><svg viewBox="0 0 24 24"><path d="M9 16.2l-3.5-3.5-1.4 1.4 4.9 4.9L20.3 7.7l-1.4-1.4z"/></svg>Eligible for policy-based refunds</li>
                     </ul>
                     <form asp-action="Buy" method="post">
@@ -125,7 +127,11 @@
                     <div class="fare-row"><span>Return · @req.ReturnFarePerTraveler.ToString("C") × @pax</span><span>@((req.ReturnFarePerTraveler * pax).ToString("C"))</span></div>
                 }
                 <div class="fare-row"><span>Taxes &amp; fees</span><span>Included</span></div>
-                <div class="fare-row total"><span>Total</span><span>@total.ToString("C")</span></div>
+                @if (promoDiscount > 0)
+                {
+                    <div class="fare-row"><span>Promo @req.PromoCode</span><span>-@promoDiscount.ToString("C")</span></div>
+                }
+                <div class="fare-row total"><span>Total</span><span>@payable.ToString("C")</span></div>
                 <h4 style="margin-top:14px">Journey legs</h4>
                 <ol class="leg-list">
                     @for (var i = 0; i < legFlights.Count; i++)

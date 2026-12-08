@@ -84,7 +84,7 @@ public class Phase22ReviewTests
     {
         var flightSearch = new FlightSearchService(db);
         var service = TestServices.Reservation(db);
-        var controller = new BookingController(db, service, flightSearch);
+        var controller = new BookingController(db, service, flightSearch, new SeatMapService(db), new PromoCodeService(db));
         var http = new DefaultHttpContext();
         http.Session = new FakeSession();
         http.Session.SetInt32("UserId", userId);

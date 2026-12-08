@@ -11,13 +11,16 @@ public enum TripType { OneWay, RoundTrip }
 public enum PassengerType { Adult, Child, Senior }
 public enum PaymentTransactionType { Charge, Refund }
 public enum PaymentStatus { Pending, Completed, Failed }
-public enum NotificationType { BlockingReminder, ScheduleChange, ConfirmationNotice }
+public enum NotificationType { BlockingReminder, ScheduleChange, ConfirmationNotice, Cancellation }
+public enum PromoDiscountType { Percentage, FixedAmount }
 
 public class User
 {
     public int UserId { get; set; }
     [StringLength(50)] public string? LoginId { get; set; }
     [StringLength(200)] public string? PasswordHash { get; set; }
+    [StringLength(100)] public string? PasswordResetKey { get; set; }
+    public DateTime? PasswordResetExpiry { get; set; }
     [Required, StringLength(100, MinimumLength = 8), DataType(DataType.Password)] public string Password { get; set; } = string.Empty;
     [Required, StringLength(50)] public string FirstName { get; set; } = string.Empty;
     [Required, StringLength(50)] public string LastName { get; set; } = string.Empty;
@@ -121,6 +124,10 @@ public class Booking
     public Itinerary? Itinerary { get; set; }
     public ICollection<Payment> Payments { get; set; } = new List<Payment>();
     public ICollection<Notification> Notifications { get; set; } = new List<Notification>();
+    // Promo code actually applied at purchase (null when none). The redemption ledger is
+    // authoritative for usage limits; these columns make reporting/history self-contained.
+    [StringLength(40)] public string? PromoCode { get; set; }
+    [Range(0, 1000000)] public decimal DiscountAmount { get; set; }
     [NotMapped] public int PassengerCount => NumberOfAdults + NumberOfChildren + NumberOfSeniors;
     [NotMapped] public bool IsCheckedIn => CheckedInAt != null;
 }
@@ -245,6 +252,58 @@ public class Passenger
     [Required, StringLength(30)] public string PassengerType { get; set; } = "Adult";
     [StringLength(30)] public string? PassportNumber { get; set; }
     public Booking Booking { get; set; } = null!;
+    public SeatAssignment? Seat { get; set; }
+}
+
+/// <summary>
+/// A concrete seat held for one passenger on one flight. The unique (FlightId, SeatNumber)
+/// index is the durable guarantee that two bookings can never hold the same seat, while
+/// Flight.RowVersion protects the cabin inventory counter.
+/// </summary>
+public class SeatAssignment
+{
+    public int SeatAssignmentId { get; set; }
+    public int FlightId { get; set; }
+    public int PassengerId { get; set; }
+    public int SeatClassId { get; set; }
+    [Required, StringLength(5)] public string SeatNumber { get; set; } = string.Empty;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public Flight Flight { get; set; } = null!;
+    public Passenger Passenger { get; set; } = null!;
+}
+
+/// <summary>Administrable discount code. All monetary policy is enforced server-side.</summary>
+public class PromoCode
+{
+    public int PromoCodeId { get; set; }
+    [Required, StringLength(40)] public string Code { get; set; } = string.Empty;
+    [StringLength(200)] public string? Description { get; set; }
+    public PromoDiscountType DiscountType { get; set; } = PromoDiscountType.Percentage;
+    [Range(0, 1000000)] public decimal Value { get; set; }
+    [Range(0, 1000000)] public decimal? MinimumSpend { get; set; }
+    public DateTime ValidFrom { get; set; } = DateTime.UtcNow;
+    public DateTime ValidUntil { get; set; } = DateTime.UtcNow.AddYears(1);
+    public bool IsActive { get; set; } = true;
+    /// <summary>Total redemptions allowed across all customers; null = unlimited.</summary>
+    public int? MaxUses { get; set; }
+    /// <summary>Redemptions allowed per customer; null = unlimited.</summary>
+    public int? MaxUsesPerUser { get; set; }
+    public int UseCount { get; set; }
+    public ICollection<PromoRedemption> Redemptions { get; set; } = new List<PromoRedemption>();
+}
+
+/// <summary>Immutable ledger entry recording one successful promo redemption.</summary>
+public class PromoRedemption
+{
+    public int PromoRedemptionId { get; set; }
+    public int PromoCodeId { get; set; }
+    public int UserId { get; set; }
+    public int? BookingId { get; set; }
+    public decimal DiscountAmount { get; set; }
+    public DateTime RedeemedAt { get; set; } = DateTime.UtcNow;
+    public PromoCode PromoCode { get; set; } = null!;
+    public User User { get; set; } = null!;
+    public Booking? Booking { get; set; }
 }
 
 public class CancellationRule

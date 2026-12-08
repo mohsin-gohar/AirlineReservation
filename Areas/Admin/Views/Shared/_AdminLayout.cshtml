@@ -40,6 +40,7 @@
             @if (Context.Session.GetInt32("UserRole") == (int)UserRole.Admin)
             {
                 <a class="@Active("Users")" asp-area="Admin" asp-controller="Users" asp-action="Index"><svg viewBox="0 0 24 24"><path d="M12 12a5 5 0 10-5-5 5 5 0 005 5zm0 2c-3.3 0-10 1.7-10 5v3h20v-3c0-3.3-6.7-5-10-5z"/></svg>Users</a>
+                <a class="@Active("PromoCodes")" asp-area="Admin" asp-controller="PromoCodes" asp-action="Index"><svg viewBox="0 0 24 24"><path d="M20.6 4.3l-4.9-1.4a2 2 0 00-1.1.1L3 6.9v12.6l12.5-3.6a2 2 0 001.1-.1l4-1.2a1 1 0 00.8-.9V5.1a1 1 0 00-.8-.9zM8 12.5a1.5 1.5 0 110-3 1.5 1.5 0 010 3z"/></svg>Promo Codes</a>
                 <a class="@Active("CancellationPolicy")" asp-area="Admin" asp-controller="CancellationPolicy" asp-action="Index"><svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 10h-4v4h-2v-4H7v-2h4V7h2v4h4v2z"/></svg>Cancellation Policies</a>
             }
             <div class="divider" style="height:1px;background:rgba(255,255,255,.08);margin:12px 0"></div>

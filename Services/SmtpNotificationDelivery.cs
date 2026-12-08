@@ -43,6 +43,26 @@ public sealed class SmtpNotificationDelivery(
         }
     }
 
+    public async Task<NotificationDeliveryResult> SendPasswordResetAsync(string email, string resetToken, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (string.IsNullOrWhiteSpace(email))
+            return new NotificationDeliveryResult(false, "Recipient email address is missing.");
+        try
+        {
+            var baseUrl = (configuration["App:PublicBaseUrl"] ?? "http://localhost:5000").TrimEnd('/');
+            var link = $"{baseUrl}/reset-password?token={Uri.EscapeDataString(resetToken)}";
+            var body = $"Hi,\n\nWe received a request to reset your SkyPulse password. Open the link below within one hour to choose a new password:\n\n{link}\n\nIf you did not request this, you can safely ignore this email.\n\n— SkyPulse Airlines";
+            await SendEmailAsync(email, "SkyPulse password reset", body, ct);
+            return new NotificationDeliveryResult(true, null);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "SMTP password-reset delivery failed.");
+            return new NotificationDeliveryResult(false, ex.Message);
+        }
+    }
+
     private async Task SendEmailAsync(string recipient, string subject, string body, CancellationToken ct)
     {
         var host = configuration["Notifications:Smtp:Host"];
@@ -72,6 +92,9 @@ public sealed class SmtpNotificationDelivery(
             NotificationType.ScheduleChange => (
                 $"SkyPulse schedule change — booking {bookingRef}",
                 $"Hi {name},\n\nYour flight schedule for booking {bookingRef} has changed. Please review your updated itinerary and boarding pass in your bookings.\n\n— SkyPulse Airlines"),
+            NotificationType.Cancellation => (
+                $"SkyPulse cancellation confirmed — booking {bookingRef}",
+                $"Hi {name},\n\nYour booking {bookingRef} has been cancelled. Any policy-based refund has been issued to your original payment method, and all seats held by this booking have been released. A cancellation reference will appear on your booking record.\n\n— SkyPulse Airlines"),
             _ => (
                 $"SkyPulse e-ticket confirmation — booking {bookingRef}",
                 $"Hi {name},\n\nYour booking {bookingRef} is confirmed. Your e-ticket and itinerary are available in your bookings.\n\n— SkyPulse Airlines")

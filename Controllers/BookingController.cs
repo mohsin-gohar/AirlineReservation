@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 namespace AirlineReservation.Controllers;
-public class BookingController(ApplicationDbContext db, ReservationService reservations, FlightSearchService flightSearch) : Controller
+public class BookingController(ApplicationDbContext db, ReservationService reservations, FlightSearchService flightSearch, SeatMapService seatMap, PromoCodeService promoService) : Controller
 {
     private int? UserId => HttpContext.Session.GetInt32("UserId");
     private IActionResult Login() => RedirectToAction("Login", "Account");
@@ -42,6 +42,7 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
                 request.SeatClassId, request.PassengerCount,
                 request.NumberOfAdults, request.NumberOfChildren, request.NumberOfSeniors);
         }
+        ViewBag.SeatMap = await seatMap.GetMapAsync(flight.FlightId, request.SeatClassId);
     }
 
     // Step 2 of 4 — passenger details (Stitch "Passenger Telemetry & Travel Documents").
@@ -79,6 +80,7 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
                 request.FarePerTraveler += await FareCalculator.GetFareAsync(db, leg, request.SeatClassId);
             }
             ViewBag.Legs = connectingLegs;
+            ViewBag.SeatMap = await seatMap.GetMapAsync(flight.FlightId, request.SeatClassId);
             return View((request, flight));
         }
         if (!FareCalculator.SeatsAvailable(flight, request.SeatClassId, request.PassengerCount))
@@ -119,6 +121,7 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
             ViewBag.ReturnDate = returnDate.Value;
             ViewBag.ReturnFlights = await flightSearch.SearchAsync(flight.DestinationCityId, flight.OriginCityId, returnDate.Value, null, request.SeatClassId, request.PassengerCount, request.NumberOfAdults, request.NumberOfChildren, request.NumberOfSeniors);
         }
+        ViewBag.SeatMap = await seatMap.GetMapAsync(flight.FlightId, request.SeatClassId);
         return View((request, flight));
     }
 
@@ -159,6 +162,38 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
 
     private static int NormalizeSeatClass(int seatClassId) =>
         seatClassId == FareCalculator.BusinessSeatClassId ? FareCalculator.BusinessSeatClassId : FareCalculator.EconomySeatClassId;
+
+    // Rejects invalid/taken seat selections and expired/ineligible promo codes BEFORE the review
+    // page so the customer fixes them while their passenger details are still on screen.
+    private async Task ValidateSeatsAndPromoAsync(BookingRequest request, Flight flight)
+    {
+        var seatCheck = await seatMap.ValidateAvailabilityAsync(flight, request.SeatClassId, request.PassengerCount, request.SeatNumbers);
+        if (!seatCheck.Success) ModelState.AddModelError("", seatCheck.Message);
+        if (UserId is int uid && !string.IsNullOrWhiteSpace(request.PromoCode))
+        {
+            var promo = await promoService.ValidateAsync(request.PromoCode, uid, request.TotalPrice);
+            if (!promo.IsValid) ModelState.AddModelError("", promo.Message);
+        }
+    }
+
+    // Resolves the promo discount for the review page. An ineligible code is removed from the
+    // draft (with an explanation) so the final charge can never silently include a bad code.
+    private async Task PopulatePromoViewDataAsync(BookingRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.PromoCode)) return;
+        if (UserId is not int uid) return;
+        var promo = await promoService.ValidateAsync(request.PromoCode, uid, request.TotalPrice);
+        if (promo.IsValid)
+        {
+            request.PromoCode = promo.Promo!.Code;
+            ViewBag.PromoDiscount = promo.Discount;
+        }
+        else
+        {
+            request.PromoCode = null;
+            TempData["Error"] = $"{promo.Message} The promo code was removed.";
+        }
+    }
 
     private static bool IsValidIdempotencyKey(string? key) =>
         key is { Length: 32 } && key.All(Uri.IsHexDigit);
@@ -215,6 +250,7 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
                     ModelState.AddModelError("", $"Only {FareCalculator.SeatsFor(leg, request.SeatClassId)} {request.SeatClassName.ToLowerInvariant()} seat(s) remain on flight {leg.FlightNumber}.");
                 request.FarePerTraveler += await FareCalculator.GetFareAsync(db, leg, request.SeatClassId);
             }
+            await ValidateSeatsAndPromoAsync(request, flight);
             if (!ModelState.IsValid) { await PopulateJourneyViewDataAsync(request, flight); return View("Create", (request, flight)); }
             HttpContext.Session.SetString("BookingDraft", System.Text.Json.JsonSerializer.Serialize(request));
             return RedirectToAction(nameof(TicketOptions));
@@ -239,6 +275,7 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
         else request.ReturnFarePerTraveler = 0m;
 
         request.FarePerTraveler = await FareCalculator.GetFareAsync(db, flight, request.SeatClassId);
+        await ValidateSeatsAndPromoAsync(request, flight);
         if (!ModelState.IsValid) { await PopulateJourneyViewDataAsync(request, flight, request.ReturnDate); return View("Create", (request, flight)); }
         HttpContext.Session.SetString("BookingDraft", System.Text.Json.JsonSerializer.Serialize(request));
         return RedirectToAction(nameof(TicketOptions));
@@ -285,6 +322,7 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
                 }
                 request.FarePerTraveler += await FareCalculator.GetFareAsync(db, leg, request.SeatClassId);
             }
+            await PopulatePromoViewDataAsync(request);
             await PopulateJourneyViewDataAsync(request, flight);
             HttpContext.Session.SetString("BookingDraft", System.Text.Json.JsonSerializer.Serialize(request));
             return View((request, flight));
@@ -326,6 +364,7 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
             request.ReturnFarePerTraveler = await FareCalculator.GetFareAsync(db, returnFlight!, request.SeatClassId);
         }
         else request.ReturnFarePerTraveler = 0m;
+        await PopulatePromoViewDataAsync(request);
         await PopulateJourneyViewDataAsync(request, flight);
         // Refresh the draft so the fare and sanitised fields remain authoritative for the final submit.
         HttpContext.Session.SetString("BookingDraft", System.Text.Json.JsonSerializer.Serialize(request));
@@ -430,6 +469,14 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
                 foreach (var leg in legs) itinerary.Legs.Add(leg);
                 booking.Itinerary = itinerary;
             }
+        }
+        if (booking is not null && booking.Passengers.Count > 0)
+        {
+            var passengerIds = booking.Passengers.Select(p => p.PassengerId).ToList();
+            var seats = await db.SeatAssignments.AsNoTracking()
+                .Where(s => s.FlightId == booking.FlightId && passengerIds.Contains(s.PassengerId))
+                .ToListAsync();
+            ViewBag.SeatByPassenger = seats.ToDictionary(s => s.PassengerId, s => s.SeatNumber);
         }
         return View(booking);
     }
@@ -543,10 +590,19 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
     // POST — reschedule via the authoritative service. A grouped (round-trip) itinerary moves both
     // legs atomically; a single leg of a group is never moved alone. Connecting (>2) is rejected.
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Reschedule(int id, int newFlightId, int? returnFlightId = null)
+    public async Task<IActionResult> Reschedule(int id, int newFlightId, int? returnFlightId = null, string? legFlightIds = null)
     {
         if (UserId is null) return Login();
-        var result = await reservations.RescheduleAsync(UserId.Value, id, newFlightId, returnFlightId);
+        List<int>? legs = null;
+        if (!string.IsNullOrWhiteSpace(legFlightIds))
+        {
+            legs = legFlightIds
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(s => int.TryParse(s, out var legId) ? legId : 0)
+                .Where(legId => legId > 0)
+                .ToList();
+        }
+        var result = await reservations.RescheduleAsync(UserId.Value, id, newFlightId, returnFlightId, legFlightIds: legs);
         if (!result.Success)
         {
             TempData["Error"] = result.Message;

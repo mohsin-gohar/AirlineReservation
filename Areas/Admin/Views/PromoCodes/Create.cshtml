@@ -1,0 +1,5 @@
+@model AirlineReservation.Models.PromoCode
+@{ ViewData["Title"] = "Add Promo Code"; }
+<span class="eyebrow">Marketing</span>
+<h2 style="margin-bottom:var(--s3)">Add promo code</h2>
+@await Html.PartialAsync("_Form", Model)

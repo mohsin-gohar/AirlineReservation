@@ -52,6 +52,8 @@ namespace AirlineReservation.Extensions
             services.AddScoped<PaymentOrchestrator>();
             services.AddScoped<ReservationService>();
             services.AddScoped<FlightSearchService>();
+            services.AddScoped<PromoCodeService>();
+            services.AddScoped<SeatMapService>();
             // Durable reconciliation of external payment operations whose provider and ledger
             // phases diverged (provider succeeded but ledger failed, or vice-versa).
             services.AddScoped<PaymentReconciliationService>();

@@ -14,5 +14,5 @@ internal static class TestServices
         => new(db, gateway ?? new SandboxPaymentGateway(NullLogger<SandboxPaymentGateway>.Instance), NullLogger<PaymentOrchestrator>.Instance);
 
     public static ReservationService Reservation(ApplicationDbContext db, IPaymentGateway? gateway = null)
-        => new(db, Orchestrator(db, gateway));
+        => new(db, Orchestrator(db, gateway), new PromoCodeService(db), new SeatMapService(db));
 }

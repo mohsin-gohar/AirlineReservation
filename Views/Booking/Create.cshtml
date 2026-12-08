@@ -1,5 +1,6 @@
 @model (AirlineReservation.Models.BookingRequest Request, AirlineReservation.Models.Flight Flight)
 @using AirlineReservation.Models
+@using AirlineReservation.Services
 @{
     ViewData["Title"] = "Passenger Details";
     var req = Model.Request;
@@ -124,6 +125,54 @@
                         </div>
                     </div>
                 }
+                @{
+                    var seatMap = ViewBag.SeatMap as List<SeatInfo> ?? new List<SeatInfo>();
+                    var availableSeats = seatMap.Where(s => !s.IsOccupied).Select(s => s.SeatNumber).ToList();
+                }
+                <div class="pax-card reveal" id="seat-picker">
+                    <div class="pax-card-head">
+                        <span class="pax-num"><svg viewBox="0 0 24 24" style="width:16px;height:16px;fill:currentColor"><path d="M7 4a2 2 0 114 0v7h3a3 3 0 013 3v3h2a1 1 0 110 2h-3a2 2 0 01-2-2v-3a1 1 0 00-1-1H8a1 1 0 00-1 1v3a2 2 0 01-2 2H2a1 1 0 110-2h2v-3a3 3 0 013-3V4z"/></svg></span>
+                        <h3>Choose seats</h3>
+                        <span class="badge-status badge-scheduled type">@req.SeatClassName</span>
+                    </div>
+                    <p class="hint">Tap an available seat on the map, or pick one per passenger. Leave blank to auto-assign.</p>
+                    @if (seatMap.Count > 0)
+                    {
+                        <div class="seat-map" role="group" aria-label="Seat map for the @req.SeatClassName cabin">
+                            @foreach (var row in seatMap.GroupBy(s => new string(s.SeatNumber.TakeWhile(char.IsDigit).ToArray())))
+                            {
+                                <div class="seat-row">
+                                    <span class="seat-row-label">@row.Key</span>
+                                    @foreach (var seat in row)
+                                    {
+                                        <button type="button" class="seat @(seat.IsOccupied ? "seat-occupied" : "seat-free")"
+                                                data-seat="@seat.SeatNumber" @(seat.IsOccupied ? "disabled" : "")
+                                                aria-label="Seat @seat.SeatNumber @(seat.IsOccupied ? "unavailable" : "available")">@seat.SeatNumber</button>
+                                    }
+                                </div>
+                            }
+                        </div>
+                        <div class="seat-assignments">
+                            @for (var i = 0; i < req.PassengerCount; i++)
+                            {
+                                <div class="field">
+                                    <label for="seat-select-@i">Passenger @(i + 1)</label>
+                                    <select id="seat-select-@i" name="Request.SeatNumbers[@i]" class="input seat-select">
+                                        <option value="">Auto-assign</option>
+                                        @foreach (var seat in availableSeats)
+                                        {
+                                            <option value="@seat">@seat</option>
+                                        }
+                                    </select>
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="hint mb-0">The seat map is unavailable right now — seats will be auto-assigned.</p>
+                    }
+                </div>
                 <div class="pax-card reveal">
                     <div class="pax-card-head">
                         <span class="pax-num"><svg viewBox="0 0 24 24" style="width:16px;height:16px;fill:currentColor"><path d="M12 12a5 5 0 10-5-5 5 5 0 005 5zm0 2c-3.3 0-10 1.7-10 5v3h20v-3c0-3.3-6.7-5-10-5z"/></svg></span>
@@ -165,12 +214,51 @@
                         <div class="fare-row"><span>Return · @req.ReturnFarePerTraveler.ToString("C") × @req.PassengerCount</span><span>@((req.ReturnFarePerTraveler * req.PassengerCount).ToString("C"))</span></div>
                     }
                     <div class="fare-row"><span>Taxes &amp; fees</span><span>Included</span></div>
+                    <div class="field" style="margin-top:10px">
+                        <label asp-for="Request.PromoCode">Promo code <span class="hint" style="text-transform:none;letter-spacing:0">(optional)</span></label>
+                        <input asp-for="Request.PromoCode" class="input" placeholder="e.g. SAVE10" autocomplete="off" />
+                        <span asp-validation-for="Request.PromoCode" class="text-danger"></span>
+                    </div>
                     <div class="fare-row total"><span>Total</span><span>@total.ToString("C")</span></div>
                     <button class="btn btn-primary mt-2" type="submit" style="width:100%">Continue to review</button>
-                    <p class="hint mt-2 mb-0" style="text-align:center">Seats are confirmed on the next step.</p>
+                    <p class="hint mt-2 mb-0" style="text-align:center">Promo codes are applied at checkout.</p>
                 </div>
             </aside>
         </div>
     </form>
 </div>
+@section Scripts {
+    <script>
+        (function () {
+            var selects = Array.prototype.slice.call(document.querySelectorAll('.seat-select'));
+            var buttons = Array.prototype.slice.call(document.querySelectorAll('.seat.seat-free'));
+            if (!selects.length) return;
+
+            function sync() {
+                var used = selects.map(function (s) { return s.value; }).filter(Boolean);
+                buttons.forEach(function (b) {
+                    var picked = used.indexOf(b.dataset.seat) !== -1;
+                    b.classList.toggle('seat-picked', picked);
+                    b.setAttribute('aria-pressed', picked ? 'true' : 'false');
+                });
+            }
+
+            selects.forEach(function (s) { s.addEventListener('change', sync); });
+
+            buttons.forEach(function (b) {
+                b.addEventListener('click', function () {
+                    var seat = b.dataset.seat;
+                    var owner = selects.find(function (s) { return s.value === seat; });
+                    if (owner) { owner.value = ''; sync(); return; }
+                    var target = selects.find(function (s) { return !s.value; });
+                    if (!target) target = selects[selects.length - 1];
+                    target.value = seat;
+                    sync();
+                });
+            });
+
+            sync();
+        })();
+    </script>
+}
 

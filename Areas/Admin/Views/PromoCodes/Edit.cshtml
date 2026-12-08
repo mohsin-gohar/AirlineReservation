@@ -1,0 +1,6 @@
+@model AirlineReservation.Models.PromoCode
+@{ ViewData["Title"] = "Edit Promo Code"; }
+<span class="eyebrow">Marketing</span>
+<h2 style="margin-bottom:var(--s3)">Edit promo code</h2>
+<p class="hint">@Model.UseCount redemption(s) recorded — usage history cannot be edited.</p>
+@await Html.PartialAsync("_Form", Model)

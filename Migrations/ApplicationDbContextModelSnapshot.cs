@@ -121,6 +121,10 @@ namespace AirlineReservation.Migrations
                     b.Property<DateTime>("DepartureDate")
                         .HasColumnType("datetime2");
 
+                    b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<string>("EmergencyContactName")
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
@@ -149,6 +153,10 @@ namespace AirlineReservation.Migrations
 
                     b.Property<string>("PaymentReference")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("PromoCode")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
 
                     b.Property<int>("SeatClassId")
                         .HasColumnType("int");
@@ -1086,6 +1094,97 @@ namespace AirlineReservation.Migrations
                     b.ToTable("PaymentOperations");
                 });
 
+            modelBuilder.Entity("AirlineReservation.Models.PromoCode", b =>
+                {
+                    b.Property<int>("PromoCodeId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("PromoCodeId"));
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("DiscountType")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("MaxUses")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("MaxUsesPerUser")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("MinimumSpend")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("UseCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ValidFrom")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ValidUntil")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("PromoCodeId");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("PromoCodes");
+                });
+
+            modelBuilder.Entity("AirlineReservation.Models.PromoRedemption", b =>
+                {
+                    b.Property<int>("PromoRedemptionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("PromoRedemptionId"));
+
+                    b.Property<int?>("BookingId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("PromoCodeId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("RedeemedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("PromoRedemptionId");
+
+                    b.HasIndex("BookingId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("PromoCodeId", "BookingId")
+                        .IsUnique()
+                        .HasFilter("[BookingId] IS NOT NULL");
+
+                    b.ToTable("PromoRedemptions");
+                });
+
             modelBuilder.Entity("AirlineReservation.Models.Route", b =>
                 {
                     b.Property<int>("RouteId")
@@ -1134,6 +1233,42 @@ namespace AirlineReservation.Migrations
                             OriginCityId = 1,
                             TotalDuration = "3h 15m + 4h 30m (connection)"
                         });
+                });
+
+            modelBuilder.Entity("AirlineReservation.Models.SeatAssignment", b =>
+                {
+                    b.Property<int>("SeatAssignmentId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("SeatAssignmentId"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("FlightId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PassengerId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SeatClassId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SeatNumber")
+                        .IsRequired()
+                        .HasMaxLength(5)
+                        .HasColumnType("nvarchar(5)");
+
+                    b.HasKey("SeatAssignmentId");
+
+                    b.HasIndex("PassengerId")
+                        .IsUnique();
+
+                    b.HasIndex("FlightId", "SeatNumber")
+                        .IsUnique();
+
+                    b.ToTable("SeatAssignments");
                 });
 
             modelBuilder.Entity("AirlineReservation.Models.SeatClass", b =>
@@ -1248,6 +1383,13 @@ namespace AirlineReservation.Migrations
                     b.Property<string>("PasswordHash")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("PasswordResetExpiry")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("PasswordResetKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<string>("PhoneNumber")
                         .HasMaxLength(25)
@@ -1464,6 +1606,32 @@ namespace AirlineReservation.Migrations
                     b.Navigation("Booking");
                 });
 
+            modelBuilder.Entity("AirlineReservation.Models.PromoRedemption", b =>
+                {
+                    b.HasOne("AirlineReservation.Models.Booking", "Booking")
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("AirlineReservation.Models.PromoCode", "PromoCode")
+                        .WithMany("Redemptions")
+                        .HasForeignKey("PromoCodeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AirlineReservation.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Booking");
+
+                    b.Navigation("PromoCode");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("AirlineReservation.Models.Route", b =>
                 {
                     b.HasOne("AirlineReservation.Models.City", null)
@@ -1477,6 +1645,25 @@ namespace AirlineReservation.Migrations
                         .HasForeignKey("OriginCityId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("AirlineReservation.Models.SeatAssignment", b =>
+                {
+                    b.HasOne("AirlineReservation.Models.Flight", "Flight")
+                        .WithMany()
+                        .HasForeignKey("FlightId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AirlineReservation.Models.Passenger", "Passenger")
+                        .WithOne("Seat")
+                        .HasForeignKey("AirlineReservation.Models.SeatAssignment", "PassengerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Flight");
+
+                    b.Navigation("Passenger");
                 });
 
             modelBuilder.Entity("AirlineReservation.Models.SkyMilesTransaction", b =>
@@ -1540,6 +1727,16 @@ namespace AirlineReservation.Migrations
                     b.Navigation("Bookings");
 
                     b.Navigation("Legs");
+                });
+
+            modelBuilder.Entity("AirlineReservation.Models.Passenger", b =>
+                {
+                    b.Navigation("Seat");
+                });
+
+            modelBuilder.Entity("AirlineReservation.Models.PromoCode", b =>
+                {
+                    b.Navigation("Redemptions");
                 });
 
             modelBuilder.Entity("AirlineReservation.Models.SeatClass", b =>

@@ -1,0 +1,77 @@
+@model AirlineReservation.Models.PromoCode
+@{
+    var isEdit = Model.PromoCodeId > 0;
+}
+<div class="form-card">
+    <form method="post">
+        @Html.AntiForgeryToken()
+        @if (isEdit)
+        {
+            <input type="hidden" name="PromoCodeId" value="@Model.PromoCodeId" />
+            <input type="hidden" name="UseCount" value="@Model.UseCount" />
+        }
+        <div asp-validation-summary="All" class="validation-summary-errors"></div>
+        <div class="form-grid">
+            <div class="field">
+                <label asp-for="Code">Code</label>
+                <input asp-for="Code" class="input" placeholder="e.g. SAVE10" style="text-transform:uppercase" />
+                <span asp-validation-for="Code" class="text-danger"></span>
+            </div>
+            <div class="field wide">
+                <label asp-for="Description">Description</label>
+                <input asp-for="Description" class="input" placeholder="Optional note" />
+                <span asp-validation-for="Description" class="text-danger"></span>
+            </div>
+            <div class="field">
+                <label asp-for="DiscountType">Discount type</label>
+                <select asp-for="DiscountType" class="input">
+                    <option value="@PromoDiscountType.Percentage">Percentage (%)</option>
+                    <option value="@PromoDiscountType.FixedAmount">Fixed amount</option>
+                </select>
+                <span asp-validation-for="DiscountType" class="text-danger"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Value">Value</label>
+                <input asp-for="Value" class="input" type="number" step="0.01" min="0" />
+                <span asp-validation-for="Value" class="text-danger"></span>
+                <span class="hint">Percentage → % off; Fixed → currency off the fare.</span>
+            </div>
+            <div class="field">
+                <label asp-for="MinimumSpend">Minimum spend (optional)</label>
+                <input asp-for="MinimumSpend" class="input" type="number" step="0.01" min="0" />
+                <span asp-validation-for="MinimumSpend" class="text-danger"></span>
+            </div>
+            <div class="field">
+                <label>Valid from</label>
+                <input name="ValidFrom" type="datetime-local" value="@Model.ValidFrom.ToString("yyyy-MM-ddTHH:mm")" class="input" />
+                <span asp-validation-for="ValidFrom" class="text-danger"></span>
+            </div>
+            <div class="field">
+                <label>Valid until</label>
+                <input name="ValidUntil" type="datetime-local" value="@Model.ValidUntil.ToString("yyyy-MM-ddTHH:mm")" class="input" />
+                <span asp-validation-for="ValidUntil" class="text-danger"></span>
+            </div>
+            <div class="field">
+                <label asp-for="MaxUses">Max total uses (optional)</label>
+                <input asp-for="MaxUses" class="input" type="number" min="1" placeholder="Unlimited" />
+                <span asp-validation-for="MaxUses" class="text-danger"></span>
+            </div>
+            <div class="field">
+                <label asp-for="MaxUsesPerUser">Max per customer (optional)</label>
+                <input asp-for="MaxUsesPerUser" class="input" type="number" min="1" placeholder="Unlimited" />
+                <span asp-validation-for="MaxUsesPerUser" class="text-danger"></span>
+            </div>
+            <div class="field">
+                <label class="checkbox-label">
+                    <input asp-for="IsActive" type="checkbox" />
+                    Active
+                </label>
+                <span asp-validation-for="IsActive" class="text-danger"></span>
+            </div>
+        </div>
+        <div style="display:flex;gap:12px;margin-top:var(--s3)">
+            <button class="btn btn-primary" type="submit">Save promo code</button>
+            <a class="btn btn-ghost" asp-action="Index">Cancel</a>
+        </div>
+    </form>
+</div>

@@ -1,3 +1,4 @@
+using System;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
@@ -12,10 +13,10 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
-namespace AirlineReservation.Controllers;
-
-[ApiController, Route("api/auth")]
-public class AuthController(ApplicationDbContext db, IPasswordHasher<User> hasher, IConfiguration config) : ControllerBase
+namespace AirlineReservation.Controllers
+{
+    [ApiController, Route("api/auth")]
+public class AuthController(ApplicationDbContext db, IPasswordHasher<User> hasher, IConfiguration config, INotificationDelivery delivery) : ControllerBase
 {
     /// <summary>Registers a user and initializes the SkyMiles balance.</summary>
     [HttpPost("register"), EnableRateLimiting("public-lookup")] public async Task<ActionResult<TokenResponse>> Register(RegisterRequest request) { if (!ModelState.IsValid) return ValidationProblem(ModelState); if (await db.Users.AnyAsync(x => x.Email == request.Email)) return Conflict("Email is already registered."); var user=new User { Email=request.Email, FirstName=request.FirstName, LastName=request.LastName, Password=string.Empty, Role=UserRole.RegisteredUser }; user.PasswordHash=hasher.HashPassword(user, request.Password); db.Users.Add(user); await db.SaveChangesAsync(); return Ok(Token(user)); }
@@ -23,6 +24,59 @@ public class AuthController(ApplicationDbContext db, IPasswordHasher<User> hashe
     [HttpPost("login"), EnableRateLimiting("public-lookup")] public async Task<ActionResult<TokenResponse>> Login(LoginRequest request) { var user=await db.Users.SingleOrDefaultAsync(x=>x.Email==request.Email); if(user==null) return Unauthorized("Invalid credentials."); if(string.IsNullOrEmpty(user.PasswordHash) || hasher.VerifyHashedPassword(user,user.PasswordHash,request.Password)==PasswordVerificationResult.Failed) return Unauthorized("Invalid credentials."); return Ok(Token(user)); }
     /// <summary>Issues a limited guest token for read-only endpoints.</summary>
     [HttpPost("guest")] public ActionResult<TokenResponse> Guest() => Ok(Token(new User { UserId=0, Role=UserRole.Guest }));
+
+    [HttpPost("forgot-password"), EnableRateLimiting("public-lookup")]
+    public async Task<ActionResult> ForgotPassword(ForgotPasswordRequest request)
+    {
+        if (request == null || string.IsNullOrWhiteSpace(request.Email)) return BadRequest("Email is required.");
+        const string generic = "If an account with that email exists, a password reset link has been sent.";
+
+        var user = await db.Users.SingleOrDefaultAsync(x => x.Email == request.Email);
+        // Always return the same response so the endpoint cannot be used to enumerate accounts.
+        if (user == null) return Ok(generic);
+
+        // Store a single-use, time-limited reset token, then deliver it through the configured
+        // notification transport (SMTP in production, logged preview in development).
+        user.PasswordResetKey = $"pwd-reset:{user.UserId}:{Guid.NewGuid():N}";
+        user.PasswordResetExpiry = DateTime.UtcNow.AddHours(1);
+        await db.SaveChangesAsync();
+
+        try { await delivery.SendPasswordResetAsync(user.Email, user.PasswordResetKey); }
+        catch { /* never reveal delivery/account state to the caller */ }
+
+        return Ok(generic);
+    }
+
+    [HttpPost("reset-password"), EnableRateLimiting("public-lookup")]
+    public async Task<ActionResult<TokenResponse>> ResetPassword(ResetPasswordRequest request)
+    {
+        if (request == null || string.IsNullOrWhiteSpace(request.Token) || string.IsNullOrWhiteSpace(request.NewPassword))
+            return BadRequest("Token and new password are required.");
+
+        var parts = request.Token.Split(':');
+        if (parts.Length != 3 || parts[0] != "pwd-reset") return BadRequest("Invalid token format.");
+
+        if (!int.TryParse(parts[1], out int userId)) return BadRequest("Invalid token format.");
+
+        var user = await db.Users.FindAsync(userId);
+        if (user == null || user.PasswordResetKey == null || user.PasswordResetExpiry < DateTime.UtcNow)
+            return BadRequest("Invalid or expired reset token.");
+        if (!string.Equals(user.PasswordResetKey, request.Token, StringComparison.Ordinal))
+            return BadRequest("Invalid or expired reset token.");
+
+        if (request.NewPassword.Length < 8)
+            return BadRequest("Password must be at least 8 characters.");
+
+        user.Password = string.Empty;
+        user.PasswordHash = hasher.HashPassword(user, request.NewPassword);
+        user.PasswordResetKey = null;
+        user.PasswordResetExpiry = null;
+        await db.SaveChangesAsync();
+
+        return Ok(Token(user));
+    }
+
+
     private TokenResponse Token(User user) { var expires=DateTime.UtcNow.AddHours(2); var claims=new[]{new Claim(ClaimTypes.NameIdentifier,user.UserId.ToString()),new Claim(ClaimTypes.Role,user.Role.ToString())}; var key=new SymmetricSecurityKey(Encoding.UTF8.GetBytes(config["Jwt:Key"]!)); var issuer=config["Jwt:Issuer"]??"SkyPulse"; var audience=config["Jwt:Audience"]??"SkyPulse"; var token=new JwtSecurityToken(issuer:issuer,audience:audience,claims:claims,expires:expires,notBefore:DateTime.UtcNow,signingCredentials:new SigningCredentials(key,SecurityAlgorithms.HmacSha256)); return new TokenResponse(new JwtSecurityTokenHandler().WriteToken(token),expires,user.Role.ToString()); }
 }
 
@@ -104,6 +158,7 @@ public class FlightSearchController(ApplicationDbContext db, FlightSearchService
             it.StopCount,
             it.TotalPrice,
             Legs = it.Legs.Select(l => new { l.Flight.FlightNumber, l.Flight.DepartureDate, l.Flight.DepartureTime, l.Flight.ArrivalTime, l.StopoverCity })
+
         }).ToList();
         return Ok(results);
     }
@@ -116,4 +171,5 @@ public class RouteController(ApplicationDbContext db) : ControllerBase
 {
     /// <summary>Returns configured connecting route suggestions.</summary>
     [HttpGet("find")] public async Task<IActionResult> Find(int originCityId,int destinationCityId)=>Ok(await db.Routes.Where(x=>x.OriginCityId==originCityId&&x.DestinationCityId==destinationCityId).ToListAsync());
+}
 }

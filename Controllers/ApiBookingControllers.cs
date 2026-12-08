@@ -19,6 +19,7 @@ public class ApiBookingController(ApplicationDbContext db, ReservationService se
     private static BookingRequest Map(BookingRequestDto r)
     {
         var request = new BookingRequest { FlightId = r.FlightId, ReturnFlightId = r.ReturnFlightId, ReturnDate = r.ReturnDate, LegFlightIds = r.LegFlightIds ?? new List<int>(), NumberOfAdults = r.Adults, NumberOfChildren = r.Children, NumberOfSeniors = r.Seniors, CreditCardNumber = r.CreditCardNumber, SeatClassId = r.SeatClassId, TripType = r.TripType, EmergencyContactName = r.EmergencyContactName, EmergencyContactPhone = r.EmergencyContactPhone,
+            PromoCode = r.PromoCode, SeatNumbers = r.SeatNumbers ?? new List<string>(),
             IdempotencyKey = string.IsNullOrWhiteSpace(r.IdempotencyKey) ? Guid.NewGuid().ToString("N") : r.IdempotencyKey.Trim() };
         request.Passengers = r.Passengers is { Count: > 0 } ? r.Passengers
             : Enumerable.Range(0, request.PassengerCount).Select(i => new PassengerInput { FirstName = $"Guest {i + 1}", LastName = "TBA", PassengerType = i < request.NumberOfAdults ? "Adult" : i < request.NumberOfAdults + request.NumberOfChildren ? "Child" : "Senior" }).ToList();
@@ -35,9 +36,9 @@ public class ApiBookingController(ApplicationDbContext db, ReservationService se
             Passengers = x.Passengers.Select(p=>new { p.PassengerId, p.FirstName, p.LastName, p.PassengerType }) }).SingleOrDefaultAsync());
     /// <summary>Reschedules a confirmed booking via the authoritative service (group-aware, atomic).</summary>
     [HttpPut("{id:int}/reschedule")]
-    public async Task<IActionResult> Reschedule(int id, [FromQuery] int newFlightId, [FromQuery] int? returnFlightId)
+    public async Task<IActionResult> Reschedule(int id, [FromQuery] int newFlightId, [FromQuery] int? returnFlightId, [FromQuery] List<int>? legFlightIds = null)
     {
-        var result = await service.RescheduleAsync(Id, id, newFlightId, returnFlightId);
+        var result = await service.RescheduleAsync(Id, id, newFlightId, returnFlightId, legFlightIds: legFlightIds);
         if (!result.Success) return BadRequest(result.Message);
         return Ok(new { id, confirmationNumber = result.ConfirmationNumber });
     }

@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 namespace AirlineReservation.Controllers;
-public class AccountController(ApplicationDbContext db, IPasswordHasher<User> hasher) : Controller
+public class AccountController(ApplicationDbContext db, IPasswordHasher<User> hasher, Services.INotificationDelivery delivery) : Controller
 {
     public IActionResult Register() => View();
     [HttpPost, ValidateAntiForgeryToken, EnableRateLimiting("public-lookup")] public async Task<IActionResult> Register(RegisterViewModel model)
@@ -57,4 +57,60 @@ public class AccountController(ApplicationDbContext db, IPasswordHasher<User> ha
     }
     [HttpPost, ValidateAntiForgeryToken]
     public IActionResult Logout() { HttpContext.Session.Clear(); return RedirectToAction(nameof(Login)); }
+
+    // --- Password recovery -------------------------------------------------
+    // Mirrors the API forgot/reset flow for the browser. Single-use, time-limited token;
+    // account-enumeration-safe; never stores or returns plaintext.
+    [HttpGet] public IActionResult ForgotPassword() => View();
+
+    [HttpPost, ValidateAntiForgeryToken, EnableRateLimiting("public-lookup")]
+    public async Task<IActionResult> ForgotPassword(ForgotPasswordViewModel model)
+    {
+        if (!ModelState.IsValid) return View(model);
+        var user = await db.Users.SingleOrDefaultAsync(x => x.Email == model.Email.Trim());
+        if (user is not null)
+        {
+            user.PasswordResetKey = $"pwd-reset:{user.UserId}:{Guid.NewGuid():N}";
+            user.PasswordResetExpiry = DateTime.UtcNow.AddHours(1);
+            await db.SaveChangesAsync();
+            try { await delivery.SendPasswordResetAsync(user.Email, user.PasswordResetKey); } catch { /* never reveal state */ }
+        }
+        TempData["Message"] = "If an account with that email exists, a password reset link has been sent.";
+        return RedirectToAction(nameof(Login));
+    }
+
+    [HttpGet]
+    public IActionResult ResetPassword(string token)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            TempData["Error"] = "Invalid or expired reset link.";
+            return RedirectToAction(nameof(Login));
+        }
+        return View(new ResetPasswordViewModel { Token = token });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, EnableRateLimiting("public-lookup")]
+    public async Task<IActionResult> ResetPassword(ResetPasswordViewModel model)
+    {
+        if (!ModelState.IsValid) return View(model);
+
+        var parts = model.Token.Split(':');
+        if (parts.Length != 3 || parts[0] != "pwd-reset" || !int.TryParse(parts[1], out var userId))
+        { ModelState.AddModelError("", "Invalid or expired reset link."); return View(model); }
+
+        var user = await db.Users.FindAsync(userId);
+        if (user is null || user.PasswordResetKey is null || user.PasswordResetExpiry < DateTime.UtcNow
+            || !string.Equals(user.PasswordResetKey, model.Token, StringComparison.Ordinal))
+        { ModelState.AddModelError("", "Invalid or expired reset link."); return View(model); }
+
+        user.Password = string.Empty;
+        user.PasswordHash = hasher.HashPassword(user, model.Password);
+        user.PasswordResetKey = null;
+        user.PasswordResetExpiry = null;
+        await db.SaveChangesAsync();
+
+        TempData["Message"] = "Your password has been reset. Please sign in.";
+        return RedirectToAction(nameof(Login));
+    }
 }
