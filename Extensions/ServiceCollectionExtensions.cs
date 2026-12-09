@@ -1,6 +1,7 @@
 using AirlineReservation.Data;
 using AirlineReservation.Services;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -40,14 +41,7 @@ namespace AirlineReservation.Extensions
                 options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             });
 
-            services.AddDistributedMemoryCache();
-            services.AddSession(options =>
-            {
-                options.Cookie.HttpOnly = true;
-                options.Cookie.IsEssential = true;
-                options.Cookie.SameSite = SameSiteMode.Lax;
-                options.Cookie.SecurePolicy = environment.IsProduction() ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
-            });
+            services.AddAirlineSessionAndCache(configuration, environment);
 
             services.AddScoped<PaymentOrchestrator>();
             services.AddScoped<ReservationService>();
@@ -98,6 +92,63 @@ namespace AirlineReservation.Extensions
                 options.AddPolicy("RegisteredUser", policy => policy.RequireRole("RegisteredUser"));
                 options.AddPolicy("Guest", policy => policy.RequireRole("Guest"));
                 options.AddPolicy("BookingAccess", policy => policy.RequireRole("Admin", "Clerk", "RegisteredUser"));
+            });
+
+            return services;
+        }
+
+        /// <summary>
+        /// Configures MVC session state and its data-protection key ring.
+        /// Development/Staging fall back to an in-memory single-instance cache; Production requires
+        /// a shared Redis cache and a shared persistent key-ring path so multiple instances can
+        /// decrypt the same session cookies and see the same session data.
+        /// </summary>
+        public static IServiceCollection AddAirlineSessionAndCache(
+            this IServiceCollection services,
+            IConfiguration configuration,
+            IHostEnvironment environment)
+        {
+            var redisConnection = configuration.GetConnectionString("Redis");
+            if (string.IsNullOrWhiteSpace(redisConnection))
+                redisConnection = configuration["Redis:ConnectionString"];
+
+            if (!string.IsNullOrWhiteSpace(redisConnection))
+            {
+                services.AddStackExchangeRedisCache(options =>
+                {
+                    options.Configuration = redisConnection;
+                    // Key prefix keeps multiple applications sharing one Redis instance apart.
+                    options.InstanceName = configuration["Redis:InstanceName"] ?? "airline:";
+                });
+            }
+            else
+            {
+                // Explicitly single-instance. This must never be presented as multi-instance ready.
+                services.AddDistributedMemoryCache();
+                if (environment.IsProduction())
+                    throw new InvalidOperationException(
+                        "ConnectionStrings:Redis (or Redis:ConnectionString) is required in Production so sessions and cache are shared across instances. The in-memory distributed cache is single-instance only.");
+            }
+
+            var keysPath = configuration["DataProtection:KeysPath"];
+            if (!string.IsNullOrWhiteSpace(keysPath))
+            {
+                services.AddDataProtection()
+                    .PersistKeysToFileSystem(new DirectoryInfo(keysPath))
+                    .SetApplicationName(configuration["DataProtection:ApplicationName"] ?? "AirlineReservation");
+            }
+            else if (environment.IsProduction())
+            {
+                throw new InvalidOperationException(
+                    "DataProtection:KeysPath is required in Production. Session cookies are protected by the data-protection key ring, so every instance must persist and share the same keys (for example a mounted shared volume).");
+            }
+
+            services.AddSession(options =>
+            {
+                options.Cookie.HttpOnly = true;
+                options.Cookie.IsEssential = true;
+                options.Cookie.SameSite = SameSiteMode.Lax;
+                options.Cookie.SecurePolicy = environment.IsProduction() ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
             });
 
             return services;

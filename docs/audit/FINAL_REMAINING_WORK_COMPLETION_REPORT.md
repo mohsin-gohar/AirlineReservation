@@ -1,5 +1,12 @@
 # Final Remaining Work Completion Report
 
+> **Superseded (historical snapshot, 2026-12-06).** Later phases added the Playwright E2E suite
+> (Chromium 41/41, Firefox/WebKit 34/34), axe-core scans, responsive visual smoke, Redis/shared-key
+> session support, container scaffolding and a local load baseline. The authoritative current
+> status is `docs/audit/FINAL_INDEPENDENT_AUDIT.md` and
+> `docs/audit/PHASE34_INFRASTRUCTURE_COMPLETION_REPORT.md`. Statements below about E2E/axe not
+> existing were true only at this report's date and must not be read as the current state.
+
 **Date:** 2026-12-06
 **Framework:** .NET 8 (ASP.NET Core MVC, Razor, EF Core 8, SQL Server in production)
 

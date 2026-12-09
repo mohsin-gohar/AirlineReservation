@@ -1,0 +1,30 @@
+﻿{
+    "generatedUtc":  "2026-12-09T05:10:14.6735823Z",
+    "baseUrl":  "http://127.0.0.1:5080",
+    "durationSeconds":  15,
+    "concurrency":  8,
+    "requests":  10730,
+    "failures":  0,
+    "requestsPerSecond":  715.33,
+    "latencyMs":  {
+                      "min":  0.45,
+                      "p50":  5.49,
+                      "p95":  25.14,
+                      "p99":  128.14,
+                      "max":  1448.03,
+                      "mean":  10.99
+                  },
+    "statusCounts":  [
+                         {
+                             "status":  200,
+                             "count":  10730
+                         }
+                     ],
+    "environment":  {
+                        "machine":  "DESTOP-AR172GA",
+                        "processors":  4,
+                        "os":  "Microsoft Windows NT 10.0.22621.0",
+                        "dotnet":  "8.0.428",
+                        "note":  "Local single-machine smoke baseline; not a production capacity test."
+                    }
+}

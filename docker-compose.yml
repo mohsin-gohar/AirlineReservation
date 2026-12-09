@@ -1,0 +1,71 @@
+# Local/CI integration stack: SQL Server + Redis + the application.
+# Copy .env.example to .env and set the secrets first. Never commit .env.
+#
+#   docker compose up -d mssql redis      # dependencies only (for SQL Server integration tests)
+#   docker compose up -d --build          # full stack on http://localhost:8080
+#
+# The app runs as "Staging" here so the sandbox payment gateway and logging notification
+# transport are allowed. This stack is for demo/integration only; Production startup still
+# fails closed until a real payment adapter and real SMTP account are configured.
+
+services:
+  mssql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "Developer"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:?set MSSQL_SA_PASSWORD in .env}"
+    ports:
+      - "14333:1433"
+    volumes:
+      - mssql-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' || /opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build: .
+    environment:
+      ASPNETCORE_ENVIRONMENT: Staging
+      ASPNETCORE_URLS: "http://+:8080"
+      ConnectionStrings__DefaultConnection: "Server=mssql,1433;Database=AirlineReservationDb;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;MultipleActiveResultSets=true"
+      ConnectionStrings__Redis: "redis:6379"
+      Redis__InstanceName: "airline:"
+      DataProtection__KeysPath: "/var/keys"
+      DataProtection__ApplicationName: "AirlineReservation"
+      Jwt__Key: "${JWT_KEY:?set JWT_KEY (>=32 characters) in .env}"
+      Jwt__Issuer: "SkyPulse"
+      Jwt__Audience: "SkyPulse"
+      Admin__Email: "${ADMIN_EMAIL:-admin@example.com}"
+      Admin__Password: "${ADMIN_PASSWORD:-}"
+      Seed__DemoFlights: "true"
+    ports:
+      - "8080:8080"
+    volumes:
+      - dp-keys:/var/keys
+    depends_on:
+      mssql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  mssql-data:
+  redis-data:
+  dp-keys:

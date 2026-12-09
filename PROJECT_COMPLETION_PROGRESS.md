@@ -1,5 +1,10 @@
 # AirlineReservation — Project Completion Progress
 
+> **Status note (2026-12-09):** the numbered phases below are historical per-phase snapshots.
+> Current verified status lives in `docs/audit/FINAL_INDEPENDENT_AUDIT.md` and
+> `docs/audit/PHASE34_INFRASTRUCTURE_COMPLETION_REPORT.md` (206 unit/integration tests passing,
+> 7 SQL Server tests skipped; Chromium E2E 41/41; axe-core 0 critical/serious).
+
 Branch: `admin-panel-improvements`
 Started: 2026-12-08
 Updated: 2026-12-08

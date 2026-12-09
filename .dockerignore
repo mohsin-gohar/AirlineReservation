@@ -1,0 +1,16 @@
+**/bin
+**/obj
+**/TestResults
+.git
+.gitignore
+.vs
+.idea
+docs
+AirlineReservation.Tests
+AirlineReservation.E2E
+*.zip
+*.trx
+*.log
+.env
+.env.*
+appsettings.*.local.json

@@ -33,11 +33,27 @@ Then open the URL printed in the console (default `http://localhost:5085`).
 | `appsettings.Development.json` | `Database:Provider` | `InMemory` (default demo) or `SqlServer` |
 | `appsettings*.json` | `Notifications:Provider` | `smtp` (+ `Notifications:Smtp:*`) for real email, otherwise a clearly-marked preview/log adapter |
 | `appsettings*.json` | `Payment:Provider` | must be a real provider in Production (sandbox is rejected) |
+| `appsettings*.json` | `ConnectionStrings:Redis` | shared session/cache; required in Production, optional in Development |
+| `appsettings*.json` | `DataProtection:KeysPath` | shared key-ring directory; required in Production for multi-instance session cookies |
+| `appsettings.Production.sample.json` | — | non-secret template of every Production key (copy, never commit real values) |
 
 ## Database
 - Development (in-memory) needs no setup; `DbInitializer` seeds/detects and refreshes demo flight dates.
 - SQL Server: set `Database:Provider` to `SqlServer` and run migrations (applied automatically at startup, or `dotnet ef database update`).
 - See `SUBMISSION/19-Database-Setup-and-Migration-Guide.md`.
+
+## Multi-instance / containers
+- Production requires `ConnectionStrings:Redis` and a shared `DataProtection:KeysPath`; startup fails closed without them instead of running with single-instance in-memory sessions.
+- `docker-compose.yml` + `Dockerfile` provide SQL Server, Redis and the app for local/CI use:
+
+```powershell
+Copy-Item .env.example .env   # edit secrets first
+docker compose up -d mssql redis   # dependencies for SQL Server integration tests (localhost:14333)
+docker compose up -d --build       # full stack at http://localhost:8080
+```
+
+- Load baseline: `powershell -File scripts/loadtest.ps1 -BaseUrl http://127.0.0.1:5080 -Concurrency 8 -DurationSeconds 15`
+- Details and honest executed-vs-unverified status: `docs/operations/PRODUCTION_OPERATIONS.md` and `docs/audit/PHASE34_INFRASTRUCTURE_COMPLETION_REPORT.md`.
 
 ## Project layout
 ```
@@ -56,18 +72,27 @@ AUDIT/              Phase reports, requirement matrix, evidence
 
 ## Testing
 ```powershell
-dotnet test AirlineReservation.sln --nologo
+# Unit + integration (7 SQL Server tests skip when no server is configured)
+dotnet test AirlineReservation.Tests --nologo
+
+# End-to-end browser suite (Playwright; defaults to Chromium)
+dotnet test AirlineReservation.E2E --nologo
+
+# One browser engine
+$env:E2E_BROWSER='firefox'; dotnet test AirlineReservation.E2E --nologo
+
+# Responsive visual smoke (27 pages x 7 viewports)
+dotnet test AirlineReservation.E2E --filter "FullyQualifiedName~VisualSmokeTests" --nologo
 ```
-101 automated tests cover booking, cancellation/refund (including round-trip partial/zero policies), SkyMiles
-proportionality, connecting multi-leg booking (reserve/cancel/min-connection), atomic round-trip rescheduling (including
-ItineraryLeg synchronization), ledger-based revenue, search date boundaries, stopover names, serviced-city detection, 
-duplicate city names, overnight/midnight-crossing arrivals, homepage ID search, payment masking, registration, 
-security headers, round-trip route/same-flight validation, itinerary-aware admin overrides and the session-based admin 
-reports gate, durable lifecycle operation identity (cancel/reinstate cycles), partial-refund SkyMiles consistency, 
-admin reinstatement validation and payment idempotency operation-detail comparison.
+
+Latest executed results: **206 unit/integration passed, 7 skipped** (SQL Server unavailable here), and
+**41/41 Chromium E2E passed** (34 journeys + 7 viewport tests, including axe-core WCAG A/AA scans with
+0 critical/serious violations). Firefox and WebKit passed 34/34 on the last cross-browser run before
+the final CSS-only change. See `docs/audit/PHASE34_INFRASTRUCTURE_COMPLETION_REPORT.md` for the
+executed-vs-unverified breakdown.
 
 ## Documentation
 Full academic package is in `SUBMISSION/` (certificate template, requirement spec, E-R diagram, algorithms, GUI/interface docs, test checklist, manuals, installation and DB guides, screenshots index). Requirement coverage is tracked in `AUDIT/APTECH_REQUIREMENTS_MATRIX.md`.
 
 ## Notes & limitations
-See `SUBMISSION/13-Final-Checklist.md` for the honest, executed-vs-unverified status (SQL Server, CI, real SMTP and browser E2E are environment-dependent and not claimed as passed).
+See `docs/audit/FINAL_INDEPENDENT_AUDIT.md` and `docs/audit/PHASE34_INFRASTRUCTURE_COMPLETION_REPORT.md` for the honest, executed-vs-unverified status. Browser E2E, axe-core and a local load baseline have been executed; SQL Server integration, a live multi-instance Redis deployment, real payment/SMTP providers, backups, monitoring, TLS deployment and production-scale load remain environment/external work and are not claimed as complete.

@@ -11,14 +11,18 @@ They are reported as **Skipped** (never Passed) unless `SQLSERVER_TEST_CONNECTIO
   deletes that database afterwards. It never drops or rewrites the database named in the input.
 
 ## Local setup (Docker)
+Using the repository compose file (SQL Server on port 14333, password from `.env`):
+```powershell
+Copy-Item .env.example .env   # set MSSQL_SA_PASSWORD
+docker compose up -d mssql
+$env:SQLSERVER_TEST_CONNECTION = "Server=127.0.0.1,14333;Database=master;User Id=sa;Password=<MSSQL_SA_PASSWORD>;TrustServerCertificate=True"
+dotnet test AirlineReservation.Tests/AirlineReservation.Tests.csproj --filter "FullyQualifiedName~SqlServerIntegrationTests"
+```
+Or with a standalone container:
 ```powershell
 docker run --name skypulse-sql -e "ACCEPT_EULA=Y" -e "MSSQL_SA_PASSWORD=<STRONG_PASSWORD>" -p 1433:1433 -d mcr.microsoft.com/mssql/server:2022-latest
 ```
-Then:
-```powershell
-$env:SQLSERVER_TEST_CONNECTION = "Server=localhost,1433;Database=master;User Id=sa;Password=<STRONG_PASSWORD>;TrustServerCertificate=True"
-dotnet test AirlineReservation.Tests/AirlineReservation.Tests.csproj --filter "FullyQualifiedName~SqlServerIntegrationTests"
-```
+Then use `Server=localhost,1433` in the connection string.
 Do not commit the password. In CI it comes from the `SQLSERVER_SA_PASSWORD` repository secret.
 
 ## Migration verification
@@ -39,5 +43,6 @@ dotnet ef database update --project AirlineReservation.csproj --connection "<CON
 
 ## Current status
 **Not executed in this environment:** no SQL Server service, LocalDB or Docker is installed here
-(only the `sqlcmd` client). The seven tests are compiled and reported as Skipped. Do not claim
-SQL Server verification until they run against a real instance.
+(only the `sqlcmd` client). The seven tests are compiled and reported as Skipped. The repository
+now provides `docker-compose.yml` + `.env.example` as the runnable path on a machine with Docker.
+Do not claim SQL Server verification until they run against a real instance.
