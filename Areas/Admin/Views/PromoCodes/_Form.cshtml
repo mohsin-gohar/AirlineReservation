@@ -42,13 +42,13 @@
                 <span asp-validation-for="MinimumSpend" class="text-danger"></span>
             </div>
             <div class="field">
-                <label>Valid from</label>
-                <input name="ValidFrom" type="datetime-local" value="@Model.ValidFrom.ToString("yyyy-MM-ddTHH:mm")" class="input" />
+                <label for="ValidFrom">Valid from</label>
+                <input id="ValidFrom" name="ValidFrom" type="datetime-local" value="@Model.ValidFrom.ToString("yyyy-MM-ddTHH:mm")" class="input" />
                 <span asp-validation-for="ValidFrom" class="text-danger"></span>
             </div>
             <div class="field">
-                <label>Valid until</label>
-                <input name="ValidUntil" type="datetime-local" value="@Model.ValidUntil.ToString("yyyy-MM-ddTHH:mm")" class="input" />
+                <label for="ValidUntil">Valid until</label>
+                <input id="ValidUntil" name="ValidUntil" type="datetime-local" value="@Model.ValidUntil.ToString("yyyy-MM-ddTHH:mm")" class="input" />
                 <span asp-validation-for="ValidUntil" class="text-danger"></span>
             </div>
             <div class="field">

@@ -5,6 +5,12 @@
     var flights = Model.Flights;
     var returnFlights = Model.ReturnFlights;
     ViewData["ReturnDate"] = Model.ReturnDate;
+    string RefundWindow(AirlineReservation.Models.CancellationRule rule) =>
+        rule.MaximumDaysBeforeDeparture is null
+            ? $"{rule.MinimumDaysBeforeDeparture}+ days before departure"
+            : rule.MinimumDaysBeforeDeparture <= 0
+                ? $"Up to {rule.MaximumDaysBeforeDeparture} days before departure"
+                : $"{rule.MinimumDaysBeforeDeparture}-{rule.MaximumDaysBeforeDeparture} days before departure";
 }
 
 <section class="results-head">
@@ -59,6 +65,15 @@
                     @await Html.PartialAsync("_FlightCard", f)
                 }
             }
+            else if (Model.TripType == TripType.RoundTrip)
+            {
+                <div class="panel reveal" style="margin-top:var(--s4)">
+                    <span class="eyebrow">Return · @Model.ReturnDate?.ToString("ddd, MMM dd, yyyy")</span>
+                    <h2 style="font-size:1.2rem;margin:.2rem 0 .4rem">No return flights on that date</h2>
+                    <p class="text-muted mb-0">We couldn't find scheduled return flights for the date you picked. Edit your search to try another return date.</p>
+                    <a class="btn btn-primary btn-sm mt-2" asp-action="Search">Change return date</a>
+                </div>
+            }
         </div>
     }
     @if (Model.CancellationRules.Any())
@@ -74,7 +89,7 @@
                     @foreach (var r in Model.CancellationRules)
                     {
                         <tr>
-                            <td>@(r.MinimumDaysBeforeDeparture >= 0 ? "Any time" : $"{r.MinimumDaysBeforeDeparture}+ days before departure")@(r.MaximumDaysBeforeDeparture.HasValue ? $" - up to {r.MaximumDaysBeforeDeparture} days" : "")</td>
+                            <td>@RefundWindow(r)</td>
                             <td>@r.RefundPercentage%</td>
                         </tr>
                     }

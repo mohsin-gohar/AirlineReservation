@@ -23,17 +23,34 @@
         <div class="dest-grid" style="position:relative;z-index:3">
             @foreach (var c in cities)
             {
-                var code = c.Airports.FirstOrDefault()?.Code ?? "—";
+                var airport = c.Airports.FirstOrDefault();
+                var served = airport is not null;
+                var nearest = c.NearestServicedCity;
+                var region = string.Join(" · ", new[] { c.StateOrRegion, c.Country }.Where(x => !string.IsNullOrWhiteSpace(x)));
                 <article class="dest-card reveal in">
                     <div class="dest-head">
-                        <span class="code">@code</span>
-                        <span class="eyebrow">@(string.IsNullOrWhiteSpace(c.Country) ? "SkyPulse gateway" : c.Country)</span>
+                        <span class="code">@(served ? airport!.Code : "NEAR")</span>
+                        <span class="eyebrow">@(string.IsNullOrWhiteSpace(region) ? "SkyPulse gateway" : region)</span>
                         <h3>@c.CityName</h3>
                     </div>
-                    <p class="dest-meta">@(c.Airports.Count > 0 ? string.Join(" · ", c.Airports.Select(a => a.Name)) : "Direct SkyPulse service")</p>
+                    @if (served)
+                    {
+                        <p class="dest-meta">@string.Join(" · ", c.Airports.Select(a => a.Name))</p>
+                    }
+                    else if (nearest is not null)
+                    {
+                        <p class="dest-meta">Nearest SkyPulse gateway: @nearest.CityName@(c.DistanceToNearestServicedCity.HasValue ? $" ({c.DistanceToNearestServicedCity.Value:0} km away)" : "")</p>
+                    }
                     <div class="dest-actions">
-                        <a class="btn btn-primary btn-sm" asp-controller="Flight" asp-action="Search">Book now</a>
-                        <a class="btn btn-ghost btn-sm" asp-controller="Flight" asp-action="Search">All fares</a>
+                        @if (served)
+                        {
+                            <a class="btn btn-primary btn-sm" asp-controller="Flight" asp-action="Search" asp-route-DestinationText="@c.CityName">Book now</a>
+                            <a class="btn btn-ghost btn-sm" asp-controller="Home" asp-action="Offers">All fares</a>
+                        }
+                        else
+                        {
+                            <a class="btn btn-ghost btn-sm" asp-controller="Flight" asp-action="Search" asp-route-DestinationText="@nearest?.CityName">Search nearby flights</a>
+                        }
                     </div>
                 </article>
             }

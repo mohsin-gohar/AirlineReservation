@@ -9,16 +9,20 @@ namespace AirlineReservation.Controllers;
 public class FlightController(ApplicationDbContext db, FlightSearchService flightSearch) : Controller
 {
     [HttpGet]
-    public async Task<IActionResult> Search()
+    public async Task<IActionResult> Search(string? originText = null, string? destinationText = null)
     {
         ViewBag.Cities = await db.Cities.AsNoTracking().OrderBy(x => x.CityName).ToListAsync();
         ViewBag.SeatClasses = await db.SeatClasses.AsNoTracking().OrderBy(x => x.Name).ToListAsync();
+        // Destination cards link here with a route hint so the search form opens pre-filled
+        // instead of asking the traveler to retype the airport they just picked.
         return View(new FlightSearchViewModel
         {
             DepartureDate = DateTime.Today,
             TripType = TripType.OneWay,
             Adults = 1,
-            SeatClassId = FlightSearchService.EconomySeatClassId
+            SeatClassId = FlightSearchService.EconomySeatClassId,
+            OriginText = string.IsNullOrWhiteSpace(originText) ? null : originText.Trim(),
+            DestinationText = string.IsNullOrWhiteSpace(destinationText) ? null : destinationText.Trim()
         });
     }
 

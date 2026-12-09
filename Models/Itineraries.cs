@@ -53,6 +53,18 @@ public class FlightItinerary
     public DateTime ArrivalDateTime => Legs[Legs.Count - 1].Flight.Arrival;
     public TimeSpan TotalDuration => ArrivalDateTime - DepartureDateTime;
 
+    /// <summary>Traveler-friendly duration (e.g. "1h 40m") instead of the raw TimeSpan "01:40:00".</summary>
+    public string TotalDurationDisplay
+    {
+        get
+        {
+            var hours = (int)TotalDuration.TotalHours;
+            var minutes = TotalDuration.Minutes;
+            if (hours <= 0) return $"{minutes}m";
+            return minutes == 0 ? $"{hours}h" : $"{hours}h {minutes:00}m";
+        }
+    }
+
     /// <summary>Price of a single traveler's ticket for the requested cabin.</summary>
     public decimal PricePerTraveler { get; set; }
 

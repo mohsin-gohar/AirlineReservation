@@ -197,7 +197,7 @@
                     <article class="fare-card reveal">
                         <span class="fare-code">@(fx.OriginAirport?.Code ?? fx.OriginCity?.CityName) → @(fx.DestinationAirport?.Code ?? fx.DestinationCity?.CityName)</span>
                         <h3>@fx.OriginCity?.CityName → @fx.DestinationCity?.CityName</h3>
-                        <p>@fx.DepartureDate.ToString("EEE, MMM d, yyyy") · Departs @fx.DepartureTime.ToString(@"hh\:mm") · @fx.Duration</p>
+                        <p>@fx.DepartureDate.ToString("ddd, MMM d, yyyy") · Departs @fx.DepartureTime.ToString(@"hh\:mm") · @fx.Duration</p>
                         <div class="fare-price">
                             <span><small>From</small><b>@fx.TicketPrice.ToString("C")</b></span>
                             <a class="btn btn-primary btn-sm" asp-controller="Booking" asp-action="Create" asp-route-flightId="@fx.FlightId" asp-route-adults="1">Book fare</a>

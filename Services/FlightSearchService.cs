@@ -85,9 +85,19 @@ public class FlightSearchService(ApplicationDbContext db)
                         && x.DepartureDate.Date >= startDay
                         && x.DepartureDate.Date <= endDay)
             .ToListAsync(ct);
-        // Resolve city names once for stopover display (avoids per-leg Include and keeps the
-        // query provider-agnostic across SQL Server and the in-memory test provider).
-        var cityNames = await db.Cities.AsNoTracking().ToDictionaryAsync(x => x.CityId, x => x.CityName, ct);
+        // Resolve cities and airports once (avoids per-leg Include and keeps the query provider-agnostic
+        // across SQL Server and the in-memory test provider). The resolved entities are attached to each
+        // leg so result cards can render the real airport code/city label instead of a blank line.
+        var citiesById = await db.Cities.AsNoTracking().ToDictionaryAsync(x => x.CityId, ct);
+        var airportsById = await db.Airports.AsNoTracking().ToDictionaryAsync(x => x.AirportId, ct);
+        var cityNames = citiesById.ToDictionary(x => x.Key, x => x.Value.CityName);
+        foreach (var leg in legs)
+        {
+            if (citiesById.TryGetValue(leg.OriginCityId, out var originCity)) leg.OriginCity = originCity;
+            if (citiesById.TryGetValue(leg.DestinationCityId, out var destinationCity)) leg.DestinationCity = destinationCity;
+            if (leg.OriginAirportId is int originAirportId && airportsById.TryGetValue(originAirportId, out var originAirport)) leg.OriginAirport = originAirport;
+            if (leg.DestinationAirportId is int destinationAirportId && airportsById.TryGetValue(destinationAirportId, out var destinationAirport)) leg.DestinationAirport = destinationAirport;
+        }
 
         var usable = legs
             .Where(x => SeatsAvailable(x, seatClassId, travelers))

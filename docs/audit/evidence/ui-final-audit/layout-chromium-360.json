@@ -3,7 +3,7 @@
     "path": "/",
     "status": 200,
     "overflow": 0,
-    "textLength": 4040,
+    "textLength": 4008,
     "brokenLocalImages": [],
     "offenders": []
   },
@@ -75,7 +75,7 @@
     "path": "/Home/Destinations",
     "status": 200,
     "overflow": 0,
-    "textLength": 1386,
+    "textLength": 1345,
     "brokenLocalImages": [],
     "offenders": []
   },
@@ -91,7 +91,7 @@
     "path": "/Profile",
     "status": 200,
     "overflow": 0,
-    "textLength": 1438,
+    "textLength": 1441,
     "brokenLocalImages": [],
     "offenders": []
   },
@@ -107,7 +107,7 @@
     "path": "/Booking/MyBookings",
     "status": 200,
     "overflow": 0,
-    "textLength": 1489,
+    "textLength": 1437,
     "brokenLocalImages": [],
     "offenders": []
   },
@@ -123,7 +123,7 @@
     "path": "/Booking/Status",
     "status": 200,
     "overflow": 0,
-    "textLength": 1084,
+    "textLength": 1071,
     "brokenLocalImages": [],
     "offenders": [
       {
@@ -132,8 +132,8 @@
         "id": null,
         "cls": "bp-main",
         "left": 17,
-        "right": 403,
-        "width": 386,
+        "right": 400,
+        "width": 383,
         "pos": "static"
       },
       {
@@ -142,8 +142,8 @@
         "id": null,
         "cls": "bp-stub",
         "left": 17,
-        "right": 403,
-        "width": 386,
+        "right": 400,
+        "width": 383,
         "pos": "static"
       },
       {
@@ -152,8 +152,8 @@
         "id": null,
         "cls": "bp-route",
         "left": 49,
-        "right": 371,
-        "width": 322,
+        "right": 368,
+        "width": 319,
         "pos": "static"
       },
       {
@@ -161,9 +161,9 @@
         "tag": "div",
         "id": null,
         "cls": "pt",
-        "left": 229,
-        "right": 371,
-        "width": 142,
+        "left": 295,
+        "right": 368,
+        "width": 74,
         "pos": "static"
       },
       {
@@ -171,9 +171,9 @@
         "tag": "b",
         "id": null,
         "cls": "",
-        "left": 258,
-        "right": 371,
-        "width": 113,
+        "left": 306,
+        "right": 368,
+        "width": 62,
         "pos": "static"
       },
       {
@@ -181,9 +181,9 @@
         "tag": "small",
         "id": null,
         "cls": "",
-        "left": 229,
-        "right": 371,
-        "width": 142,
+        "left": 295,
+        "right": 368,
+        "width": 74,
         "pos": "static"
       },
       {
@@ -192,8 +192,8 @@
         "id": null,
         "cls": "bp-grid",
         "left": 49,
-        "right": 371,
-        "width": 322,
+        "right": 368,
+        "width": 319,
         "pos": "static"
       },
       {
@@ -201,9 +201,9 @@
         "tag": "div",
         "id": null,
         "cls": "",
-        "left": 218,
-        "right": 371,
-        "width": 153,
+        "left": 217,
+        "right": 368,
+        "width": 152,
         "pos": "static"
       },
       {
@@ -211,9 +211,9 @@
         "tag": "b",
         "id": null,
         "cls": "",
-        "left": 218,
-        "right": 371,
-        "width": 153,
+        "left": 217,
+        "right": 368,
+        "width": 152,
         "pos": "static"
       },
       {
@@ -221,9 +221,9 @@
         "tag": "div",
         "id": null,
         "cls": "",
-        "left": 218,
-        "right": 371,
-        "width": 153,
+        "left": 217,
+        "right": 368,
+        "width": 152,
         "pos": "static"
       },
       {
@@ -231,9 +231,9 @@
         "tag": "b",
         "id": null,
         "cls": "",
-        "left": 218,
-        "right": 371,
-        "width": 153,
+        "left": 217,
+        "right": 368,
+        "width": 152,
         "pos": "static"
       },
       {
@@ -242,8 +242,8 @@
         "id": null,
         "cls": "pax-list",
         "left": 49,
-        "right": 371,
-        "width": 322,
+        "right": 368,
+        "width": 319,
         "pos": "static"
       },
       {
@@ -252,8 +252,8 @@
         "id": null,
         "cls": "",
         "left": 49,
-        "right": 371,
-        "width": 322,
+        "right": 368,
+        "width": 319,
         "pos": "static"
       },
       {
@@ -262,8 +262,8 @@
         "id": null,
         "cls": "ref",
         "left": 49,
-        "right": 371,
-        "width": 322,
+        "right": 368,
+        "width": 319,
         "pos": "static"
       }
     ]
@@ -281,8 +281,8 @@
         "id": null,
         "cls": "data-table",
         "left": 17,
-        "right": 831,
-        "width": 814,
+        "right": 834,
+        "width": 817,
         "pos": "static"
       },
       {
@@ -291,8 +291,8 @@
         "id": null,
         "cls": "",
         "left": 17,
-        "right": 831,
-        "width": 814,
+        "right": 834,
+        "width": 817,
         "pos": "static"
       },
       {
@@ -301,8 +301,8 @@
         "id": null,
         "cls": "",
         "left": 17,
-        "right": 831,
-        "width": 814,
+        "right": 834,
+        "width": 817,
         "pos": "static"
       },
       {
@@ -310,8 +310,8 @@
         "tag": "th",
         "id": null,
         "cls": "",
-        "left": 721,
-        "right": 831,
+        "left": 724,
+        "right": 834,
         "width": 110,
         "pos": "static"
       },
@@ -321,8 +321,8 @@
         "id": null,
         "cls": "",
         "left": 17,
-        "right": 831,
-        "width": 814,
+        "right": 834,
+        "width": 817,
         "pos": "static"
       },
       {
@@ -331,8 +331,8 @@
         "id": null,
         "cls": "",
         "left": 17,
-        "right": 831,
-        "width": 814,
+        "right": 834,
+        "width": 817,
         "pos": "static"
       },
       {
@@ -340,8 +340,8 @@
         "tag": "td",
         "id": null,
         "cls": "",
-        "left": 721,
-        "right": 831,
+        "left": 724,
+        "right": 834,
         "width": 110,
         "pos": "static"
       },
@@ -351,8 +351,8 @@
         "id": null,
         "cls": "",
         "left": 17,
-        "right": 831,
-        "width": 814,
+        "right": 834,
+        "width": 817,
         "pos": "static"
       },
       {
@@ -360,8 +360,8 @@
         "tag": "td",
         "id": null,
         "cls": "",
-        "left": 721,
-        "right": 831,
+        "left": 724,
+        "right": 834,
         "width": 110,
         "pos": "static"
       },
@@ -371,8 +371,8 @@
         "id": null,
         "cls": "",
         "left": 17,
-        "right": 831,
-        "width": 814,
+        "right": 834,
+        "width": 817,
         "pos": "static"
       },
       {
@@ -380,8 +380,8 @@
         "tag": "td",
         "id": null,
         "cls": "",
-        "left": 721,
-        "right": 831,
+        "left": 724,
+        "right": 834,
         "width": 110,
         "pos": "static"
       },
@@ -391,8 +391,8 @@
         "id": null,
         "cls": "",
         "left": 17,
-        "right": 831,
-        "width": 814,
+        "right": 834,
+        "width": 817,
         "pos": "static"
       },
       {
@@ -400,8 +400,8 @@
         "tag": "td",
         "id": null,
         "cls": "",
-        "left": 721,
-        "right": 831,
+        "left": 724,
+        "right": 834,
         "width": 110,
         "pos": "static"
       },
@@ -410,8 +410,8 @@
         "tag": "a",
         "id": null,
         "cls": "btn btn-ghost btn-sm",
-        "left": 745,
-        "right": 807,
+        "left": 748,
+        "right": 810,
         "width": 62,
         "pos": "static"
       },
@@ -420,8 +420,8 @@
         "tag": "a",
         "id": null,
         "cls": "btn btn-ghost btn-sm",
-        "left": 745,
-        "right": 807,
+        "left": 748,
+        "right": 810,
         "width": 62,
         "pos": "static"
       }
@@ -431,7 +431,7 @@
     "path": "/Booking/Create?flightId=1",
     "status": 200,
     "overflow": 0,
-    "textLength": 2352,
+    "textLength": 2345,
     "brokenLocalImages": [],
     "offenders": []
   },
@@ -448,8 +448,8 @@
         "id": null,
         "cls": "data-table",
         "left": 13,
-        "right": 784,
-        "width": 771,
+        "right": 786,
+        "width": 773,
         "pos": "static"
       },
       {
@@ -458,8 +458,8 @@
         "id": null,
         "cls": "",
         "left": 13,
-        "right": 784,
-        "width": 771,
+        "right": 786,
+        "width": 773,
         "pos": "static"
       },
       {
@@ -468,8 +468,8 @@
         "id": null,
         "cls": "",
         "left": 13,
-        "right": 784,
-        "width": 771,
+        "right": 786,
+        "width": 773,
         "pos": "static"
       },
       {
@@ -477,8 +477,8 @@
         "tag": "th",
         "id": null,
         "cls": "",
-        "left": 688,
-        "right": 784,
+        "left": 690,
+        "right": 786,
         "width": 96,
         "pos": "static"
       },
@@ -488,8 +488,8 @@
         "id": null,
         "cls": "",
         "left": 13,
-        "right": 784,
-        "width": 771,
+        "right": 786,
+        "width": 773,
         "pos": "static"
       },
       {
@@ -498,8 +498,8 @@
         "id": null,
         "cls": "",
         "left": 13,
-        "right": 784,
-        "width": 771,
+        "right": 786,
+        "width": 773,
         "pos": "static"
       },
       {
@@ -507,8 +507,8 @@
         "tag": "td",
         "id": null,
         "cls": "price-cell",
-        "left": 688,
-        "right": 784,
+        "left": 690,
+        "right": 786,
         "width": 96,
         "pos": "static"
       },
@@ -518,8 +518,8 @@
         "id": null,
         "cls": "",
         "left": 13,
-        "right": 784,
-        "width": 771,
+        "right": 786,
+        "width": 773,
         "pos": "static"
       },
       {
@@ -527,8 +527,8 @@
         "tag": "td",
         "id": null,
         "cls": "price-cell",
-        "left": 688,
-        "right": 784,
+        "left": 690,
+        "right": 786,
         "width": 96,
         "pos": "static"
       },
@@ -538,8 +538,8 @@
         "id": null,
         "cls": "",
         "left": 13,
-        "right": 784,
-        "width": 771,
+        "right": 786,
+        "width": 773,
         "pos": "static"
       },
       {
@@ -547,8 +547,8 @@
         "tag": "td",
         "id": null,
         "cls": "price-cell",
-        "left": 688,
-        "right": 784,
+        "left": 690,
+        "right": 786,
         "width": 96,
         "pos": "static"
       },
@@ -558,8 +558,8 @@
         "id": null,
         "cls": "",
         "left": 13,
-        "right": 784,
-        "width": 771,
+        "right": 786,
+        "width": 773,
         "pos": "static"
       },
       {
@@ -567,8 +567,8 @@
         "tag": "td",
         "id": null,
         "cls": "price-cell",
-        "left": 688,
-        "right": 784,
+        "left": 690,
+        "right": 786,
         "width": 96,
         "pos": "static"
       },
@@ -577,8 +577,8 @@
         "tag": "th",
         "id": null,
         "cls": "",
-        "left": 569,
-        "right": 688,
+        "left": 571,
+        "right": 690,
         "width": 119,
         "pos": "static"
       },
@@ -587,8 +587,8 @@
         "tag": "td",
         "id": null,
         "cls": "",
-        "left": 569,
-        "right": 688,
+        "left": 571,
+        "right": 690,
         "width": 119,
         "pos": "static"
       }
@@ -1084,8 +1084,8 @@
         "id": "bookingsTable",
         "cls": "data-table",
         "left": 13,
-        "right": 1336,
-        "width": 1323,
+        "right": 1338,
+        "width": 1325,
         "pos": "static"
       },
       {
@@ -1094,8 +1094,8 @@
         "id": null,
         "cls": "",
         "left": 13,
-        "right": 1336,
-        "width": 1323,
+        "right": 1338,
+        "width": 1325,
         "pos": "static"
       },
       {
@@ -1104,8 +1104,8 @@
         "id": null,
         "cls": "",
         "left": 13,
-        "right": 1336,
-        "width": 1323,
+        "right": 1338,
+        "width": 1325,
         "pos": "static"
       },
       {
@@ -1113,8 +1113,8 @@
         "tag": "th",
         "id": null,
         "cls": "",
-        "left": 1154,
-        "right": 1336,
+        "left": 1156,
+        "right": 1338,
         "width": 182,
         "pos": "static"
       },
@@ -1124,8 +1124,8 @@
         "id": null,
         "cls": "",
         "left": 13,
-        "right": 1336,
-        "width": 1323,
+        "right": 1338,
+        "width": 1325,
         "pos": "static"
       },
       {
@@ -1134,8 +1134,8 @@
         "id": null,
         "cls": "",
         "left": 13,
-        "right": 1336,
-        "width": 1323,
+        "right": 1338,
+        "width": 1325,
         "pos": "static"
       },
       {
@@ -1143,8 +1143,8 @@
         "tag": "td",
         "id": null,
         "cls": "",
-        "left": 1154,
-        "right": 1336,
+        "left": 1156,
+        "right": 1338,
         "width": 182,
         "pos": "static"
       },
@@ -1154,8 +1154,8 @@
         "id": null,
         "cls": "",
         "left": 13,
-        "right": 1336,
-        "width": 1323,
+        "right": 1338,
+        "width": 1325,
         "pos": "static"
       },
       {
@@ -1163,8 +1163,8 @@
         "tag": "td",
         "id": null,
         "cls": "",
-        "left": 1154,
-        "right": 1336,
+        "left": 1156,
+        "right": 1338,
         "width": 182,
         "pos": "static"
       },
@@ -1174,8 +1174,8 @@
         "id": null,
         "cls": "",
         "left": 13,
-        "right": 1336,
-        "width": 1323,
+        "right": 1338,
+        "width": 1325,
         "pos": "static"
       },
       {
@@ -1183,8 +1183,8 @@
         "tag": "td",
         "id": null,
         "cls": "",
-        "left": 1154,
-        "right": 1336,
+        "left": 1156,
+        "right": 1338,
         "width": 182,
         "pos": "static"
       },
@@ -1194,8 +1194,8 @@
         "id": null,
         "cls": "",
         "left": 13,
-        "right": 1336,
-        "width": 1323,
+        "right": 1338,
+        "width": 1325,
         "pos": "static"
       },
       {
@@ -1203,8 +1203,8 @@
         "tag": "td",
         "id": null,
         "cls": "",
-        "left": 1154,
-        "right": 1336,
+        "left": 1156,
+        "right": 1338,
         "width": 182,
         "pos": "static"
       },
@@ -1213,8 +1213,8 @@
         "tag": "form",
         "id": "ref: \u003CNode\u003E",
         "cls": "",
-        "left": 1178,
-        "right": 1312,
+        "left": 1180,
+        "right": 1314,
         "width": 134,
         "pos": "static"
       },
@@ -1223,8 +1223,8 @@
         "tag": "button",
         "id": null,
         "cls": "btn btn-ghost btn-sm",
-        "left": 1262,
-        "right": 1312,
+        "left": 1264,
+        "right": 1314,
         "width": 50,
         "pos": "static"
       }
@@ -1243,8 +1243,8 @@
         "id": "usersTable",
         "cls": "data-table",
         "left": 13,
-        "right": 1302,
-        "width": 1289,
+        "right": 1312,
+        "width": 1299,
         "pos": "static"
       },
       {
@@ -1253,8 +1253,8 @@
         "id": null,
         "cls": "",
         "left": 13,
-        "right": 1302,
-        "width": 1289,
+        "right": 1312,
+        "width": 1299,
         "pos": "static"
       },
       {
@@ -1263,8 +1263,8 @@
         "id": null,
         "cls": "",
         "left": 13,
-        "right": 1302,
-        "width": 1289,
+        "right": 1312,
+        "width": 1299,
         "pos": "static"
       },
       {
@@ -1272,8 +1272,8 @@
         "tag": "th",
         "id": null,
         "cls": "",
-        "left": 1182,
-        "right": 1302,
+        "left": 1192,
+        "right": 1312,
         "width": 120,
         "pos": "static"
       },
@@ -1283,8 +1283,8 @@
         "id": null,
         "cls": "",
         "left": 13,
-        "right": 1302,
-        "width": 1289,
+        "right": 1312,
+        "width": 1299,
         "pos": "static"
       },
       {
@@ -1293,8 +1293,8 @@
         "id": null,
         "cls": "",
         "left": 13,
-        "right": 1302,
-        "width": 1289,
+        "right": 1312,
+        "width": 1299,
         "pos": "static"
       },
       {
@@ -1302,8 +1302,8 @@
         "tag": "td",
         "id": null,
         "cls": "",
-        "left": 1182,
-        "right": 1302,
+        "left": 1192,
+        "right": 1312,
         "width": 120,
         "pos": "static"
       },
@@ -1313,8 +1313,8 @@
         "id": null,
         "cls": "",
         "left": 13,
-        "right": 1302,
-        "width": 1289,
+        "right": 1312,
+        "width": 1299,
         "pos": "static"
       },
       {
@@ -1322,8 +1322,8 @@
         "tag": "td",
         "id": null,
         "cls": "",
-        "left": 1182,
-        "right": 1302,
+        "left": 1192,
+        "right": 1312,
         "width": 120,
         "pos": "static"
       },
@@ -1332,8 +1332,8 @@
         "tag": "div",
         "id": null,
         "cls": "action-cell",
-        "left": 1206,
-        "right": 1278,
+        "left": 1216,
+        "right": 1288,
         "width": 72,
         "pos": "static"
       },
@@ -1342,8 +1342,8 @@
         "tag": "a",
         "id": null,
         "cls": "icon-btn",
-        "left": 1244,
-        "right": 1278,
+        "left": 1254,
+        "right": 1288,
         "width": 34,
         "pos": "static"
       },
@@ -1352,8 +1352,8 @@
         "tag": "div",
         "id": null,
         "cls": "action-cell",
-        "left": 1206,
-        "right": 1278,
+        "left": 1216,
+        "right": 1288,
         "width": 72,
         "pos": "static"
       },
@@ -1362,8 +1362,8 @@
         "tag": "a",
         "id": null,
         "cls": "icon-btn",
-        "left": 1244,
-        "right": 1278,
+        "left": 1254,
+        "right": 1288,
         "width": 34,
         "pos": "static"
       },
@@ -1372,8 +1372,8 @@
         "tag": "svg",
         "id": null,
         "cls": "",
-        "left": 1254,
-        "right": 1269,
+        "left": 1264,
+        "right": 1279,
         "width": 15,
         "pos": "static"
       },
@@ -1382,8 +1382,8 @@
         "tag": "svg",
         "id": null,
         "cls": "",
-        "left": 1254,
-        "right": 1269,
+        "left": 1264,
+        "right": 1279,
         "width": 15,
         "pos": "static"
       }

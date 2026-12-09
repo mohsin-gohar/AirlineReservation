@@ -7,12 +7,14 @@
     var flight = Model.Flight;
     var adults = req.NumberOfAdults;
     var total = req.TotalPrice;
+    var originCode = flight.OriginAirport?.Code;
+    var destinationCode = flight.DestinationAirport?.Code;
 }
 <section class="dark-banner compact">
     <div class="banner-inner">
         <span class="eyebrow on-dark">Booking · @flight.FlightNumber</span>
         <h1>Who's traveling?</h1>
-        <p>@flight.OriginCity?.CityName (@(flight.OriginAirport?.Code)) → @flight.DestinationCity?.CityName (@(flight.DestinationAirport?.Code)) · @flight.DepartureDate.ToString("dddd, MMMM dd, yyyy")</p>
+        <p>@flight.OriginCity?.CityName@(string.IsNullOrWhiteSpace(originCode) ? "" : $" ({originCode})") → @flight.DestinationCity?.CityName@(string.IsNullOrWhiteSpace(destinationCode) ? "" : $" ({destinationCode})") · @flight.DepartureDate.ToString("dddd, MMMM dd, yyyy")</p>
     </div>
 </section>
 <div class="steps" aria-label="Booking progress">

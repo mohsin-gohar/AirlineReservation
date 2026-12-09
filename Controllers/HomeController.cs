@@ -8,7 +8,9 @@ public class HomeController(ApplicationDbContext db) : Controller
     public async Task<IActionResult> Index()
     {
         ViewBag.Cities = await db.Cities.OrderBy(x => x.CityName).ToListAsync();
-        ViewBag.Featured = await db.Flights.Include(x => x.OriginCity).Include(x => x.DestinationCity)
+        ViewBag.Featured = await db.Flights
+            .Include(x => x.OriginCity).Include(x => x.DestinationCity)
+            .Include(x => x.OriginAirport).Include(x => x.DestinationAirport)
             .Where(x => x.FlightStatus == FlightStatus.Scheduled && x.DepartureDate.Date > DateTime.Today)
             .OrderBy(x => x.TicketPrice).Take(4).ToListAsync();
         return View();
@@ -25,7 +27,13 @@ public class HomeController(ApplicationDbContext db) : Controller
     public IActionResult Privacy() => View();
     public async Task<IActionResult> Destinations()
     {
-        ViewBag.Cities = await db.Cities.Include(x => x.Airports).OrderBy(x => x.CityName).ToListAsync();
+        var cities = await db.Cities
+            .Include(x => x.Airports)
+            .Include(x => x.NearestServicedCity)
+            .OrderBy(x => x.CityName).ToListAsync();
+        // Only show cities that are actually reachable: served gateways (with an airport) or cities
+        // covered by a nearby serviced gateway. Unserved duplicates with no route are not destinations.
+        ViewBag.Cities = cities.Where(c => c.Airports.Count > 0 || c.NearestServicedCityId.HasValue).ToList();
         return View();
     }
     public async Task<IActionResult> Offers()

@@ -11,7 +11,10 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
     private IActionResult Login() => RedirectToAction("Login", "Account");
 
     private async Task<Flight?> GetFlightAsync(int flightId) =>
-        await db.Flights.Include(x => x.OriginCity).Include(x => x.DestinationCity).SingleOrDefaultAsync(x => x.FlightId == flightId);
+        await db.Flights
+            .Include(x => x.OriginCity).Include(x => x.DestinationCity)
+            .Include(x => x.OriginAirport).Include(x => x.DestinationAirport)
+            .SingleOrDefaultAsync(x => x.FlightId == flightId);
 
     // Populates the journey view data (ordered connecting legs, the selected return flight and,
     // when a return date is known, the return alternatives) so EVERY render path — initial GET,
@@ -409,7 +412,11 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
     public async Task<IActionResult> MyBookings()
     {
         if (UserId is null) return Login();
-        var bookings = await db.Bookings.Include(x => x.Flight).ThenInclude(f => f.OriginCity).Include(x => x.Flight).ThenInclude(f => f.DestinationCity)
+        var bookings = await db.Bookings
+            .Include(x => x.Flight).ThenInclude(f => f.OriginCity)
+            .Include(x => x.Flight).ThenInclude(f => f.DestinationCity)
+            .Include(x => x.Flight).ThenInclude(f => f.OriginAirport)
+            .Include(x => x.Flight).ThenInclude(f => f.DestinationAirport)
             .Where(x => x.UserId == UserId).OrderByDescending(x => x.BookingDate).ToListAsync();
         return View(bookings);
     }
@@ -429,6 +436,8 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
             booking = await db.Bookings
                 .Include(x => x.Flight).ThenInclude(f => f.OriginCity)
                 .Include(x => x.Flight).ThenInclude(f => f.DestinationCity)
+                .Include(x => x.Flight).ThenInclude(f => f.OriginAirport)
+                .Include(x => x.Flight).ThenInclude(f => f.DestinationAirport)
                 .Include(x => x.Passengers)
                 .Where(x => x.UserId == userId.Value && (x.ConfirmationNumber == r || x.BlockingNumber == r))
                 .FirstOrDefaultAsync();
@@ -440,6 +449,8 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
             booking = await db.Bookings
                 .Include(x => x.Flight).ThenInclude(f => f.OriginCity)
                 .Include(x => x.Flight).ThenInclude(f => f.DestinationCity)
+                .Include(x => x.Flight).ThenInclude(f => f.OriginAirport)
+                .Include(x => x.Flight).ThenInclude(f => f.DestinationAirport)
                 .Include(x => x.Passengers)
                 .Where(x => x.BookingId == id.Value && x.UserId == userId.Value)
                 .FirstOrDefaultAsync();
@@ -449,6 +460,8 @@ public class BookingController(ApplicationDbContext db, ReservationService reser
             booking = await db.Bookings
                 .Include(x => x.Flight).ThenInclude(f => f.OriginCity)
                 .Include(x => x.Flight).ThenInclude(f => f.DestinationCity)
+                .Include(x => x.Flight).ThenInclude(f => f.OriginAirport)
+                .Include(x => x.Flight).ThenInclude(f => f.DestinationAirport)
                 .Include(x => x.Passengers)
                 .Where(x => x.UserId == userId.Value)
                 .OrderByDescending(x => x.BookingDate)
