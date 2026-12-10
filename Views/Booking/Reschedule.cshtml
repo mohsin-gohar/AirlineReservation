@@ -14,7 +14,7 @@
     {
         <div class="empty-state reveal in">
             <div class="icon"><svg viewBox="0 0 24 24"><path d="M21.5 15.5l-8.1-4.7V4.8c0-.9-.6-2.3-1.4-2.3s-1.4 1.4-1.4 2.3v6L2.5 15.5v2.1l8.1-2.5v4.6l-2.2 1.6v1.5l3.6-1 3.6 1v-1.5l-2.2-1.6v-4.6l8.1 2.5v-2.1z"/></svg></div>
-            <h3>No alternative flights available</h3>
+            <h2>No alternative flights available</h2>
             <p>There are no other scheduled flights with enough seats on this route right now. Check back later or contact support.</p>
             <a class="btn btn-ghost btn-sm" asp-action="MyBookings">Back to my bookings</a>
         </div>
@@ -40,7 +40,7 @@
             {
                 var returnAlternatives = ViewBag.ReturnAlternatives as List<Flight> ?? new List<Flight>();
                 var returnFares = ViewBag.ReturnFares as Dictionary<int, decimal> ?? new Dictionary<int, decimal>();
-                <h3 style="margin-top:20px">Return flight</h3>
+                <h2 style="margin-top:20px;font-size:1.05rem">Return flight</h2>
                 <p class="hint">This is a round trip — choose a new return flight too. Both legs move together.</p>
                 @foreach (var f in returnAlternatives)
                 {

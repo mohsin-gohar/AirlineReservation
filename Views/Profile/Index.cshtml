@@ -51,13 +51,13 @@
         </div>
         <aside class="booking-aside">
             <div class="aside-card">
-                <h3>Account</h3>
+                <h2 style="font-size:1.05rem">Account</h2>
                 <div class="kv"><span>Membership</span><b>@(Model.User.Role == UserRole.Admin ? "Admin" : Model.User.Role == UserRole.Clerk ? "Clerk" : "Registered traveler")</b></div>
                 <div class="kv"><span>Status</span><b><span class="badge-status badge-active">Active</span></b></div>
                 <div class="kv"><span>Preferred card</span><b>@(string.IsNullOrWhiteSpace(Model.User.PreferredCreditCard) ? "—" : Model.User.PreferredCreditCard)</b></div>
             </div>
             <div class="aside-card">
-                <h3>Quick actions</h3>
+                <h2 style="font-size:1.05rem">Quick actions</h2>
                 <div style="display:flex;flex-direction:column;gap:10px">
                     <a class="btn btn-ghost btn-sm" asp-controller="Booking" asp-action="MyBookings">My bookings</a>
                     <a class="btn btn-ghost btn-sm" asp-controller="Booking" asp-action="Status">Ticket status</a>

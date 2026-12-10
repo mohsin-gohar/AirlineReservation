@@ -53,12 +53,12 @@
 .kpi small{font-size:.68rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--secondary-text)}
 /* Chart Card */
 .chart-card{background:var(--pure-white);border:1px solid var(--border);border-radius:var(--r-lg);padding:var(--s3);box-shadow:var(--shadow-xs)}
-.chart-card h3{font-size:.98rem;margin-bottom:var(--s3)}
+.chart-card h2,.chart-card h3{font-size:.98rem;margin-bottom:var(--s3)}
 /* Empty State */
 .empty-state{background:var(--warm-pearl);border:1px solid var(--border);border-radius:var(--r-lg);padding:var(--s4);text-align:center}
 .empty-state .icon{width:64px;height:64px;margin:0 auto var(--s2)}
 .empty-state .icon svg{width:48px;height:48px;fill:var(--secondary-text)}
-.empty-state h3{color:var(--main-text);font-size:1.25rem;margin:var(--s2) 0 0}
+.empty-state h2,.empty-state h3{color:var(--main-text);font-size:1.25rem;margin:var(--s2) 0 0}
 .empty-state p{color:var(--secondary-text);font-size:.95rem;margin:var(--s2) 0 0}
 /* Status Card */
 .status-card{background:var(--pure-white);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow-md);overflow:hidden}
@@ -91,7 +91,7 @@
 .dest-head{display:flex;flex-direction:column;gap:6px;color:var(--main-text)}
 .dest-head .code{font-family:var(--font-display);font-size:1.9rem;font-weight:800}
 .dest-head .eyebrow{color:var(--secondary-text);font-size:.7rem;font-weight:700;letter-spacing:.12em}
-.dest-head h3{color:var(--main-text);font-size:1.35rem}
+.dest-head h2,.dest-head h3{color:var(--main-text);font-size:1.35rem}
 .dest-meta{color:var(--secondary-text);font-size:.86rem}
 .dest-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--border)}
 /* ==========================================================================
