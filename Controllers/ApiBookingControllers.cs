@@ -12,9 +12,9 @@ namespace AirlineReservation.Controllers;
 public class ApiBookingController(ApplicationDbContext db, ReservationService service) : ControllerBase
 {
     /// <summary>Blocks a ticket when departure is more than fourteen days away.</summary>
-    [HttpPost("block")] public async Task<IActionResult> Block(BookingRequestDto r){var result=await service.CreateAsync(Id,Map(r),true);return result.Success?Ok(result.Booking):BadRequest(result.Message);}
+    [HttpPost("block")] public async Task<IActionResult> Block(BookingRequestDto r){var result=await service.CreateAsync(Id,Map(r),true);return result.Success?Ok(ToResponse(result.Booking!)):BadRequest(result.Message);}
     /// <summary>Purchases a ticket, charges payment, and awards SkyMiles.</summary>
-    [HttpPost("buy")] public async Task<IActionResult> Buy(BookingRequestDto r){var result=await service.CreateAsync(Id,Map(r),false);return result.Success?Ok(result.Booking):BadRequest(result.Message);}
+    [HttpPost("buy")] public async Task<IActionResult> Buy(BookingRequestDto r){var result=await service.CreateAsync(Id,Map(r),false);return result.Success?Ok(ToResponse(result.Booking!)):BadRequest(result.Message);}
     /// <summary>Maps the DTO and synthesizes a passenger manifest when names are not supplied.</summary>
     private static BookingRequest Map(BookingRequestDto r)
     {
@@ -25,8 +25,17 @@ public class ApiBookingController(ApplicationDbContext db, ReservationService se
             : Enumerable.Range(0, request.PassengerCount).Select(i => new PassengerInput { FirstName = $"Guest {i + 1}", LastName = "TBA", PassengerType = i < request.NumberOfAdults ? "Adult" : i < request.NumberOfAdults + request.NumberOfChildren ? "Child" : "Senior" }).ToList();
         return request;
     }
+    private static BookingResponse ToResponse(Booking b) => new(
+        b.BookingId, b.UserId, b.FlightId, b.BookingType, b.BookingStatus,
+        b.NumberOfAdults, b.NumberOfChildren, b.NumberOfSeniors, b.SeatClassId,
+        b.TotalPrice, b.DepartureDate, b.ConfirmationNumber, b.BlockingNumber, b.CancellationNumber, b.BookingDate, b.UpdatedAt);
     /// <summary>Confirms a blocked booking using its blocking number.</summary>
-    [HttpPost("{id:int}/confirm")] public async Task<IActionResult> Confirm(int id,[FromQuery] string blockingNumber){var result=await service.ConfirmAsync(Id,blockingNumber);return result.Success?Ok():BadRequest(result.Message);}
+    [HttpPost("{id:int}/confirm")] public async Task<IActionResult> Confirm(int id,[FromQuery] string blockingNumber){
+        if (string.IsNullOrWhiteSpace(blockingNumber)) return BadRequest("Blocking number is required.");
+        var owned = await db.Bookings.AsNoTracking().AnyAsync(x=>x.BookingId==id && x.UserId==Id && x.BlockingNumber==blockingNumber && x.BookingStatus==BookingStatus.Active);
+        if(!owned) return NotFound();
+        var result=await service.ConfirmAsync(Id,blockingNumber);return result.Success?Ok():BadRequest(result.Message);
+    }
     /// <summary>Cancels a booking, restores seats, and calculates a policy refund.</summary>
     [HttpDelete("{id:int}/cancel")] public async Task<IActionResult> Cancel(int id){var result=await service.CancelAsync(Id,id);return result.Success?Ok(new{result.Refund}):NotFound(result.Message);}
     /// <summary>Returns booking status by booking identifier (safe projection; no navigation graph).</summary>
@@ -139,15 +148,28 @@ public class PaymentController(ApplicationDbContext db, PaymentOrchestrator orch
 [ApiController, Authorize(Policy="AdminClerk"), Route("api/notifications")]
 public class NotificationController(ApplicationDbContext db) : ControllerBase
 {
+    private static object ToDto(Notification n) => new
+    {
+        n.NotificationId, n.UserId, n.BookingId, Type = n.Type.ToString(),
+        n.ScheduledSendDate, n.Sent, n.SentAt, n.Attempts, n.LastError, n.NextRetryAt
+    };
+
     /// <summary>Returns notifications currently due for delivery (including scheduled retries).</summary>
     [HttpGet("pending")]
     public async Task<IActionResult> Pending()
     {
         var now = DateTime.UtcNow;
-        return Ok(await db.Notifications.Where(x => !x.Sent && x.ScheduledSendDate <= now && (x.NextRetryAt == null || x.NextRetryAt <= now)).ToListAsync());
+        var items = await db.Notifications.AsNoTracking()
+            .Where(x => !x.Sent && x.ScheduledSendDate <= now && (x.NextRetryAt == null || x.NextRetryAt <= now))
+            .OrderBy(x => x.ScheduledSendDate).ToListAsync();
+        return Ok(items.Select(ToDto));
     }
     /// <summary>Returns notifications whose delivery failed and are awaiting retry or manual action.</summary>
-    [HttpGet("failed")] public async Task<IActionResult> Failed()=>Ok(await db.Notifications.Where(x=>!x.Sent&&x.Attempts>0).ToListAsync());
+    [HttpGet("failed")] public async Task<IActionResult> Failed()
+    {
+        var items = await db.Notifications.AsNoTracking().Where(x=>!x.Sent&&x.Attempts>0).OrderByDescending(x=>x.ScheduledSendDate).ToListAsync();
+        return Ok(items.Select(ToDto));
+    }
     /// <summary>Re-queues a failed notification for immediate delivery.</summary>
     [HttpPost("{id:int}/retry")]
     public async Task<IActionResult> Retry(int id)
@@ -157,6 +179,6 @@ public class NotificationController(ApplicationDbContext db) : ControllerBase
         if (n.Sent) return BadRequest("Notification was already delivered.");
         n.Attempts = 0; n.NextRetryAt = DateTime.UtcNow; n.LastError = null;
         await db.SaveChangesAsync();
-        return Ok(n);
+        return Ok(ToDto(n));
     }
 }
