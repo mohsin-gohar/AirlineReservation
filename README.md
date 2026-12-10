@@ -1,4 +1,4 @@
-# Airline Reservation System (SkyPulse)
+﻿# Airline Reservation System (SkyPulse)
 
 A web-based airline reservation system built with **.NET 8 / ASP.NET Core MVC / Razor / Entity Framework Core / SQL Server**. It supports flight availability search (direct and connecting), cabin selection, one-way and round-trip booking, fare holds (block) and purchase, whole-journey cancellation/refund, rescheduling, SkyMiles, notifications and an admin area.
 
@@ -23,8 +23,9 @@ dotnet run --project AirlineReservation
 
 Then open the URL printed in the console (default `http://localhost:5085`).
 
-### Demo login (Development)
+### Demo login (Development only)
 - Admin: `demo@example.com` / `ChangeMe123!`
+- This demo credential is shown/provisioned only when `ASPNETCORE_ENVIRONMENT=Development`. Production provisioning uses `Admin:Email` / `Admin:Password` configuration (no demo credentials).
 
 ## Configuration
 | File | Setting | Purpose |
@@ -35,7 +36,7 @@ Then open the URL printed in the console (default `http://localhost:5085`).
 | `appsettings*.json` | `Payment:Provider` | must be a real provider in Production (sandbox is rejected) |
 | `appsettings*.json` | `ConnectionStrings:Redis` | shared session/cache; required in Production, optional in Development |
 | `appsettings*.json` | `DataProtection:KeysPath` | shared key-ring directory; required in Production for multi-instance session cookies |
-| `appsettings.Production.sample.json` | — | non-secret template of every Production key (copy, never commit real values) |
+| `appsettings.Production.sample.json` | â€” | non-secret template of every Production key (copy, never commit real values) |
 
 ## Database
 - Development (in-memory) needs no setup; `DbInitializer` seeds/detects and refreshes demo flight dates.
@@ -94,5 +95,9 @@ executed-vs-unverified breakdown.
 ## Documentation
 Full academic package is in `SUBMISSION/` (certificate template, requirement spec, E-R diagram, algorithms, GUI/interface docs, test checklist, manuals, installation and DB guides, screenshots index). Requirement coverage is tracked in `AUDIT/APTECH_REQUIREMENTS_MATRIX.md`.
 
-## Notes & limitations
-See `docs/audit/FINAL_INDEPENDENT_AUDIT.md` and `docs/audit/PHASE34_INFRASTRUCTURE_COMPLETION_REPORT.md` for the honest, executed-vs-unverified status. Browser E2E, axe-core and a local load baseline have been executed; SQL Server integration, a live multi-instance Redis deployment, real payment/SMTP providers, backups, monitoring, TLS deployment and production-scale load remain environment/external work and are not claimed as complete.
+## Known limitations (Aptech submission)
+- **Submission target:** stable, demonstrable academic submission/demo (not claimed production-ready).
+- **SQL Server integration tests:** 7 tests are intentionally **skipped** (not passed) when no SQL Server is configured (`SQLSERVER_TEST_CONNECTION` / `ConnectionStrings:SqlServerTest`). Run them only when a real SQL Server instance is available.
+- **FR-07 / FR-11:** remain **PARTIAL/BLOCKED** until the official Aptech requirements brief is available; no missing requirements were invented.
+- **Real providers/infra not verified here:** real SMTP delivery, real payment provider, live multi-instance Redis, backups/restore, monitoring/alerting, HTTPS/HSTS deployment, production-scale load, penetration test, screen-reader/full keyboard audit.
+- **Evidence:** see `FINAL_APTECH_SUBMISSION_REPORT.md`, `docs/audit/FINAL_INDEPENDENT_AUDIT.md`, and `docs/audit/PHASE34_INFRASTRUCTURE_COMPLETION_REPORT.md`.

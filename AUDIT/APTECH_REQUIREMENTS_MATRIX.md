@@ -91,3 +91,27 @@ Branch `submission/aptech-compliance-final`. Build 0/0; **42/42 tests**.
 
 **Not executed (honest):** SQL Server fresh-DB migration, CI/PR, real SMTP, browser/device E2E, MVC WebApplicationFactory integration. Extended cabins (First/Club/smoking) remain a gap. See SUBMISSION/18-Known-Limitations.md.
 
+
+## Final Aptech Submission Status (2026-12-10)
+
+**Target:** stable, demonstrable academic submission/demo (not production-ready). No missing requirements invented.
+
+| Req | Final status | Evidence (code/tests) | Notes |
+|---|---|---|---|
+| FR-01 Guest vs registered | PASS (demo) | AccountController/BookingController enforce auth; guest can search but cannot block/buy; E2E booking journeys pass | Server-side enforcement in MVC flow. |
+| FR-02 Registration fields + SkyMiles=0 | PASS (demo) | RegisterViewModel/AccountController collect required fields; payment masked; SkyMiles initialized 0; Phase17 compliance tests | Password hashed; no raw card stored. |
+| FR-03 Registered user can act as guest (search) | PASS (demo) | Search pages accessible; booking requires login | Search-only behavior supported. |
+| FR-04 Origin/destination + ambiguity | PASS (demo) | FlightSearchService/FlightController + duplicate-city handling; Phase17/18 tests | Text + dropdown resolution. |
+| FR-05 Nearest serviced city + distance | PASS (demo) | FlightSearchService serviced/nearest-city logic; destinations show nearest gateway + km; tests | Distance shown where configured. |
+| FR-06 Direct/connecting + stopovers | PASS (demo) | FlightSearchService builds itineraries; stopover city name shown; connecting booking persisted | Multi-leg itinerary supported. |
+| FR-07 Cabin class full combinations | **PARTIAL / BLOCKED** | Economy/Business implemented via DB seat classes | Full matrix (First/Club/smoking/non-smoking combinations) not implemented; **official Aptech brief unavailable**. |
+| FR-08 One-way/round trip + date rules | PASS (demo) | Search/booking support one-way & round trip; past/future-date validation; E2E flows | Calendar/date inputs validated server-side. |
+| FR-09 Return >= onward validation | PASS (demo) | Controller/service validation | Server-side enforced. |
+| FR-10 Query/list flight details | PASS (demo) | Results/details show flight no, dep/arr, duration, seats/status | Implemented in search/details views. |
+| FR-11 Date-range search; round trip = two tables + checkbox per flight | **PARTIAL / BLOCKED** | Round-trip search/selection exists; results show onward/return sections | Exact "two tables + checkbox per flight" UI per official brief not verified/implemented; **official Aptech brief unavailable**. |
+| FR-12 Price sum + cancellation/refund policy | PASS (demo) | FareCalculator/ReservationService price totals; cancellation policy table/rules applied; tests | Server-side pricing/refunds. |
+| FR-13 Block/reserve/confirm flow | PASS (demo) | ReservationService + booking controllers/views; E2E booking journeys | Hold/buy/confirm implemented. |
+| FR-14 Two-week blocking policy | PASS (demo) | Service/validation enforces hold rules; background expiry worker | Policy enforced server-side. |
+| FR-15 Blocking expiry/seat release/confirm before expiry | PASS (demo) | ReservationBackgroundService atomic claim/transactional release; tests | Idempotent expiry handling. |
+
+**Fresh verification evidence (2026-12-10):** dotnet build AirlineReservation.sln -c Debug --nologo = 0 warnings/0 errors; dotnet test AirlineReservation.Tests/AirlineReservation.Tests.csproj -c Debug --no-build --nologo = 206 passed, 7 skipped, 0 failed; dotnet test AirlineReservation.E2E/AirlineReservation.E2E.csproj -c Debug --no-build --nologo = 41 passed, 0 failed (Chromium). SQL Server integration tests remain skipped (not passed) without a configured SQL Server.
