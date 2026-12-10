@@ -4,7 +4,7 @@
 **Target:** stable, demonstrable Aptech academic submission/demo (**not** production-ready, **not** live-deployed)  
 **Date:** 2026-12-10  
 **Branch:** admin-panel-improvements  
-**Final commit:** PENDING_COMMIT
+**Final commit: d9a7b7b (branch admin-panel-improvements; verify with `git log -1 --oneline`)
 
 ## 1. Project scope and implemented modules
 - **Stack:** .NET 8 / ASP.NET Core MVC / Razor / EF Core / SQL Server (or InMemory for demo).
@@ -60,3 +60,7 @@ Open the URL shown in console (default http://localhost:5085).
 - No changes to main. No push/merge/deploy. No production database/environment settings modified.
 - No unnecessary features or rewrites of working modules.
 - No production-readiness claim.
+
+
+
+
