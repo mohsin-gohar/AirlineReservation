@@ -1,4 +1,4 @@
-@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment HostEnvironment
+﻿@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment HostEnvironment
 @{ ViewData["Title"] = "Sign In"; }
 <div class="auth-wrap">
     <div class="auth-side">
@@ -9,7 +9,7 @@
         </a>
         <div class="auth-quote reveal in">
             "Every journey begins with a single boarding pass."
-            <small>The SkyPulse promise — flexible fares, human support, premium skies.</small>
+            <small>The SkyPulse promise &mdash; flexible fares, human support, premium skies.</small>
         </div>
     </div>
     <div class="auth-main">
@@ -35,7 +35,7 @@
             <p class="auth-alt">New to SkyPulse? <a asp-action="Register">Create an account</a></p>
             @if (HostEnvironment.IsDevelopment())
             {
-                <p class="auth-alt"><span class="hint">Development demo admin: demo&#64;example.com · ChangeMe123!</span></p>
+                <p class="auth-alt"><span class="hint">Development demo admin: demo&#64;example.com / ChangeMe123!</span></p>
             }
         </div>
     </div>

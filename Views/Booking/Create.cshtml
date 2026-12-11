@@ -12,9 +12,9 @@
 }
 <section class="dark-banner compact">
     <div class="banner-inner">
-        <span class="eyebrow on-dark">Booking · @flight.FlightNumber</span>
+        <span class="eyebrow on-dark">Booking &middot; @flight.FlightNumber</span>
         <h1>Who's traveling?</h1>
-        <p>@flight.OriginCity?.CityName@(string.IsNullOrWhiteSpace(originCode) ? "" : $" ({originCode})") → @flight.DestinationCity?.CityName@(string.IsNullOrWhiteSpace(destinationCode) ? "" : $" ({destinationCode})") · @flight.DepartureDate.ToString("dddd, MMMM dd, yyyy")</p>
+        <p>@flight.OriginCity?.CityName@(string.IsNullOrWhiteSpace(originCode) ? "" : $" ({originCode})") &rarr; @flight.DestinationCity?.CityName@(string.IsNullOrWhiteSpace(destinationCode) ? "" : $" ({destinationCode})") &middot; @flight.DepartureDate.ToString("dddd, MMMM dd, yyyy")</p>
     </div>
 </section>
 <div class="steps" aria-label="Booking progress">
@@ -60,7 +60,7 @@
                             @foreach (var it in directReturns)
                             {
                                 var lf = it.Legs[0].Flight;
-                                <option value="@lf.FlightId">@lf.FlightNumber · @lf.DepartureDate.ToString("MMM dd") @lf.DepartureTime.ToString(@"hh\:mm") · @it.PricePerTraveler.ToString("C")</option>
+                                <option value="@lf.FlightId">@lf.FlightNumber &middot; @lf.DepartureDate.ToString("MMM dd") @lf.DepartureTime.ToString(@"hh\:mm") &middot; @it.PricePerTraveler.ToString("C")</option>
                             }
                         </select>
                         <span asp-validation-for="Request.ReturnFlightId" class="text-danger"></span>
@@ -92,7 +92,7 @@
                     <ol class="leg-list" style="margin:0;padding-left:18px;font-size:.9rem">
                         @foreach (var leg in connectingLegs)
                         {
-                            <li>SkyPulse @leg.FlightNumber · @(leg.OriginCity?.CityName) → @(leg.DestinationCity?.CityName) · @leg.DepartureDate.ToString("MMM dd") @leg.DepartureTime.ToString(@"hh\:mm")</li>
+                            <li>SkyPulse @leg.FlightNumber &middot; @(leg.OriginCity?.CityName) &rarr; @(leg.DestinationCity?.CityName) &middot; @leg.DepartureDate.ToString("MMM dd") @leg.DepartureTime.ToString(@"hh\:mm")</li>
                         }
                     </ol>
                 }
@@ -172,7 +172,7 @@
                     }
                     else
                     {
-                        <p class="hint mb-0">The seat map is unavailable right now — seats will be auto-assigned.</p>
+                        <p class="hint mb-0">The seat map is unavailable right now &mdash; seats will be auto-assigned.</p>
                     }
                 </div>
                 <div class="pax-card reveal">
@@ -210,10 +210,10 @@
                 </div>
                 <div class="aside-card">
                     <h3>Fare breakdown</h3>
-                    <div class="fare-row"><span>Onward · @req.FarePerTraveler.ToString("C") × @req.PassengerCount</span><span>@((req.FarePerTraveler * req.PassengerCount).ToString("C"))</span></div>
+                    <div class="fare-row"><span>Onward &middot; @req.FarePerTraveler.ToString("C") &times; @req.PassengerCount</span><span>@((req.FarePerTraveler * req.PassengerCount).ToString("C"))</span></div>
                     @if (req.ReturnFarePerTraveler > 0)
                     {
-                        <div class="fare-row"><span>Return · @req.ReturnFarePerTraveler.ToString("C") × @req.PassengerCount</span><span>@((req.ReturnFarePerTraveler * req.PassengerCount).ToString("C"))</span></div>
+                        <div class="fare-row"><span>Return &middot; @req.ReturnFarePerTraveler.ToString("C") &times; @req.PassengerCount</span><span>@((req.ReturnFarePerTraveler * req.PassengerCount).ToString("C"))</span></div>
                     }
                     <div class="fare-row"><span>Taxes &amp; fees</span><span>Included</span></div>
                     <div class="field" style="margin-top:10px">

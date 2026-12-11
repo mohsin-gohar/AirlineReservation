@@ -16,8 +16,8 @@
 <section class="results-head">
     <div class="results-head-inner">
         <div>
-            <div class="route-title">@Model.OriginCity <span class="arrow">→</span> @Model.DestinationCity</div>
-            <p class="meta">@Model.DepartureDate.ToString("dddd, MMMM dd, yyyy") · @(Model.Adults + Model.Children + Model.Seniors) traveler(s)@(Model.Children > 0 ? $" · {Model.Children} child" + (Model.Children > 1 ? "ren" : "") : "")@(Model.Seniors > 0 ? $" · {Model.Seniors} senior" + (Model.Seniors > 1 ? "s" : "") : "")</p>
+            <div class="route-title">@Model.OriginCity <span class="arrow">&rarr;</span> @Model.DestinationCity</div>
+            <p class="meta">@Model.DepartureDate.ToString("dddd, MMMM dd, yyyy") &middot; @(Model.Adults + Model.Children + Model.Seniors) traveler(s)@(Model.Children > 0 ? $" &middot; {Model.Children} child" + (Model.Children > 1 ? "ren" : "") : "")@(Model.Seniors > 0 ? $" &middot; {Model.Seniors} senior" + (Model.Seniors > 1 ? "s" : "") : "")</p>
         </div>
         <a class="btn btn-ghost btn-sm" asp-action="Search">Edit search</a>
     </div>
@@ -56,7 +56,7 @@
             {
                 <div class="section-head reveal" style="margin-top:var(--s4)">
                     <div>
-                        <span class="eyebrow">Return · @Model.ReturnDate?.ToString("ddd, MMM dd, yyyy")</span>
+                        <span class="eyebrow">Return &middot; @Model.ReturnDate?.ToString("ddd, MMM dd, yyyy")</span>
                         <h2 style="font-size:1.3rem;margin:0">Choose your return after the onward flight</h2>
                     </div>
                 </div>
@@ -68,7 +68,7 @@
             else if (Model.TripType == TripType.RoundTrip)
             {
                 <div class="panel reveal" style="margin-top:var(--s4)">
-                    <span class="eyebrow">Return · @Model.ReturnDate?.ToString("ddd, MMM dd, yyyy")</span>
+                    <span class="eyebrow">Return &middot; @Model.ReturnDate?.ToString("ddd, MMM dd, yyyy")</span>
                     <h2 style="font-size:1.2rem;margin:.2rem 0 .4rem">No return flights on that date</h2>
                     <p class="text-muted mb-0">We couldn't find scheduled return flights for the date you picked. Edit your search to try another return date.</p>
                     <a class="btn btn-primary btn-sm mt-2" asp-action="Search">Change return date</a>

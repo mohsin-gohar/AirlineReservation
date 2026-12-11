@@ -153,5 +153,5 @@
 /* ==========================================================================
    RESPONSIVE
    ========================================================================== */
-@media (max-width:991px){.checkin-card{grid-template-columns:1fr;gap:var(--s2)}.featured-fares{grid-template-columns:1fr 1fr}.experience-grid{grid-template-columns:1fr;gap:var(--s6)}.status-route{grid-template-columns:1fr}.featured-fares .fare-card{margin-bottom:var(--s2)}}
-@media (max-width:575px){.featured-fares{grid-template-columns:1fr}.checkin-route{flex-wrap:wrap}.status-route{grid-template-columns:1fr;text-align:center}.newsletter .input{max-width:100%}}
+@media (max-width:991px){.checkin-card{grid-template-columns:1fr;gap:var(--s2)}.featured-fares{grid-template-columns:1fr 1fr}.experience-grid{grid-template-columns:1fr;gap:var(--s6)}.status-route{grid-template-columns:1fr}.featured-fares .fare-card{margin-bottom:var(--s2)}.newsletter{padding:40px 24px}}
+@media (max-width:575px){.featured-fares{grid-template-columns:1fr}.checkin-route{flex-wrap:wrap}.status-route{grid-template-columns:1fr;text-align:center}.newsletter .input{max-width:100%}.newsletter{padding:28px 18px}.newsletter form{flex-direction:column;align-items:stretch}.newsletter .btn-primary{width:100%}}

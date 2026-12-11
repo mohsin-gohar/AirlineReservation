@@ -8,7 +8,7 @@
     <div class="banner-inner">
         <span class="eyebrow on-dark">SkyPulse fare studio</span>
         <h1>Offers &amp; fares</h1>
-        <p>Curated fares across our network — transparent pricing with taxes and fees always included.</p>
+        <p>Curated fares across our network &mdash; transparent pricing with taxes and fees always included.</p>
     </div>
 </section>
 <div class="page" style="margin-top:calc(-1*var(--s6))">
@@ -30,7 +30,7 @@
                     <div>
                         <div class="flight-airline">
                             <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21.5 15.5l-8.1-4.7V4.8c0-.9-.6-2.3-1.4-2.3s-1.4 1.4-1.4 2.3v6L2.5 15.5v2.1l8.1-2.5v4.6l-2.2 1.6v1.5l3.6-1 3.6 1v-1.5l-2.2-1.6v-4.6l8.1 2.5v-2.1z"/></svg></span>
-                            <span><b>SkyPulse @f.FlightNumber</b><small>@f.Duration · Economy</small></span>
+                            <span><b>SkyPulse @f.FlightNumber</b><small>@f.Duration &middot; Economy</small></span>
                             <span class="offer-tag">LOW FARE</span>
                         </div>
                         <div class="timeline">
@@ -43,14 +43,14 @@
                             <div class="tpoint"><b>@f.ArrivalTime.ToString(@"hh\:mm")</b><small>@(f.DestinationAirport?.Code ?? f.DestinationCity?.CityName)</small></div>
                         </div>
                         <div class="offer-footer">
-                            <span>@f.OriginCity?.CityName → @f.DestinationCity?.CityName</span>
+                            <span>@f.OriginCity?.CityName &rarr; @f.DestinationCity?.CityName</span>
                             <span>@f.DepartureDate.ToString("ddd, MMM d, yyyy")</span>
                         </div>
                     </div>
                     <div class="flight-price">
                         <small>From, per traveler</small>
                         <span class="amount">@f.TicketPrice.ToString("C")</span>
-                        <span class="refund"><svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.5 3.8 10.7 9 12 5.2-1.3 9-6.5 9-12V5l-9-4zm-1.2 14.5l-3.6-3.6 1.4-1.4 2.2 2.2 4.6-4.6 1.4 1.4-6 6z"/></svg>Refundable · fare rules apply</span>
+                        <span class="refund"><svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.5 3.8 10.7 9 12 5.2-1.3 9-6.5 9-12V5l-9-4zm-1.2 14.5l-3.6-3.6 1.4-1.4 2.2 2.2 4.6-4.6 1.4 1.4-6 6z"/></svg>Refundable &middot; fare rules apply</span>
                         <a class="btn btn-primary btn-sm" asp-controller="Booking" asp-action="Create" asp-route-flightId="@f.FlightId" asp-route-adults="1">Select fare</a>
                     </div>
                 </article>

@@ -43,16 +43,16 @@ else
     var isMultiLeg = itineraryLegs.Count > 1;
     <section class="dark-banner compact">
         <div class="banner-inner">
-            <span class="eyebrow on-dark">E-ticket · @Model.Flight?.FlightNumber</span>
-            <h1>@Model.Flight?.OriginCity?.CityName → @Model.Flight?.DestinationCity?.CityName</h1>
-            <p>@Model.DepartureDate.ToString("dddd, MMMM dd, yyyy") · @Model.PassengerCount traveler(s)</p>
+            <span class="eyebrow on-dark">E-ticket &middot; @Model.Flight?.FlightNumber</span>
+            <h1>@Model.Flight?.OriginCity?.CityName &rarr; @Model.Flight?.DestinationCity?.CityName</h1>
+            <p>@Model.DepartureDate.ToString("dddd, MMMM dd, yyyy") &middot; @Model.PassengerCount traveler(s)</p>
         </div>
     </section>
     <div class="page" style="margin-top:calc(-1*var(--s6))">
         <div class="boarding-pass reveal in" style="position:relative;z-index:3">
             <div class="bp-top">
                 <span class="bp-brand"><span class="brand-logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21.5 15.5l-8.1-4.7V4.8c0-.9-.6-2.3-1.4-2.3s-1.4 1.4-1.4 2.3v6L2.5 15.5v2.1l8.1-2.5v4.6l-2.2 1.6v1.5l3.6-1 3.6 1v-1.5l-2.2-1.6v-4.6l8.1 2.5v-2.1z"/></svg></span>SkyPulse Airlines</span>
-                <span class="badge-status @badge">@Model.BookingStatus@(Model.BookingType == BookingType.Blocked && isActive ? " · fare hold" : "")</span>
+                <span class="badge-status @badge">@Model.BookingStatus@(Model.BookingType == BookingType.Blocked && isActive ? " &middot; fare hold" : "")</span>
             </div>
             <div class="bp-body">
                 <div class="bp-main">
@@ -61,11 +61,11 @@ else
                         <div class="mid">
                             @if (isMultiLeg)
                             {
-                                <small>@itineraryLegs.Count legs · connecting itinerary</small>
+                                <small>@itineraryLegs.Count legs &middot; connecting itinerary</small>
                             }
                             else
                             {
-                                <small>@Model.Flight?.Duration · non-stop</small>
+                                <small>@Model.Flight?.Duration &middot; non-stop</small>
                             }
                             <div class="line"><svg viewBox="0 0 24 24"><path d="M21.5 15.5l-8.1-4.7V4.8c0-.9-.6-2.3-1.4-2.3s-1.4 1.4-1.4 2.3v6L2.5 15.5v2.1l8.1-2.5v4.6l-2.2 1.6v1.5l3.6-1 3.6 1v-1.5l-2.2-1.6v-4.6l8.1 2.5v-2.1z"/></svg></div>
                             <small>@Model.Flight?.DepartureDate.ToString("MMM dd, yyyy")</small>
@@ -89,7 +89,7 @@ else
                             @foreach (var p in Model.Passengers)
                             {
                                 var seatNumber = seatByPassenger.TryGetValue(p.PassengerId, out var pickedSeat) ? pickedSeat : "Auto";
-                                <li style="padding:4px 0"><b>@p.FirstName @p.LastName</b> · Seat @seatNumber</li>
+                                <li style="padding:4px 0"><b>@p.FirstName @p.LastName</b> &middot; Seat @seatNumber</li>
                             }
                         </ul>
                     }
@@ -98,7 +98,7 @@ else
                         <ol class="leg-list" style="margin:10px 0 0;padding-left:18px;font-size:.88rem">
                             @foreach (var leg in itineraryLegs.OrderBy(l => l.Sequence))
                             {
-                                <li>SkyPulse @leg.Flight?.FlightNumber · @(leg.Flight?.OriginCity?.CityName) → @(leg.Flight?.DestinationCity?.CityName) · @leg.Flight?.DepartureDate.ToString("MMM dd, yyyy") @(leg.Flight?.DepartureTime.ToString(@"hh\:mm")) → @leg.Flight?.ArrivalTime.ToString(@"hh\:mm") @if (leg.StopoverCity is not null) { <span> · stop at @leg.StopoverCity</span> }</li>
+                                <li>SkyPulse @leg.Flight?.FlightNumber &middot; @(leg.Flight?.OriginCity?.CityName) &rarr; @(leg.Flight?.DestinationCity?.CityName) &middot; @leg.Flight?.DepartureDate.ToString("MMM dd, yyyy") @(leg.Flight?.DepartureTime.ToString(@"hh\:mm")) &rarr; @leg.Flight?.ArrivalTime.ToString(@"hh\:mm") @if (leg.StopoverCity is not null) { <span> &middot; stop at @leg.StopoverCity</span> }</li>
                             }
                         </ol>
                     }
@@ -120,7 +120,7 @@ else
             {
                 <form asp-action="Confirm" method="post">
                     <input type="hidden" name="blockingNumber" value="@Model.BlockingNumber" />
-                    <button class="btn btn-primary btn-sm" type="submit">Confirm hold · @Model.TotalPrice.ToString("C")</button>
+                    <button class="btn btn-primary btn-sm" type="submit">Confirm hold &middot; @Model.TotalPrice.ToString("C")</button>
                 </form>
             }
             @if (canManage)

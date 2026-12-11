@@ -6,7 +6,7 @@
     <div class="banner-inner">
         <span class="eyebrow on-dark">Explore the network</span>
         <h1>Destinations</h1>
-        <p>Every SkyPulse route begins here — search by airport or explore what's available from each gateway.</p>
+        <p>Every SkyPulse route begins here &mdash; search by airport or explore what's available from each gateway.</p>
     </div>
 </section>
 <div class="page" style="margin-top:calc(-1*var(--s6))">
@@ -26,7 +26,7 @@
                 var airport = c.Airports.FirstOrDefault();
                 var served = airport is not null;
                 var nearest = c.NearestServicedCity;
-                var region = string.Join(" · ", new[] { c.StateOrRegion, c.Country }.Where(x => !string.IsNullOrWhiteSpace(x)));
+                var region = string.Join(" &middot; ", new[] { c.StateOrRegion, c.Country }.Where(x => !string.IsNullOrWhiteSpace(x)));
                 <article class="dest-card reveal in">
                     <div class="dest-head">
                         <span class="code">@(served ? airport!.Code : "NEAR")</span>
@@ -35,7 +35,7 @@
                     </div>
                     @if (served)
                     {
-                        <p class="dest-meta">@string.Join(" · ", c.Airports.Select(a => a.Name))</p>
+                        <p class="dest-meta">@string.Join(" &middot; ", c.Airports.Select(a => a.Name))</p>
                     }
                     else if (nearest is not null)
                     {

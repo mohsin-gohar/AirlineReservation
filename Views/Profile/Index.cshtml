@@ -6,7 +6,7 @@
         <span class="avatar-dot">@string.Join("", (Model.User.FirstName ?? "S").Take(1))@string.Join("", (Model.User.LastName ?? "K").Take(1))</span>
         <div>
             <h1>@Model.User.FirstName @Model.User.LastName</h1>
-            <p>@Model.User.Email · Member since @Model.User.CreatedAt.ToString("MMMM yyyy")</p>
+            <p>@Model.User.Email &middot; Member since @Model.User.CreatedAt.ToString("MMMM yyyy")</p>
         </div>
         <a class="btn btn-light btn-sm edit-link" asp-action="Edit">Edit profile</a>
     </div>
@@ -15,7 +15,7 @@
             <div class="miles-card reveal">
                 <small>SkyMiles balance</small>
                 <b><span data-count="@Model.User.SkyMiles">0</span></b>
-                <p>Earn miles on every confirmed ticket — redeem them on future journeys.</p>
+                <p>Earn miles on every confirmed ticket &mdash; redeem them on future journeys.</p>
             </div>
             <div class="panel reveal">
                 <span class="eyebrow">Contact details</span>
@@ -54,7 +54,7 @@
                 <h2 style="font-size:1.05rem">Account</h2>
                 <div class="kv"><span>Membership</span><b>@(Model.User.Role == UserRole.Admin ? "Admin" : Model.User.Role == UserRole.Clerk ? "Clerk" : "Registered traveler")</b></div>
                 <div class="kv"><span>Status</span><b><span class="badge-status badge-active">Active</span></b></div>
-                <div class="kv"><span>Preferred card</span><b>@(string.IsNullOrWhiteSpace(Model.User.PreferredCreditCard) ? "—" : Model.User.PreferredCreditCard)</b></div>
+                <div class="kv"><span>Preferred card</span><b>@(string.IsNullOrWhiteSpace(Model.User.PreferredCreditCard) ? "&mdash;" : Model.User.PreferredCreditCard)</b></div>
             </div>
             <div class="aside-card">
                 <h2 style="font-size:1.05rem">Quick actions</h2>

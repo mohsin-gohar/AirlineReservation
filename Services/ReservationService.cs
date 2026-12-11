@@ -1,6 +1,7 @@
 using AirlineReservation.Data;
 using AirlineReservation.Models;
 using Microsoft.EntityFrameworkCore;
+using System.Data;
 using System.Security.Cryptography;
 
 namespace AirlineReservation.Services;
@@ -84,114 +85,157 @@ public class ReservationService(ApplicationDbContext db, PaymentOrchestrator pay
 
         async Task<(bool Success, string Message, Booking? Booking)> PersistAsync(string? providerTransactionId)
         {
-        // Reserve inventory on every leg before persisting so a failure cannot leave seats half-taken.
-        FareCalculator.AdjustSeats(flight, seatClassId, -count);
-        if (returnFlight is not null) FareCalculator.AdjustSeats(returnFlight, seatClassId, -count);
+            await using var transaction = db.Database.IsRelational()
+                ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
+                : null;
+            // Reserve inventory on every leg before persisting so a failure cannot leave seats half-taken.
+            FareCalculator.AdjustSeats(flight, seatClassId, -count);
+            if (returnFlight is not null) FareCalculator.AdjustSeats(returnFlight, seatClassId, -count);
 
-        var reference = block ? await NewBlockingNumberAsync(ct) : await NewConfirmationNumberAsync(ct);
+            var reference = block ? await NewBlockingNumberAsync(ct) : await NewConfirmationNumberAsync(ct);
 
-        // Round-trip: one Itinerary row owns both legs; two Booking rows share it and the reference so
-        // the whole journey is confirmed, cancelled and refunded as a single unit.
-        Itinerary? itinerary = null;
-        if (returnFlight is not null)
-        {
-            itinerary = new Itinerary
+            // Round-trip: one Itinerary row owns both legs; two Booking rows share it and the reference so
+            // the whole journey is confirmed, cancelled and refunded as a single unit.
+            Itinerary? itinerary = null;
+            if (returnFlight is not null)
+            {
+                itinerary = new Itinerary
+                {
+                    UserId = userId,
+                    TripType = TripType.RoundTrip,
+                    OnwardLegIds = flight.FlightId.ToString(),
+                    ReturnLegIds = returnFlight.FlightId.ToString(),
+                    Adults = request.NumberOfAdults,
+                    Children = request.NumberOfChildren,
+                    Seniors = request.NumberOfSeniors,
+                    SeatClassId = seatClassId
+                };
+                db.Itineraries.Add(itinerary);
+                // Normalize the round trip into one ItineraryLeg row per direction (sequence 0 = onward,
+                // sequence 1 = return) so status/ticket views can render every leg of the journey.
+                itinerary.Legs.Add(new ItineraryLeg
+                {
+                    Itinerary = itinerary,
+                    FlightId = flight.FlightId,
+                    Sequence = 0,
+                    StopoverCity = null
+                });
+                itinerary.Legs.Add(new ItineraryLeg
+                {
+                    Itinerary = itinerary,
+                    FlightId = returnFlight.FlightId,
+                    Sequence = 1,
+                    StopoverCity = null
+                });
+            }
+
+            var booking = new Booking
             {
                 UserId = userId,
-                TripType = TripType.RoundTrip,
-                OnwardLegIds = flight.FlightId.ToString(),
-                ReturnLegIds = returnFlight.FlightId.ToString(),
-                Adults = request.NumberOfAdults,
-                Children = request.NumberOfChildren,
-                Seniors = request.NumberOfSeniors,
-                SeatClassId = seatClassId
-            };
-            db.Itineraries.Add(itinerary);
-            // Normalize the round trip into one ItineraryLeg row per direction (sequence 0 = onward,
-            // sequence 1 = return) so status/ticket views can render every leg of the journey.
-            itinerary.Legs.Add(new ItineraryLeg
-            {
-                Itinerary = itinerary,
                 FlightId = flight.FlightId,
-                Sequence = 0,
-                StopoverCity = null
-            });
-            itinerary.Legs.Add(new ItineraryLeg
-            {
                 Itinerary = itinerary,
-                FlightId = returnFlight.FlightId,
-                Sequence = 1,
-                StopoverCity = null
-            });
-        }
-
-        var booking = new Booking { UserId = userId, FlightId = flight.FlightId, Itinerary = itinerary,
-            BookingType = block ? BookingType.Blocked : BookingType.Confirmed,
-            BlockingNumber = block ? reference : null, ConfirmationNumber = block ? null : reference,
-            NumberOfAdults = request.NumberOfAdults, NumberOfChildren = request.NumberOfChildren, NumberOfSeniors = request.NumberOfSeniors,
-            SeatClassId = seatClassId, TotalPrice = total, BookingDate = DateTime.UtcNow, DepartureDate = flight.Departure,
-            EmergencyContactName = request.EmergencyContactName, EmergencyContactPhone = request.EmergencyContactPhone };
-        foreach (var p in request.Passengers.Take(count)) booking.Passengers.Add(new Passenger { FirstName = p.FirstName.Trim(), LastName = p.LastName.Trim(), PassengerType = p.PassengerType, PassportNumber = p.PassportNumber });
-        // Seat selection: requested seats are validated against persisted assignments; omitted
-        // seats are auto-allocated. The unique (FlightId, SeatNumber) index is the durable guard.
-        var seatBuild = await seatMap.BuildAssignmentsAsync(booking, flight, seatClassId, request.SeatNumbers, ct);
-        if (!seatBuild.Success) return (false, seatBuild.Message, null);
-        db.SeatAssignments.AddRange(seatBuild.Assignments);
-        db.Bookings.Add(booking);
-        if (!block)
-        {
-            if (promo is not null)
-            {
-                booking.PromoCode = promo.Code;
-                booking.DiscountAmount = discount;
-                promoService.Redeem(promo, userId, booking, discount);
-            }
-            db.Payments.Add(new Payment { Booking = booking, Amount = total, CreditCardNumberMasked = Mask(request.CreditCardNumber), TransactionType = PaymentTransactionType.Charge, Status = PaymentStatus.Completed,
-                IdempotencyKey = paymentKey, GatewayTransactionId = providerTransactionId });
-            await AddMilesAsync(userId, booking, ct);
-            db.Notifications.Add(new Notification { UserId = userId, Booking = booking, Type = NotificationType.ConfirmationNotice, ScheduledSendDate = DateTime.UtcNow });
-        }
-        else if (flight.Departure > DateTime.Now.AddDays(21))
-        {
-            db.Notifications.Add(new Notification { UserId = userId, Booking = booking, Type = NotificationType.BlockingReminder, ScheduledSendDate = flight.Departure.ToUniversalTime().AddDays(-21) });
-        }
-
-        // The return leg is a second Booking row sharing the itinerary. It carries its own leg fare
-        // for reporting but is settled by the single combined charge on the onward booking, and it
-        // leaves the reference columns null (the unique reference indexes allow nulls) so the pair
-        // is identified by ItineraryId rather than duplicating the primary's reference.
-        if (returnFlight is not null)
-        {
-            var returnBooking = new Booking { UserId = userId, FlightId = returnFlight.FlightId, Itinerary = itinerary,
                 BookingType = block ? BookingType.Blocked : BookingType.Confirmed,
-                BlockingNumber = null, ConfirmationNumber = null,
-                NumberOfAdults = request.NumberOfAdults, NumberOfChildren = request.NumberOfChildren, NumberOfSeniors = request.NumberOfSeniors,
-                SeatClassId = seatClassId, TotalPrice = decimal.Round(returnFarePerTraveler * count, 2), BookingDate = DateTime.UtcNow, DepartureDate = returnFlight.Departure,
-                EmergencyContactName = request.EmergencyContactName, EmergencyContactPhone = request.EmergencyContactPhone };
-            foreach (var p in request.Passengers.Take(count)) returnBooking.Passengers.Add(new Passenger { FirstName = p.FirstName.Trim(), LastName = p.LastName.Trim(), PassengerType = p.PassengerType, PassportNumber = p.PassportNumber });
-            db.Bookings.Add(returnBooking);
-            // The return leg holds its own concrete seats on the return flight.
-            var returnSeatBuild = await seatMap.BuildAssignmentsAsync(returnBooking, returnFlight, seatClassId, null, ct);
-            if (!returnSeatBuild.Success) return (false, returnSeatBuild.Message, null);
-            db.SeatAssignments.AddRange(returnSeatBuild.Assignments);
-        }
+                BlockingNumber = block ? reference : null,
+                ConfirmationNumber = block ? null : reference,
+                NumberOfAdults = request.NumberOfAdults,
+                NumberOfChildren = request.NumberOfChildren,
+                NumberOfSeniors = request.NumberOfSeniors,
+                SeatClassId = seatClassId,
+                TotalPrice = total,
+                BookingDate = DateTime.UtcNow,
+                DepartureDate = flight.Departure,
+                EmergencyContactName = request.EmergencyContactName,
+                EmergencyContactPhone = request.EmergencyContactPhone
+            };
+            foreach (var p in request.Passengers.Take(count)) booking.Passengers.Add(new Passenger { FirstName = p.FirstName.Trim(), LastName = p.LastName.Trim(), PassengerType = p.PassengerType, PassportNumber = p.PassportNumber });
+            // Seat selection: requested seats are validated against persisted assignments; omitted
+            // seats are auto-allocated. The unique (FlightId, SeatNumber) index is the durable guard.
+            var seatBuild = await seatMap.BuildAssignmentsAsync(booking, flight, seatClassId, request.SeatNumbers, ct);
+            if (!seatBuild.Success) return (false, seatBuild.Message, null);
+            db.SeatAssignments.AddRange(seatBuild.Assignments);
+            db.Bookings.Add(booking);
+            if (!block)
+            {
+                if (promo is not null)
+                {
+                    booking.PromoCode = promo.Code;
+                    booking.DiscountAmount = discount;
+                    var redemption = await promoService.RedeemAsync(promo, userId, booking, discount, ct);
+                    if (!redemption.Success)
+                    {
+                        if (transaction is not null) await transaction.RollbackAsync(ct);
+                        return (false, redemption.Message, null);
+                    }
+                }
+                db.Payments.Add(new Payment
+                {
+                    Booking = booking,
+                    Amount = total,
+                    CreditCardNumberMasked = Mask(request.CreditCardNumber),
+                    TransactionType = PaymentTransactionType.Charge,
+                    Status = PaymentStatus.Completed,
+                    IdempotencyKey = paymentKey,
+                    GatewayTransactionId = providerTransactionId
+                });
+                await AddMilesAsync(userId, booking, ct);
+                db.Notifications.Add(new Notification { UserId = userId, Booking = booking, Type = NotificationType.ConfirmationNotice, ScheduledSendDate = DateTime.UtcNow });
+            }
+            else if (flight.Departure > DateTime.Now.AddDays(21))
+            {
+                db.Notifications.Add(new Notification { UserId = userId, Booking = booking, Type = NotificationType.BlockingReminder, ScheduledSendDate = flight.Departure.ToUniversalTime().AddDays(-21) });
+            }
 
-        try
-        {
-            // Single save keeps booking(s) + itinerary + payment + notification + seat decrements atomic.
-            await db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            // RowVersion token mismatch — inventory changed while the booking was being placed.
-            return (false, "Flight inventory changed while your booking was being placed. Please run a new search and try again.", null);
-        }
-        catch (DbUpdateException)
-        {
-            // Unique index guards: a seat or promo redemption was claimed concurrently.
-            return (false, "The selected seat or promo code was just taken. Please choose again and retry.", null);
-        }
-        return (true, "Booking created.", booking);
+            // The return leg is a second Booking row sharing the itinerary. It carries its own leg fare
+            // for reporting but is settled by the single combined charge on the onward booking, and it
+            // leaves the reference columns null (the unique reference indexes allow nulls) so the pair
+            // is identified by ItineraryId rather than duplicating the primary's reference.
+            if (returnFlight is not null)
+            {
+                var returnBooking = new Booking
+                {
+                    UserId = userId,
+                    FlightId = returnFlight.FlightId,
+                    Itinerary = itinerary,
+                    BookingType = block ? BookingType.Blocked : BookingType.Confirmed,
+                    BlockingNumber = null,
+                    ConfirmationNumber = null,
+                    NumberOfAdults = request.NumberOfAdults,
+                    NumberOfChildren = request.NumberOfChildren,
+                    NumberOfSeniors = request.NumberOfSeniors,
+                    SeatClassId = seatClassId,
+                    TotalPrice = decimal.Round(returnFarePerTraveler * count, 2),
+                    BookingDate = DateTime.UtcNow,
+                    DepartureDate = returnFlight.Departure,
+                    EmergencyContactName = request.EmergencyContactName,
+                    EmergencyContactPhone = request.EmergencyContactPhone
+                };
+                foreach (var p in request.Passengers.Take(count)) returnBooking.Passengers.Add(new Passenger { FirstName = p.FirstName.Trim(), LastName = p.LastName.Trim(), PassengerType = p.PassengerType, PassportNumber = p.PassportNumber });
+                db.Bookings.Add(returnBooking);
+                // The return leg holds its own concrete seats on the return flight.
+                var returnSeatBuild = await seatMap.BuildAssignmentsAsync(returnBooking, returnFlight, seatClassId, null, ct);
+                if (!returnSeatBuild.Success) return (false, returnSeatBuild.Message, null);
+                db.SeatAssignments.AddRange(returnSeatBuild.Assignments);
+            }
+
+            try
+            {
+                // Single save keeps booking(s) + itinerary + payment + notification + seat decrements atomic.
+                await db.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                if (transaction is not null) await transaction.RollbackAsync(ct);
+                // RowVersion token mismatch — inventory changed while the booking was being placed.
+                return (false, "Flight inventory changed while your booking was being placed. Please run a new search and try again.", null);
+            }
+            catch (DbUpdateException)
+            {
+                if (transaction is not null) await transaction.RollbackAsync(ct);
+                // Unique index guards: a seat or promo redemption was claimed concurrently.
+                return (false, "The selected seat or promo code was just taken. Please choose again and retry.", null);
+            }
+            if (transaction is not null) await transaction.CommitAsync(ct);
+            return (true, "Booking created.", booking);
         }
 
         // A block hold, or a fully-discounted (zero-total) fare, requires no provider charge.
@@ -296,90 +340,111 @@ public class ReservationService(ApplicationDbContext db, PaymentOrchestrator pay
 
         async Task<(bool Success, string Message, Booking? Booking)> PersistConnectingAsync(string? providerTransactionId)
         {
-        // Reserve inventory on every leg before persisting.
-        foreach (var f in flights) FareCalculator.AdjustSeats(f, seatClassId, -count);
-        var reference = block ? await NewBlockingNumberAsync(ct) : await NewConfirmationNumberAsync(ct);
+            await using var transaction = db.Database.IsRelational()
+                ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
+                : null;
+            // Reserve inventory on every leg before persisting.
+            foreach (var f in flights) FareCalculator.AdjustSeats(f, seatClassId, -count);
+            var reference = block ? await NewBlockingNumberAsync(ct) : await NewConfirmationNumberAsync(ct);
 
-        var itinerary = new Itinerary
-        {
-            UserId = userId,
-            TripType = TripType.OneWay,
-            OnwardLegIds = string.Join(",", legIds),
-            Adults = request.NumberOfAdults,
-            Children = request.NumberOfChildren,
-            Seniors = request.NumberOfSeniors,
-            SeatClassId = seatClassId
-        };
-        db.Itineraries.Add(itinerary);
-
-        Booking? primary = null;
-        for (var i = 0; i < flights.Count; i++)
-        {
-            var f = flights[i];
-            var legFare = await FareCalculator.GetFareAsync(db, f, seatClassId, ct);
-            itinerary.Legs.Add(new ItineraryLeg
+            var itinerary = new Itinerary
             {
-                Itinerary = itinerary,
-                FlightId = f.FlightId,
-                Sequence = i,
-                StopoverCity = i > 0 ? await GetCityNameAsync(f.OriginCityId, ct) : null
-            });
-            var booking = new Booking
-            {
-                UserId = userId, FlightId = f.FlightId, Itinerary = itinerary,
-                BookingType = block ? BookingType.Blocked : BookingType.Confirmed,
-                BlockingNumber = block && i == 0 ? reference : null,
-                ConfirmationNumber = !block && i == 0 ? reference : null,
-                NumberOfAdults = request.NumberOfAdults, NumberOfChildren = request.NumberOfChildren, NumberOfSeniors = request.NumberOfSeniors,
-                SeatClassId = seatClassId,
-                // The primary (first) leg carries the combined journey charge; other legs carry their own
-                // leg fare for reporting. Cancellation always refunds from the actual charge (netCharged).
-                TotalPrice = i == 0 ? total : decimal.Round(legFare * count, 2),
-                BookingDate = DateTime.UtcNow, DepartureDate = f.Departure,
-                EmergencyContactName = request.EmergencyContactName, EmergencyContactPhone = request.EmergencyContactPhone
+                UserId = userId,
+                TripType = TripType.OneWay,
+                OnwardLegIds = string.Join(",", legIds),
+                Adults = request.NumberOfAdults,
+                Children = request.NumberOfChildren,
+                Seniors = request.NumberOfSeniors,
+                SeatClassId = seatClassId
             };
-            foreach (var p in request.Passengers.Take(count))
-                booking.Passengers.Add(new Passenger { FirstName = p.FirstName.Trim(), LastName = p.LastName.Trim(), PassengerType = p.PassengerType, PassportNumber = p.PassportNumber });
-            // Seat selection applies to the primary leg; subsequent legs are auto-allocated so a
-            // seat chosen on the first flight can never block the rest of the journey.
-            var seatBuild = await seatMap.BuildAssignmentsAsync(booking, f, seatClassId, i == 0 ? request.SeatNumbers : null, ct);
-            if (!seatBuild.Success) return (false, seatBuild.Message, null);
-            db.SeatAssignments.AddRange(seatBuild.Assignments);
-            db.Bookings.Add(booking);
-            if (i == 0) primary = booking;
-        }
+            db.Itineraries.Add(itinerary);
 
-        if (!block)
-        {
-            if (promo is not null)
+            Booking? primary = null;
+            for (var i = 0; i < flights.Count; i++)
             {
-                primary!.PromoCode = promo.Code;
-                primary.DiscountAmount = discount;
-                promoService.Redeem(promo, userId, primary, discount);
+                var f = flights[i];
+                var legFare = await FareCalculator.GetFareAsync(db, f, seatClassId, ct);
+                itinerary.Legs.Add(new ItineraryLeg
+                {
+                    Itinerary = itinerary,
+                    FlightId = f.FlightId,
+                    Sequence = i,
+                    StopoverCity = i > 0 ? await GetCityNameAsync(f.OriginCityId, ct) : null
+                });
+                var booking = new Booking
+                {
+                    UserId = userId,
+                    FlightId = f.FlightId,
+                    Itinerary = itinerary,
+                    BookingType = block ? BookingType.Blocked : BookingType.Confirmed,
+                    BlockingNumber = block && i == 0 ? reference : null,
+                    ConfirmationNumber = !block && i == 0 ? reference : null,
+                    NumberOfAdults = request.NumberOfAdults,
+                    NumberOfChildren = request.NumberOfChildren,
+                    NumberOfSeniors = request.NumberOfSeniors,
+                    SeatClassId = seatClassId,
+                    // The primary (first) leg carries the combined journey charge; other legs carry their own
+                    // leg fare for reporting. Cancellation always refunds from the actual charge (netCharged).
+                    TotalPrice = i == 0 ? total : decimal.Round(legFare * count, 2),
+                    BookingDate = DateTime.UtcNow,
+                    DepartureDate = f.Departure,
+                    EmergencyContactName = request.EmergencyContactName,
+                    EmergencyContactPhone = request.EmergencyContactPhone
+                };
+                foreach (var p in request.Passengers.Take(count))
+                    booking.Passengers.Add(new Passenger { FirstName = p.FirstName.Trim(), LastName = p.LastName.Trim(), PassengerType = p.PassengerType, PassportNumber = p.PassportNumber });
+                // Seat selection applies to the primary leg; subsequent legs are auto-allocated so a
+                // seat chosen on the first flight can never block the rest of the journey.
+                var seatBuild = await seatMap.BuildAssignmentsAsync(booking, f, seatClassId, i == 0 ? request.SeatNumbers : null, ct);
+                if (!seatBuild.Success) return (false, seatBuild.Message, null);
+                db.SeatAssignments.AddRange(seatBuild.Assignments);
+                db.Bookings.Add(booking);
+                if (i == 0) primary = booking;
             }
-            db.Payments.Add(new Payment
-            {
-                Booking = primary!, Amount = total, CreditCardNumberMasked = Mask(request.CreditCardNumber),
-                TransactionType = PaymentTransactionType.Charge, Status = PaymentStatus.Completed,
-                IdempotencyKey = paymentKey, GatewayTransactionId = providerTransactionId
-            });
-            await AddMilesAsync(userId, primary!, ct);
-            db.Notifications.Add(new Notification { UserId = userId, Booking = primary!, Type = NotificationType.ConfirmationNotice, ScheduledSendDate = DateTime.UtcNow });
-        }
 
-        try
-        {
-            await db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return (false, "Flight inventory changed while your booking was being placed. Please run a new search and try again.", null);
-        }
-        catch (DbUpdateException)
-        {
-            return (false, "The selected seat or promo code was just taken. Please choose again and retry.", null);
-        }
-        return (true, "Connecting booking created.", primary);
+            if (!block)
+            {
+                if (promo is not null)
+                {
+                    primary!.PromoCode = promo.Code;
+                    primary.DiscountAmount = discount;
+                    var redemption = await promoService.RedeemAsync(promo, userId, primary, discount, ct);
+                    if (!redemption.Success)
+                    {
+                        if (transaction is not null) await transaction.RollbackAsync(ct);
+                        return (false, redemption.Message, null);
+                    }
+                }
+                db.Payments.Add(new Payment
+                {
+                    Booking = primary!,
+                    Amount = total,
+                    CreditCardNumberMasked = Mask(request.CreditCardNumber),
+                    TransactionType = PaymentTransactionType.Charge,
+                    Status = PaymentStatus.Completed,
+                    IdempotencyKey = paymentKey,
+                    GatewayTransactionId = providerTransactionId
+                });
+                await AddMilesAsync(userId, primary!, ct);
+                db.Notifications.Add(new Notification { UserId = userId, Booking = primary!, Type = NotificationType.ConfirmationNotice, ScheduledSendDate = DateTime.UtcNow });
+            }
+
+            try
+            {
+                await db.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                if (transaction is not null) await transaction.RollbackAsync(ct);
+                return (false, "Flight inventory changed while your booking was being placed. Please run a new search and try again.", null);
+            }
+            catch (DbUpdateException)
+            {
+                if (transaction is not null) await transaction.RollbackAsync(ct);
+                return (false, "The selected seat or promo code was just taken. Please choose again and retry.", null);
+            }
+            if (transaction is not null) await transaction.CommitAsync(ct);
+            return (true, "Connecting booking created.", primary);
         }
 
         if (block || total <= 0m) return await PersistConnectingAsync(null);
@@ -488,9 +553,16 @@ public class ReservationService(ApplicationDbContext db, PaymentOrchestrator pay
             booking.UpdatedAt = DateTime.UtcNow;
             db.Notifications.Add(new Notification { UserId = booking.UserId, BookingId = booking.BookingId, Type = NotificationType.ScheduleChange, ScheduledSendDate = DateTime.UtcNow });
             if (providerTransactionId is not null)
-                db.Payments.Add(new Payment { BookingId = booking.BookingId, Amount = Math.Abs(delta), CreditCardNumberMasked = "****",
-                    TransactionType = delta > 0m ? PaymentTransactionType.Charge : PaymentTransactionType.Refund, Status = PaymentStatus.Completed,
-                    IdempotencyKey = key, GatewayTransactionId = providerTransactionId });
+                db.Payments.Add(new Payment
+                {
+                    BookingId = booking.BookingId,
+                    Amount = Math.Abs(delta),
+                    CreditCardNumberMasked = "****",
+                    TransactionType = delta > 0m ? PaymentTransactionType.Charge : PaymentTransactionType.Refund,
+                    Status = PaymentStatus.Completed,
+                    IdempotencyKey = key,
+                    GatewayTransactionId = providerTransactionId
+                });
         }
 
         if (delta == 0m)
@@ -633,9 +705,16 @@ public class ReservationService(ApplicationDbContext db, PaymentOrchestrator pay
             }
 
             if (providerTransactionId is not null)
-                db.Payments.Add(new Payment { BookingId = primary.BookingId, Amount = Math.Abs(delta), CreditCardNumberMasked = "****",
-                    TransactionType = delta > 0m ? PaymentTransactionType.Charge : PaymentTransactionType.Refund, Status = PaymentStatus.Completed,
-                    IdempotencyKey = key, GatewayTransactionId = providerTransactionId });
+                db.Payments.Add(new Payment
+                {
+                    BookingId = primary.BookingId,
+                    Amount = Math.Abs(delta),
+                    CreditCardNumberMasked = "****",
+                    TransactionType = delta > 0m ? PaymentTransactionType.Charge : PaymentTransactionType.Refund,
+                    Status = PaymentStatus.Completed,
+                    IdempotencyKey = key,
+                    GatewayTransactionId = providerTransactionId
+                });
             db.Notifications.Add(new Notification { UserId = primary.UserId, BookingId = primary.BookingId, Type = NotificationType.ScheduleChange, ScheduledSendDate = DateTime.UtcNow });
         }
 
@@ -732,9 +811,16 @@ public class ReservationService(ApplicationDbContext db, PaymentOrchestrator pay
                 }
             }
             if (providerTransactionId is not null)
-                db.Payments.Add(new Payment { BookingId = onward.BookingId, Amount = Math.Abs(delta), CreditCardNumberMasked = "****",
-                    TransactionType = delta > 0m ? PaymentTransactionType.Charge : PaymentTransactionType.Refund, Status = PaymentStatus.Completed,
-                    IdempotencyKey = key, GatewayTransactionId = providerTransactionId });
+                db.Payments.Add(new Payment
+                {
+                    BookingId = onward.BookingId,
+                    Amount = Math.Abs(delta),
+                    CreditCardNumberMasked = "****",
+                    TransactionType = delta > 0m ? PaymentTransactionType.Charge : PaymentTransactionType.Refund,
+                    Status = PaymentStatus.Completed,
+                    IdempotencyKey = key,
+                    GatewayTransactionId = providerTransactionId
+                });
             db.Notifications.Add(new Notification { UserId = onward.UserId, BookingId = onward.BookingId, Type = NotificationType.ScheduleChange, ScheduledSendDate = DateTime.UtcNow });
         }
 
@@ -784,8 +870,16 @@ public class ReservationService(ApplicationDbContext db, PaymentOrchestrator pay
                     if (b.BookingId == primary.BookingId) b.ConfirmationNumber = confirmation; // reference stays unique on the primary
                     b.UpdatedAt = DateTime.UtcNow;
                 }
-                db.Payments.Add(new Payment { BookingId = primary.BookingId, Amount = primary.TotalPrice, CreditCardNumberMasked = "****", TransactionType = PaymentTransactionType.Charge, Status = PaymentStatus.Completed,
-                    IdempotencyKey = chargeKey, GatewayTransactionId = op.ProviderTransactionId });
+                db.Payments.Add(new Payment
+                {
+                    BookingId = primary.BookingId,
+                    Amount = primary.TotalPrice,
+                    CreditCardNumberMasked = "****",
+                    TransactionType = PaymentTransactionType.Charge,
+                    Status = PaymentStatus.Completed,
+                    IdempotencyKey = chargeKey,
+                    GatewayTransactionId = op.ProviderTransactionId
+                });
                 await AddMilesAsync(userId, primary, ct);
                 db.Notifications.Add(new Notification { UserId = userId, BookingId = primary.BookingId, Type = NotificationType.ConfirmationNotice, ScheduledSendDate = DateTime.UtcNow });
             }, ct);
@@ -874,15 +968,25 @@ public class ReservationService(ApplicationDbContext db, PaymentOrchestrator pay
             // reversal is stored here so a later reinstatement restores exactly that deduction.
             db.LifecycleOperations.Add(new LifecycleOperation
             {
-                OperationKey = operationKey, OperationType = LifecycleOperationType.Cancellation,
-                BookingId = bookingId, MilesReversed = milesToReverse
+                OperationKey = operationKey,
+                OperationType = LifecycleOperationType.Cancellation,
+                BookingId = bookingId,
+                MilesReversed = milesToReverse
             });
             // Confirmation of cancellation (and any policy refund) for the customer.
             db.Notifications.Add(new Notification { UserId = userId, BookingId = primary.BookingId, Type = NotificationType.Cancellation, ScheduledSendDate = DateTime.UtcNow });
             // Record the policy refund so admin revenue/refund reports stay accurate.
             if (providerTransactionId is not null)
-                db.Payments.Add(new Payment { BookingId = primary.BookingId, Amount = refund, CreditCardNumberMasked = "****", TransactionType = PaymentTransactionType.Refund, Status = PaymentStatus.Completed,
-                    IdempotencyKey = refundKey, GatewayTransactionId = providerTransactionId });
+                db.Payments.Add(new Payment
+                {
+                    BookingId = primary.BookingId,
+                    Amount = refund,
+                    CreditCardNumberMasked = "****",
+                    TransactionType = PaymentTransactionType.Refund,
+                    Status = PaymentStatus.Completed,
+                    IdempotencyKey = refundKey,
+                    GatewayTransactionId = providerTransactionId
+                });
         }
 
         if (refund == 0m)
@@ -925,7 +1029,9 @@ public class ReservationService(ApplicationDbContext db, PaymentOrchestrator pay
             if (!cancel.Success) return (false, cancel.Message, 0m);
             db.Notifications.Add(new Notification
             {
-                UserId = booking.UserId, BookingId = booking.BookingId, Type = NotificationType.ScheduleChange,
+                UserId = booking.UserId,
+                BookingId = booking.BookingId,
+                Type = NotificationType.ScheduleChange,
                 ScheduledSendDate = DateTime.UtcNow,
                 LastError = $"Administrative override by {actor}: Active -> Cancelled"
             });
@@ -982,16 +1088,22 @@ public class ReservationService(ApplicationDbContext db, PaymentOrchestrator pay
                     {
                         db.Payments.Add(new Payment
                         {
-                            BookingId = primary.BookingId, Amount = refunded, CreditCardNumberMasked = "****",
-                            TransactionType = PaymentTransactionType.Charge, Status = PaymentStatus.Completed,
-                            IdempotencyKey = reinstateKey, GatewayTransactionId = providerTransactionId
+                            BookingId = primary.BookingId,
+                            Amount = refunded,
+                            CreditCardNumberMasked = "****",
+                            TransactionType = PaymentTransactionType.Charge,
+                            Status = PaymentStatus.Completed,
+                            IdempotencyKey = reinstateKey,
+                            GatewayTransactionId = providerTransactionId
                         });
                     }
                     // Record the reinstatement operation, referencing the cancellation it reverses.
                     db.LifecycleOperations.Add(new LifecycleOperation
                     {
-                        OperationKey = reinstateKey, OperationType = LifecycleOperationType.Reinstatement,
-                        BookingId = bookingId, ReversesOperationId = cancelOp.LifecycleOperationId
+                        OperationKey = reinstateKey,
+                        OperationType = LifecycleOperationType.Reinstatement,
+                        BookingId = bookingId,
+                        ReversesOperationId = cancelOp.LifecycleOperationId
                     });
                     // Re-award exactly the SkyMiles that were reversed by that cancellation.
                     if (cancelOp.MilesReversed > 0)
@@ -1000,7 +1112,9 @@ public class ReservationService(ApplicationDbContext db, PaymentOrchestrator pay
                         await AddMilesAsync(booking.UserId, primary, ct);
                     db.Notifications.Add(new Notification
                     {
-                        UserId = booking.UserId, BookingId = booking.BookingId, Type = NotificationType.ScheduleChange,
+                        UserId = booking.UserId,
+                        BookingId = booking.BookingId,
+                        Type = NotificationType.ScheduleChange,
                         ScheduledSendDate = DateTime.UtcNow,
                         LastError = $"Administrative override by {actor}: Cancelled -> Active"
                     });

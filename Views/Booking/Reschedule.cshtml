@@ -3,9 +3,9 @@
 @{ ViewData["Title"] = "Reschedule Booking"; }
 <section class="dark-banner compact">
     <div class="banner-inner">
-        <span class="eyebrow on-dark">Change of plans? · @(Model.Reference ?? $"#{Model.BookingId}")</span>
+        <span class="eyebrow on-dark">Change of plans? &middot; @(Model.Reference ?? $"#{Model.BookingId}")</span>
         <h1>Reschedule your trip</h1>
-        <p>@Model.Route · currently departing @Model.CurrentDeparture.ToString("dddd, MMMM dd, yyyy")</p>
+        <p>@Model.Route &middot; currently departing @Model.CurrentDeparture.ToString("dddd, MMMM dd, yyyy")</p>
     </div>
 </section>
 <div class="page page-narrow">
@@ -30,9 +30,9 @@
                         <span class="radio-dot" aria-hidden="true"></span>
                         <div>
                             <b style="font-family:var(--font-display)">SkyPulse @f.FlightNumber</b>
-                            <small style="display:block;color:var(--ink-500);font-size:.82rem">@f.DepartureDate.ToString("ddd, MMM dd, yyyy") · @f.DepartureTime.ToString(@"hh\:mm") → @f.ArrivalTime.ToString(@"hh\:mm") · @f.Duration</small>
+                            <small style="display:block;color:var(--ink-500);font-size:.82rem">@f.DepartureDate.ToString("ddd, MMM dd, yyyy") &middot; @f.DepartureTime.ToString(@"hh\:mm") &rarr; @f.ArrivalTime.ToString(@"hh\:mm") &middot; @f.Duration</small>
                         </div>
-                        <span class="price">@Model.FaresByFlightId[f.FlightId].ToString("C")<small style="display:block;color:var(--ink-500);font-size:.78rem;font-weight:400">@(Model.SeatClassName) per traveler@(Model.PassengerCount > 1 ? $" · {Model.PassengerCount} pax" : "")</small></span>
+                        <span class="price">@Model.FaresByFlightId[f.FlightId].ToString("C")<small style="display:block;color:var(--ink-500);font-size:.78rem;font-weight:400">@(Model.SeatClassName) per traveler@(Model.PassengerCount > 1 ? $" &middot; {Model.PassengerCount} pax" : "")</small></span>
                     </div>
                 </label>
             }
@@ -41,7 +41,7 @@
                 var returnAlternatives = ViewBag.ReturnAlternatives as List<Flight> ?? new List<Flight>();
                 var returnFares = ViewBag.ReturnFares as Dictionary<int, decimal> ?? new Dictionary<int, decimal>();
                 <h2 style="margin-top:20px;font-size:1.05rem">Return flight</h2>
-                <p class="hint">This is a round trip — choose a new return flight too. Both legs move together.</p>
+                <p class="hint">This is a round trip &mdash; choose a new return flight too. Both legs move together.</p>
                 @foreach (var f in returnAlternatives)
                 {
                     <label class="alt-option reveal">
@@ -50,7 +50,7 @@
                             <span class="radio-dot" aria-hidden="true"></span>
                             <div>
                                 <b style="font-family:var(--font-display)">SkyPulse @f.FlightNumber</b>
-                                <small style="display:block;color:var(--ink-500);font-size:.82rem">@f.DepartureDate.ToString("ddd, MMM dd, yyyy") · @f.DepartureTime.ToString(@"hh\:mm") → @f.ArrivalTime.ToString(@"hh\:mm") · @f.Duration</small>
+                                <small style="display:block;color:var(--ink-500);font-size:.82rem">@f.DepartureDate.ToString("ddd, MMM dd, yyyy") &middot; @f.DepartureTime.ToString(@"hh\:mm") &rarr; @f.ArrivalTime.ToString(@"hh\:mm") &middot; @f.Duration</small>
                             </div>
                             <span class="price">@returnFares.GetValueOrDefault(f.FlightId).ToString("C")</span>
                         </div>

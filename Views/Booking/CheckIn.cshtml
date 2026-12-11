@@ -42,14 +42,14 @@
                     </div>
                     <div class="checkin-meta">
                         <div><span>Flight</span><b>SkyPulse @b.Flight?.FlightNumber</b></div>
-                        <div><span>Departs</span><b>@b.DepartureDate.ToString("ddd, MMM dd, yyyy") · @(b.Flight?.DepartureTime.ToString(@"hh\:mm"))</b></div>
+                        <div><span>Departs</span><b>@b.DepartureDate.ToString("ddd, MMM dd, yyyy") &middot; @(b.Flight?.DepartureTime.ToString(@"hh\:mm"))</b></div>
                         <div><span>Reference</span><b><span class="ref-chip">@reference</span></b></div>
                         <div><span>Travelers</span><b>@b.PassengerCount</b></div>
                     </div>
                     <div class="checkin-action">
                         @if (b.BookingType == BookingType.Blocked)
                         {
-                            <div class="note warn"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1010 10A10 10 0 0012 2zm1 15h-2v-2h2zm0-4h-2V7h2z"/></svg>Fare hold — <b>confirm your ticket</b> to unlock check-in.</div>
+                            <div class="note warn"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1010 10A10 10 0 0012 2zm1 15h-2v-2h2zm0-4h-2V7h2z"/></svg>Fare hold &mdash; <b>confirm your ticket</b> to unlock check-in.</div>
                             <a class="btn btn-primary btn-sm" asp-action="MyBookings">Confirm my hold</a>
                         }
                         else if (b.IsCheckedIn)

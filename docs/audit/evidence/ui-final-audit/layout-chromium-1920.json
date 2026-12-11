@@ -3,7 +3,7 @@
     "path": "/",
     "status": 200,
     "overflow": 0,
-    "textLength": 4108,
+    "textLength": 4099,
     "brokenLocalImages": [],
     "offenders": []
   },
@@ -11,7 +11,7 @@
     "path": "/Flight/Search",
     "status": 200,
     "overflow": 0,
-    "textLength": 1288,
+    "textLength": 1251,
     "brokenLocalImages": [],
     "offenders": []
   },
@@ -19,7 +19,7 @@
     "path": "/Flight/Status",
     "status": 200,
     "overflow": 0,
-    "textLength": 912,
+    "textLength": 881,
     "brokenLocalImages": [],
     "offenders": []
   },
@@ -27,7 +27,7 @@
     "path": "/Flight/Details/1",
     "status": 200,
     "overflow": 0,
-    "textLength": 1092,
+    "textLength": 1062,
     "brokenLocalImages": [],
     "offenders": []
   },
@@ -35,7 +35,7 @@
     "path": "/Account/Login",
     "status": 200,
     "overflow": 0,
-    "textLength": 1098,
+    "textLength": 1067,
     "brokenLocalImages": [],
     "offenders": []
   },
@@ -43,7 +43,7 @@
     "path": "/Account/Register",
     "status": 200,
     "overflow": 0,
-    "textLength": 1234,
+    "textLength": 1203,
     "brokenLocalImages": [],
     "offenders": []
   },
@@ -51,7 +51,7 @@
     "path": "/Home/About",
     "status": 200,
     "overflow": 0,
-    "textLength": 1477,
+    "textLength": 1436,
     "brokenLocalImages": [],
     "offenders": []
   },
@@ -59,7 +59,7 @@
     "path": "/Home/Contact",
     "status": 200,
     "overflow": 0,
-    "textLength": 1066,
+    "textLength": 1147,
     "brokenLocalImages": [],
     "offenders": []
   },
@@ -67,7 +67,7 @@
     "path": "/Home/Privacy",
     "status": 200,
     "overflow": 0,
-    "textLength": 1529,
+    "textLength": 1498,
     "brokenLocalImages": [],
     "offenders": []
   },
@@ -75,7 +75,7 @@
     "path": "/Home/Destinations",
     "status": 200,
     "overflow": 0,
-    "textLength": 1445,
+    "textLength": 1449,
     "brokenLocalImages": [],
     "offenders": []
   },
@@ -83,7 +83,7 @@
     "path": "/Home/Offers",
     "status": 200,
     "overflow": 0,
-    "textLength": 2309,
+    "textLength": 2278,
     "brokenLocalImages": [],
     "offenders": []
   },
@@ -91,7 +91,7 @@
     "path": "/Profile",
     "status": 200,
     "overflow": 0,
-    "textLength": 1539,
+    "textLength": 1251,
     "brokenLocalImages": [],
     "offenders": []
   },
@@ -99,7 +99,7 @@
     "path": "/Profile/Edit",
     "status": 200,
     "overflow": 0,
-    "textLength": 984,
+    "textLength": 953,
     "brokenLocalImages": [],
     "offenders": []
   },
@@ -107,7 +107,7 @@
     "path": "/Booking/MyBookings",
     "status": 200,
     "overflow": 0,
-    "textLength": 1537,
+    "textLength": 1019,
     "brokenLocalImages": [],
     "offenders": []
   },
@@ -115,7 +115,7 @@
     "path": "/Booking/CheckIn",
     "status": 200,
     "overflow": 0,
-    "textLength": 1491,
+    "textLength": 1073,
     "brokenLocalImages": [],
     "offenders": []
   },
@@ -123,7 +123,7 @@
     "path": "/Booking/Status",
     "status": 200,
     "overflow": 0,
-    "textLength": 1170,
+    "textLength": 981,
     "brokenLocalImages": [],
     "offenders": []
   },
@@ -131,7 +131,7 @@
     "path": "/Home/Dashboard",
     "status": 200,
     "overflow": 0,
-    "textLength": 1330,
+    "textLength": 1022,
     "brokenLocalImages": [],
     "offenders": []
   },
@@ -139,7 +139,7 @@
     "path": "/Booking/Create?flightId=1",
     "status": 200,
     "overflow": 0,
-    "textLength": 2482,
+    "textLength": 2451,
     "brokenLocalImages": [],
     "offenders": []
   },
@@ -147,7 +147,7 @@
     "path": "/Admin",
     "status": 200,
     "overflow": 0,
-    "textLength": 1730,
+    "textLength": 1224,
     "brokenLocalImages": [],
     "offenders": []
   },
@@ -179,7 +179,7 @@
     "path": "/Admin/Bookings",
     "status": 200,
     "overflow": 0,
-    "textLength": 1003,
+    "textLength": 316,
     "brokenLocalImages": [],
     "offenders": []
   },
@@ -187,7 +187,7 @@
     "path": "/Admin/Users",
     "status": 200,
     "overflow": 0,
-    "textLength": 566,
+    "textLength": 460,
     "brokenLocalImages": [],
     "offenders": []
   },
@@ -211,7 +211,7 @@
     "path": "/Admin/Reports",
     "status": 200,
     "overflow": 0,
-    "textLength": 636,
+    "textLength": 626,
     "brokenLocalImages": [],
     "offenders": []
   }

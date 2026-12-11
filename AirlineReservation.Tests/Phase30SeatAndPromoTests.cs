@@ -21,14 +21,27 @@ public class Phase30SeatAndPromoTests
 
     private static User User() => new()
     {
-        UserId = 1, Email = "seats@example.com", Password = "TestPass123!", FirstName = "Seat", LastName = "Tester", SkyMiles = 0
+        UserId = 1,
+        Email = "seats@example.com",
+        Password = "TestPass123!",
+        FirstName = "Seat",
+        LastName = "Tester",
+        SkyMiles = 0
     };
 
     private static Flight Flight(DateTime departure) => new()
     {
-        FlightId = 1, FlightNumber = "AR901", OriginCityId = 1, DestinationCityId = 2,
-        DepartureDate = departure, DepartureTime = new TimeSpan(10, 0, 0), ArrivalTime = new TimeSpan(12, 0, 0),
-        Duration = "2h 00m", EconomySeats = 60, BusinessSeats = 8, TicketPrice = 500m
+        FlightId = 1,
+        FlightNumber = "AR901",
+        OriginCityId = 1,
+        DestinationCityId = 2,
+        DepartureDate = departure,
+        DepartureTime = new TimeSpan(10, 0, 0),
+        ArrivalTime = new TimeSpan(12, 0, 0),
+        Duration = "2h 00m",
+        EconomySeats = 60,
+        BusinessSeats = 8,
+        TicketPrice = 500m
     };
 
     private static BookingRequest Request(params string[] seats) => new()
@@ -46,9 +59,15 @@ public class Phase30SeatAndPromoTests
 
     private static PromoCode Promo(string code, PromoDiscountType type, decimal value, DateTime? until = null, int? maxUses = null, int? maxPerUser = null) => new()
     {
-        PromoCodeId = 1, Code = code, DiscountType = type, Value = value,
-        ValidFrom = DateTime.UtcNow.AddDays(-1), ValidUntil = until ?? DateTime.UtcNow.AddDays(30),
-        IsActive = true, MaxUses = maxUses, MaxUsesPerUser = maxPerUser
+        PromoCodeId = 1,
+        Code = code,
+        DiscountType = type,
+        Value = value,
+        ValidFrom = DateTime.UtcNow.AddDays(-1),
+        ValidUntil = until ?? DateTime.UtcNow.AddDays(30),
+        IsActive = true,
+        MaxUses = maxUses,
+        MaxUsesPerUser = maxPerUser
     };
 
     [Fact]
@@ -149,7 +168,11 @@ public class Phase30SeatAndPromoTests
 
         var created = await service.CreateAsync(1, new BookingRequest
         {
-            FlightId = 1, ReturnFlightId = 2, NumberOfAdults = 1, SeatClassId = 1, TripType = TripType.RoundTrip,
+            FlightId = 1,
+            ReturnFlightId = 2,
+            NumberOfAdults = 1,
+            SeatClassId = 1,
+            TripType = TripType.RoundTrip,
             IdempotencyKey = Guid.NewGuid().ToString("N"),
             Passengers = { new PassengerInput { FirstName = "Ada", LastName = "Lovelace" } }
         }, block: false);
@@ -168,9 +191,18 @@ public class Phase30SeatAndPromoTests
 
     private static Flight RoundFlight(int id, int origin, int dest, DateTime day, TimeSpan dep, TimeSpan arr) => new()
     {
-        FlightId = id, FlightNumber = $"AR{id:000}", OriginCityId = origin, DestinationCityId = dest,
-        DepartureDate = day, DepartureTime = dep, ArrivalTime = arr, Duration = "2h", EconomySeats = 60, BusinessSeats = 8,
-        TicketPrice = 500m, FlightStatus = FlightStatus.Scheduled
+        FlightId = id,
+        FlightNumber = $"AR{id:000}",
+        OriginCityId = origin,
+        DestinationCityId = dest,
+        DepartureDate = day,
+        DepartureTime = dep,
+        ArrivalTime = arr,
+        Duration = "2h",
+        EconomySeats = 60,
+        BusinessSeats = 8,
+        TicketPrice = 500m,
+        FlightStatus = FlightStatus.Scheduled
     };
 
     [Fact]
@@ -284,6 +316,31 @@ public class Phase30SeatAndPromoTests
 
         Assert.False(result.Success);
         Assert.Contains("maximum number of times", result.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task PromoRedeem_RechecksLimitsAfterValidation()
+    {
+        await using var db = CreateDb(User(), Promo("RACE", PromoDiscountType.Percentage, 10m, maxUses: 1, maxPerUser: 1));
+        var promo = await db.PromoCodes.SingleAsync();
+        var promoService = new PromoCodeService(db);
+        var validation = await promoService.ValidateAsync("RACE", 1, 500m);
+        Assert.True(validation.IsValid);
+
+        promo.UseCount = 1;
+        db.PromoRedemptions.Add(new PromoRedemption
+        {
+            PromoCodeId = promo.PromoCodeId,
+            UserId = 1,
+            DiscountAmount = 50m,
+            RedeemedAt = DateTime.UtcNow
+        });
+        await db.SaveChangesAsync();
+
+        var result = await promoService.RedeemAsync(promo, 1, null, 50m);
+
+        Assert.False(result.Success);
+        Assert.Equal(1, await db.PromoRedemptions.CountAsync());
     }
 
     [Fact]

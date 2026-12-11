@@ -113,7 +113,11 @@ public sealed class ReservationBackgroundService(
 
             var booking = await db.Bookings.AsNoTracking().Include(b => b.Flight).SingleAsync(b => b.BookingId == id, ct);
             if (booking.Flight is null) { await tx.RollbackAsync(ct); return false; }
-            // Release seats in the transaction; SaveChanges uses the same connection/transaction.
+            // Release both the cabin counter and every concrete seat held by this booking.
+            var relationalAssignments = await db.SeatAssignments
+                .Where(s => s.Passenger.BookingId == id)
+                .ToListAsync(ct);
+            db.SeatAssignments.RemoveRange(relationalAssignments);
             var flight = await db.Flights.SingleAsync(f => f.FlightId == booking.FlightId, ct);
             FareCalculator.AdjustSeats(flight, booking.SeatClassId, booking.PassengerCount);
             await db.SaveChangesAsync(ct);
@@ -130,6 +134,10 @@ public sealed class ReservationBackgroundService(
         held.BookingStatus = BookingStatus.Cancelled;
         held.CancellationNumber = cancellationNumber;
         held.UpdatedAt = now;
+        var inMemoryAssignments = await db.SeatAssignments
+            .Where(s => s.Passenger.BookingId == id)
+            .ToListAsync(ct);
+        db.SeatAssignments.RemoveRange(inMemoryAssignments);
         FareCalculator.AdjustSeats(held.Flight, held.SeatClassId, held.PassengerCount);
         await db.SaveChangesAsync(ct);
         return true;

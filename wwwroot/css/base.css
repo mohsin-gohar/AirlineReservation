@@ -34,11 +34,17 @@
   --s2:16px;
   --s3:24px;
   --s4:32px;
+  --s5:40px;
   --s6:48px;
   --s8:64px;
+  --s12:96px;
   --nav-h:76px;
   --lead-spacing:-.02em;
   --line-height-base:1.6;
+
+  /* Compatibility aliases */
+  --background:var(--warm-pearl);
+  --gradient-primary:linear-gradient(135deg,var(--burnished-copper),var(--champagne-brass));
 }
 
 /* Reset */

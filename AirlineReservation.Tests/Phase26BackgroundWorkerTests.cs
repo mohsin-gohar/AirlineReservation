@@ -27,22 +27,42 @@ public class Phase26BackgroundWorkerTests
 
     private static Flight Flight(int id, int origin, int destination, DateTime date) => new()
     {
-        FlightId = id, FlightNumber = $"AR{id:000}", OriginCityId = origin, DestinationCityId = destination,
-        DepartureDate = date, DepartureTime = new TimeSpan(10, 0, 0), ArrivalTime = new TimeSpan(12, 0, 0),
-        Duration = "2h 00m", EconomySeats = 100, BusinessSeats = 10, TicketPrice = 500m
+        FlightId = id,
+        FlightNumber = $"AR{id:000}",
+        OriginCityId = origin,
+        DestinationCityId = destination,
+        DepartureDate = date,
+        DepartureTime = new TimeSpan(10, 0, 0),
+        ArrivalTime = new TimeSpan(12, 0, 0),
+        Duration = "2h 00m",
+        EconomySeats = 100,
+        BusinessSeats = 10,
+        TicketPrice = 500m
     };
 
     private static Booking ExpiredHold(int id, int flightId, int seats = 2) => new()
     {
-        BookingId = id, UserId = 1, FlightId = flightId, BookingType = BookingType.Blocked, BookingStatus = BookingStatus.Active,
-        NumberOfAdults = seats, SeatClassId = 1, TotalPrice = 0m, DepartureDate = DateTime.Today.AddDays(30),
+        BookingId = id,
+        UserId = 1,
+        FlightId = flightId,
+        BookingType = BookingType.Blocked,
+        BookingStatus = BookingStatus.Active,
+        NumberOfAdults = seats,
+        SeatClassId = 1,
+        TotalPrice = 0m,
+        DepartureDate = DateTime.Today.AddDays(30),
         CreatedAt = DateTime.UtcNow.AddHours(-72)
     };
 
     private static Notification DueNotification(int id, DateTime scheduled) => new()
     {
-        NotificationId = id, UserId = 1, BookingId = 1, Type = NotificationType.ConfirmationNotice,
-        ScheduledSendDate = scheduled, Sent = false, Attempts = 0
+        NotificationId = id,
+        UserId = 1,
+        BookingId = 1,
+        Type = NotificationType.ConfirmationNotice,
+        ScheduledSendDate = scheduled,
+        Sent = false,
+        Attempts = 0
     };
 
     private sealed class CountingDelivery : INotificationDelivery
@@ -60,7 +80,9 @@ public class Phase26BackgroundWorkerTests
     {
         var dbName = Guid.NewGuid().ToString("N");
         var day = DateTime.Today.AddDays(30);
-        await using var seed = CreateDb(dbName, City(1, "A"), City(2, "B"), Flight(1, 1, 2, day), ExpiredHold(1, 1));
+        var passenger = new Passenger { PassengerId = 1, BookingId = 1, FirstName = "Ada", LastName = "Lovelace" };
+        var seat = new SeatAssignment { SeatAssignmentId = 1, FlightId = 1, PassengerId = 1, SeatClassId = 1, SeatNumber = "10A" };
+        await using var seed = CreateDb(dbName, City(1, "A"), City(2, "B"), Flight(1, 1, 2, day), ExpiredHold(1, 1), passenger, seat);
         var before = (await seed.Flights.FindAsync(1))!.EconomySeats;
 
         // Two independent contexts = two application instances.
@@ -78,6 +100,7 @@ public class Phase26BackgroundWorkerTests
         Assert.NotNull(booking.HoldReleasedAt);
         // Seats restored exactly once (2 passengers), not twice.
         Assert.Equal(before + 2, (await verify.Flights.FindAsync(1))!.EconomySeats);
+        Assert.Empty(await verify.SeatAssignments.ToListAsync());
     }
 
     [Fact]
@@ -224,8 +247,16 @@ public class Phase26BackgroundWorkerTests
         var day = DateTime.Today.AddDays(30);
         var confirmed = new Booking
         {
-            BookingId = 1, UserId = 1, FlightId = 1, BookingType = BookingType.Confirmed, BookingStatus = BookingStatus.Active,
-            NumberOfAdults = 1, SeatClassId = 1, TotalPrice = 500m, DepartureDate = day, CreatedAt = DateTime.UtcNow.AddHours(-72)
+            BookingId = 1,
+            UserId = 1,
+            FlightId = 1,
+            BookingType = BookingType.Confirmed,
+            BookingStatus = BookingStatus.Active,
+            NumberOfAdults = 1,
+            SeatClassId = 1,
+            TotalPrice = 500m,
+            DepartureDate = day,
+            CreatedAt = DateTime.UtcNow.AddHours(-72)
         };
         await using var seed = CreateDb(dbName, City(1, "A"), City(2, "B"), Flight(1, 1, 2, day), confirmed);
         await using var a = CreateDb(dbName);

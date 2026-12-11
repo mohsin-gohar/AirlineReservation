@@ -40,7 +40,7 @@
                         var badge = b.BookingStatus switch { BookingStatus.Active => b.BookingType == BookingType.Blocked ? "badge-blocked" : "badge-confirmed", BookingStatus.Cancelled => "badge-cancelled", _ => "badge-rescheduled" };
                         <tr>
                             <td><span class="ref-chip">@(b.ConfirmationNumber ?? b.BlockingNumber)</span></td>
-                            <td>@b.Flight?.OriginCity?.CityName → @b.Flight?.DestinationCity?.CityName</td>
+                            <td>@b.Flight?.OriginCity?.CityName &rarr; @b.Flight?.DestinationCity?.CityName</td>
                             <td>@b.DepartureDate.ToString("MMM dd, yyyy")</td>
                             <td><span class="badge-status @badge">@b.BookingStatus</span></td>
                             <td class="price-cell">@b.TotalPrice.ToString("C")</td>

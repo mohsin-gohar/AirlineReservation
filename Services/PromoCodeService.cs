@@ -60,22 +60,24 @@ public class PromoCodeService(ApplicationDbContext db)
     /// </summary>
     public async Task<(bool Success, string Message)> RedeemAsync(PromoCode promo, int userId, Booking? booking, decimal discount, CancellationToken ct = default)
     {
-        // Re-verify inside the transaction right before mutating
-        if (promo.MaxUses.HasValue && promo.UseCount >= promo.MaxUses.Value)
+        // Re-read the persisted limits inside the booking transaction; the validation query may
+        // have executed in a separate transaction and another request may have redeemed the code.
+        var current = await db.PromoCodes.SingleAsync(x => x.PromoCodeId == promo.PromoCodeId, ct);
+        if (current.MaxUses.HasValue && current.UseCount >= current.MaxUses.Value)
             return (false, "This promo code has reached its maximum redemption limit.");
 
-        if (promo.MaxUsesPerUser.HasValue)
+        if (current.MaxUsesPerUser.HasValue)
         {
             var used = await db.PromoRedemptions.CountAsync(
-                x => x.PromoCodeId == promo.PromoCodeId && x.UserId == userId, ct);
-            if (used >= promo.MaxUsesPerUser.Value)
+                x => x.PromoCodeId == current.PromoCodeId && x.UserId == userId, ct);
+            if (used >= current.MaxUsesPerUser.Value)
                 return (false, "You have reached the maximum allowed redemptions for this promo code.");
         }
 
-        promo.UseCount++;
+        current.UseCount++;
         db.PromoRedemptions.Add(new PromoRedemption
         {
-            PromoCodeId = promo.PromoCodeId,
+            PromoCodeId = current.PromoCodeId,
             UserId = userId,
             Booking = booking,
             DiscountAmount = discount,
