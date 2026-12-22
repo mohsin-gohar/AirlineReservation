@@ -99,10 +99,35 @@
   white-space: nowrap;
 }
 /* Secondary links are available in the utility strip/footer on desktop; show them only in the mobile drawer. */
-@media (min-width: 1280px) {
+@media (min-width: 992px) {
   .nav-more-mobile {
     display: none !important;
   }
+}
+@media (min-width: 992px) and (max-width: 1279px) {
+  .site-nav .page-nav {
+    gap: 12px;
+    padding-inline: 16px;
+  }
+  .site-nav .nav-links {
+    gap: 0;
+  }
+  .site-nav .nav-link {
+    padding-inline: 7px;
+    font-size: .85rem;
+  }
+  .site-nav .nav-auth {
+    gap: 6px;
+  }
+  .site-nav .nav-auth .btn {
+    padding-inline: 10px;
+    white-space: nowrap;
+  }
+}
+.site-nav .nav-greet b {
+  max-width: 115px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .nav-link:hover {
   background: rgba(242, 232, 223, 0.8);
@@ -264,7 +289,7 @@ body.nav-overlay .site-nav.is-scrolled .nav-toggle span::after {
    so switch to the hamburger menu for tablets and small laptops as well as phones.
    Secondary pages (About, Contact, Destinations, Offers) stay reachable from the
    utility strip and footer menus at every width. */
-@media (max-width: 1279px) {
+@media (width < 992px) {
   body.nav-menu-open {
     overflow: hidden;
   }
@@ -284,6 +309,7 @@ body.nav-overlay .site-nav.is-scrolled .nav-toggle span::after {
     gap: var(--s2);
     transform: translateY(-12px);
     opacity: 0;
+    visibility: hidden;
     pointer-events: none;
     transition:
       transform 0.3s,
@@ -295,6 +321,7 @@ body.nav-overlay .site-nav.is-scrolled .nav-toggle span::after {
   .nav-menu.open {
     transform: none;
     opacity: 1;
+    visibility: visible;
     pointer-events: auto;
   }
   .nav-links {

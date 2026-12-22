@@ -1,51 +1,45 @@
-﻿/* ============================================================
-   AERO LUXE — Premium International Airline design system
-   Authoritative override layer (loaded last).
-   Maps legacy variable names to the Aero Luxe palette so every
-   existing component (marketing/tickets/account/aviation) inherits
-   the new identity without markup, routing, binding or logic changes.
-   ============================================================ */
+﻿/* Shared theme for the public site, member pages, and admin area. */
 
 :root {
   /* ---- Surfaces ---- */
-  --bg: #f4f7fb; /* Main background */
+  --bg: #f8f6f1; /* Main background */
   --card: #ffffff; /* Pure White */
-  --sky-50: #e8f2fc; /* Ice Blue */
-  --sky-100: #e8f2fc; /* Ice Blue */
-  --line: #d5e0eb; /* Borders */
-  --line-strong: #d5e0eb;
+  --sky-50: #e9eef3; /* Slate blue tint */
+  --sky-100: #e9eef3; /* Slate blue tint */
+  --line: #dcdedc; /* Borders */
+  --line-strong: #dcdedc;
 
   /* ---- Text ---- */
-  --ink-900: #13243a; /* Main Text */
-  --ink-700: #4e6075; /* Secondary Text */
-  --ink-500: #4e6075; /* Secondary Text */
-  --ink-400: #64768b; /* Muted Text */
+  --ink-900: #172b3b; /* Main Text */
+  --ink-700: #435466; /* Secondary Text */
+  --ink-500: #435466; /* Secondary Text */
+  --ink-400: #536677; /* Muted Text */
 
   /* ---- Brand / Ink ---- */
-  --navy-950: #0b2239; /* Midnight Navy */
-  --navy-900: #0b2239; /* Midnight Navy */
-  --navy-800: #0b2239; /* Midnight Navy */
-  --navy-700: #1d5fae; /* Primary Royal Blue */
-  --navy-600: #1d5fae; /* Primary Royal Blue */
-  --blue-600: #1d5fae; /* Primary Royal Blue */
-  --blue-500: #1d5fae; /* Primary Royal Blue */
-  --blue-400: #49a6e9; /* Sky Blue */
-  --sky-300: #49a6e9; /* Sky Blue */
+  --navy-950: #10263a; /* Deep navy */
+  --navy-900: #10263a; /* Deep navy */
+  --navy-800: #10263a; /* Deep navy */
+  --navy-700: #224f73; /* Steel blue */
+  --navy-600: #224f73; /* Steel blue */
+  --blue-600: #224f73; /* Steel blue */
+  --blue-500: #224f73; /* Steel blue */
+  --blue-400: #8aafca; /* Soft blue */
+  --sky-300: #8aafca; /* Soft blue */
 
   /* ---- Premium accent ---- */
-  --gold: #c6a66b;
-  --gold-soft: #f6f0e2;
-  --accent-gold: #c6a66b;
+  --gold: #e2c693;
+  --gold-soft: #f5ead5;
+  --accent-gold: #e2c693;
 
   /* ---- Primary CTA ---- */
-  --btn-primary: #1d5fae; /* Primary Royal Blue */
-  --btn-primary-hover: #174b8b;
-  --grad-primary: linear-gradient(135deg, #0b2239 0%, #1d5fae 100%);
+  --btn-primary: #224f73; /* Steel blue */
+  --btn-primary-hover: #163b59;
+  --grad-primary: linear-gradient(135deg, #10263a 0%, #224f73 100%);
   --grad-hero: linear-gradient(
     180deg,
-    rgba(11, 34, 57, 0.3) 0%,
-    rgba(11, 34, 57, 0.55) 58%,
-    rgba(11, 34, 57, 0.86) 100%
+    rgba(16, 38, 58, 0.3) 0%,
+    rgba(16, 38, 58, 0.55) 58%,
+    rgba(16, 38, 58, 0.86) 100%
   );
 
   /* ---- Status (accessible, separate from brand) ---- */
@@ -57,6 +51,20 @@
   --red-50: #fbe9e7;
   --violet-600: #5b4bc4;
   --violet-50: #eeecfb;
+
+  /* Shared aliases used by forms, account pages, and admin components. */
+  --warm-pearl: var(--bg);
+  --midnight-ink: var(--navy-900);
+  --deep-ink: var(--navy-950);
+  --secondary-ink: var(--ink-700);
+  --burnished-copper: var(--btn-primary);
+  --champagne-brass: var(--gold);
+  --soft-copper: var(--sky-50);
+  --warm-stone: var(--line);
+  --main-text: var(--ink-900);
+  --secondary-text: var(--ink-700);
+  --muted-text: var(--ink-400);
+  --border: var(--line);
 
   /* ---- Type ---- */
   --font-display:
@@ -109,13 +117,13 @@ h2 {
   color: var(--navy-800);
 }
 .eyebrow.on-dark {
-  color: #e8f2fc;
+  color: #e9eef3;
 }
 .eyebrow::before {
   background: var(--blue-600);
 }
 .eyebrow.on-dark::before {
-  background: #e8f2fc;
+  background: #e9eef3;
 }
 
 /* ---- Buttons ---- */
@@ -139,7 +147,7 @@ h2 {
   background: var(--btn-primary-hover);
   border-color: var(--btn-primary-hover);
   transform: translateY(-1px);
-  box-shadow: 0 12px 24px -14px rgba(29, 95, 174, 0.45);
+  box-shadow: 0 12px 24px -14px rgba(34, 79, 115, 0.45);
   filter: none;
 }
 .btn-ghost {
@@ -194,7 +202,7 @@ textarea.input {
 .field select:focus,
 .field textarea:focus {
   border-color: var(--blue-600);
-  box-shadow: 0 0 0 3px rgba(29, 95, 174, 0.15);
+  box-shadow: 0 0 0 3px rgba(34, 79, 115, 0.15);
   outline: none;
 }
 .field label,
@@ -217,7 +225,7 @@ label {
 
 /* ---- Header: premium two-level ---- */
 .site-nav {
-  background: rgba(244, 247, 251, 0.92);
+  background: rgba(248, 246, 241, 0.92);
   backdrop-filter: saturate(140%) blur(10px);
   border-bottom: 1px solid var(--line);
 }
@@ -226,13 +234,13 @@ label {
   border-bottom: 1px solid rgba(255, 255, 255, 0.14);
 }
 .nav-overlay.is-scrolled .site-nav {
-  background: rgba(244, 247, 251, 0.94);
+  background: rgba(248, 246, 241, 0.94);
   color: var(--ink-900);
   border-bottom: 1px solid var(--line);
 }
 .av-top-strip {
-  background: #0b2239;
-  color: #c9d6e6;
+  background: #10263a;
+  color: #dce6ee;
   font-size: 0.78rem;
   letter-spacing: 0.01em;
 }
@@ -247,7 +255,7 @@ label {
   flex-wrap: wrap;
 }
 .av-top-strip a {
-  color: #dbe4f2;
+  color: #e6eef5;
   text-decoration: none;
 }
 .av-top-strip a:hover {
@@ -255,7 +263,7 @@ label {
   text-decoration: underline;
 }
 .av-top-strip .av-top-msg {
-  color: #c9d6e6;
+  color: #dce6ee;
 }
 .page-nav {
   max-width: 1280px;
@@ -311,7 +319,7 @@ label {
   border-color: var(--navy-700) !important;
 }
 .nav-overlay .nav-link {
-  color: #e8f2fc;
+  color: #e9eef3;
 }
 .nav-overlay .nav-link:hover {
   color: #fff;
@@ -370,11 +378,11 @@ label {
   border-radius: 12px;
 }
 .search-tab.active {
-  background: #0b2239;
+  background: #10263a;
   color: #fff;
 }
 .search-tab[aria-selected="true"] {
-  background: #0b2239;
+  background: #10263a;
   color: #fff;
 }
 
@@ -383,25 +391,29 @@ body.admin-body {
   background: var(--bg);
 }
 .admin-sidebar {
-  background: #0b2239;
-  color: #c9d6e6;
+  background: #10263a;
+  color: #dce6ee;
 }
 .admin-nav a {
-  color: #c9d6e6;
+  color: #dce6ee;
 }
-.admin-nav a.active,
 .admin-nav a:hover {
   background: rgba(255, 255, 255, 0.1);
   color: #fff;
 }
+.admin-nav a.active {
+  background: rgba(226, 198, 147, 0.18);
+  color: #fff;
+  box-shadow: inset 3px 0 var(--gold);
+}
 .admin-nav .group {
-  color: #b8c4d6;
+  color: #bdcbd6;
 }
 .admin-brand .brand-name {
   color: #fff;
 }
 .admin-topbar {
-  background: rgba(244, 247, 251, 0.92);
+  background: rgba(248, 246, 241, 0.92);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--line);
 }
@@ -413,7 +425,7 @@ body.admin-body {
   color: var(--ink-900);
 }
 .data-table th {
-  background: #e8f2fc;
+  background: #e9eef3;
   color: var(--ink-700);
 }
 .data-table td {
@@ -421,19 +433,19 @@ body.admin-body {
 }
 .badge-scheduled,
 .badge-active {
-  background: #e8f2fc;
-  color: #0b2239;
+  background: #e9eef3;
+  color: #10263a;
 }
 
 /* ---- Auth / Profile / Marketing (legacy var consumers) ---- */
 .auth-side {
-  background: #0b2239;
+  background: #10263a;
 }
 .profile-hero {
   background: var(--grad-hero), var(--grad-primary);
 }
 .miles-card {
-  background: linear-gradient(135deg, #0b2239, #1d5fae);
+  background: linear-gradient(135deg, #10263a, #224f73);
 }
 .miles-card small {
   color: var(--blue-400);
@@ -444,13 +456,13 @@ body.admin-body {
   background-clip: text;
 }
 .resched-note {
-  background: #e8f2fc;
+  background: #e9eef3;
   border-color: var(--blue-400);
   color: var(--navy-800);
 }
 .alt-option.selected {
   border-color: var(--blue-500);
-  box-shadow: 0 0 0 4px rgba(29, 95, 174, 0.12);
+  box-shadow: 0 0 0 4px rgba(34, 79, 115, 0.12);
 }
 .alt-option.selected .radio-dot {
   border-color: var(--blue-500);
@@ -571,7 +583,7 @@ body.admin-body {
   overflow: hidden;
   border: 1px solid var(--line);
   box-shadow: var(--shadow-lg);
-  background: #e8f2fc;
+  background: #e9eef3;
   aspect-ratio: 3/2;
 }
 .hero-visual img {
@@ -618,7 +630,7 @@ body.admin-body {
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgba(244, 247, 251, 0.72);
+  background: rgba(248, 246, 241, 0.72);
   backdrop-filter: blur(2px);
   pointer-events: none;
 }
@@ -634,7 +646,7 @@ body.admin-body {
   box-shadow: var(--shadow-md);
 }
 #skeletonOverlay .skeleton {
-  background: linear-gradient(90deg, #e8f2fc 0%, #f1f5f9 50%, #e8f2fc 100%);
+  background: linear-gradient(90deg, #e9eef3 0%, #f1f5f9 50%, #e9eef3 100%);
   background-size: 200% 100%;
 }
 /* Footer after auth content; no trailing blank space. */
@@ -660,8 +672,8 @@ body main#main:has(.auth-wrap) {
 
 /* Accessibility (axe): contrast fixes for avatar initials and dark-sidebar buttons. */
 .avatar-dot {
-  background: rgba(29, 95, 174, 0.14);
-  color: #0b2239;
+  background: rgba(34, 79, 115, 0.14);
+  color: #10263a;
 }
 .admin-user .avatar-dot,
 .profile-hero .avatar-dot {
@@ -669,7 +681,7 @@ body main#main:has(.auth-wrap) {
   color: #fff;
 }
 .admin-nav .btn-ghost {
-  color: #e8f2fc;
+  color: #e9eef3;
   border-color: rgba(232, 242, 252, 0.4);
   background: transparent;
 }
@@ -681,11 +693,12 @@ body main#main:has(.auth-wrap) {
 
 /* ---- Final polish (submission UI) ---- */
 body {
-  background: linear-gradient(180deg, #f7fafd 0%, #f2f6fb 100%);
+  background: linear-gradient(180deg, #fcfaf6 0%, #f2f6fb 100%);
   color: var(--ink-900);
 }
 .hero.hero-editorial {
-  background: linear-gradient(180deg, #f7fafd 0%, #eef4fa 100%);
+  background: linear-gradient(105deg, rgba(16, 38, 58, .97) 15%, rgba(16, 38, 58, .76)),
+    var(--navy-950) url("../images/account-travel.jpg") center / cover no-repeat;
 }
 .hero-editorial .hero-inner h1 {
   letter-spacing: -0.03em;
@@ -697,7 +710,7 @@ body {
 }
 .hero-visual {
   border-radius: 20px;
-  box-shadow: 0 24px 60px -28px rgba(11, 34, 57, 0.35);
+  box-shadow: 0 24px 60px -28px rgba(16, 38, 58, 0.35);
 }
 .hero-float {
   backdrop-filter: blur(8px);
@@ -709,8 +722,8 @@ body {
 }
 .search-widget {
   border-radius: 20px;
-  box-shadow: 0 18px 50px -24px rgba(11, 34, 57, 0.22);
-  border: 1px solid #d9e5f2;
+  box-shadow: 0 18px 50px -24px rgba(16, 38, 58, 0.22);
+  border: 1px solid #dcdedc;
 }
 .search-grid .field label {
   font-size: 0.78rem;
@@ -727,7 +740,7 @@ body {
 }
 .dest-card {
   border: none;
-  box-shadow: 0 14px 34px -18px rgba(11, 34, 57, 0.35);
+  box-shadow: 0 14px 34px -18px rgba(16, 38, 58, 0.35);
 }
 .dest-card .dest-body h3 {
   font-size: 1.5rem;
@@ -743,13 +756,13 @@ body {
 .chart-card,
 .kpi,
 .empty-state {
-  border: 1px solid #dce7f2;
+  border: 1px solid #dcdedc;
 }
 .why-card {
   padding: 28px 24px;
 }
 .why-icon {
-  background: #eaf2fc;
+  background: #e9eef3;
 }
 .offer-card {
   min-height: 320px;
@@ -758,9 +771,9 @@ body {
 .offer-card::before {
   background: linear-gradient(
     115deg,
-    rgba(11, 34, 57, 0.88) 20%,
-    rgba(11, 34, 57, 0.48) 68%,
-    rgba(29, 95, 174, 0.28)
+    rgba(16, 38, 58, 0.88) 20%,
+    rgba(16, 38, 58, 0.48) 68%,
+    rgba(34, 79, 115, 0.28)
   );
 }
 .offer-card h3 {
@@ -768,27 +781,69 @@ body {
   line-height: 1.15;
 }
 .trust-strip {
-  background: #fbfcfe;
-  border-top: 1px solid #dee8f2;
-  border-bottom: 1px solid #dee8f2;
+  background: #fcfaf6;
+  border-top: 1px solid #dcdedc;
+  border-bottom: 1px solid #dcdedc;
 }
 .newsletter {
   background: #ffffff;
-  border: 1px solid #dce7f2;
-  box-shadow: 0 16px 40px -28px rgba(11, 34, 57, 0.18);
+  border: 1px solid #dcdedc;
+  box-shadow: 0 16px 40px -28px rgba(16, 38, 58, 0.18);
 }
 .site-footer {
-  background: #0b2239;
+  background: #10263a;
 }
 .btn-primary {
-  box-shadow: 0 10px 24px -14px rgba(29, 95, 174, 0.55);
+  box-shadow: 0 10px 24px -14px rgba(34, 79, 115, 0.55);
 }
 .btn-primary:hover {
-  box-shadow: 0 16px 30px -16px rgba(29, 95, 174, 0.55);
+  box-shadow: 0 16px 30px -16px rgba(34, 79, 115, 0.55);
 }
 .page-hero,
 .dark-banner {
-  background: linear-gradient(135deg, #0b2239 0%, #163a5f 55%, #1d5fae 100%);
+  background: var(--navy-950) var(--banner-photo, url("../images/flight-search-banner.jpg"))
+    center 48% / cover no-repeat;
+}
+.dark-banner::after {
+  background: linear-gradient(110deg, rgba(16, 38, 58, .88), rgba(16, 38, 58, .70));
+}
+main:has(.dest-head) > .dark-banner {
+  --banner-photo: url("../images/new-york.jpg");
+}
+main:has(.offer-deals) > .dark-banner {
+  --banner-photo: url("../images/premium-offer.jpg");
+}
+main:has(.bp-top, .checkin-list) > .dark-banner {
+  --banner-photo: url("../images/account-travel.jpg");
+}
+.results-head,
+.profile-hero,
+.bp-top {
+  background: linear-gradient(105deg, rgba(16, 38, 58, .94), rgba(16, 38, 58, .70)),
+    var(--navy-950) url("../images/account-travel.jpg") center 52% / cover no-repeat;
+}
+.results-head,
+.results-head .route-title .arrow,
+.results-head .meta {
+  color: var(--pure-white);
+}
+.results-head .btn-ghost,
+.admin-topbar .btn {
+  background: var(--card);
+  color: var(--navy-900);
+}
+.admin-topbar {
+  background: linear-gradient(90deg, rgba(248, 246, 241, .99) 28%, rgba(248, 246, 241, .55)),
+    var(--bg) url("../images/aviation-hero.jpg") right 48% / cover no-repeat;
+}
+.auth-card,
+.form-page {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .84), var(--card) 10rem) top / 100% 10rem no-repeat,
+    var(--card) url("../images/aviation-hero.jpg") center top / 100% 10rem no-repeat;
+}
+.error-wrap {
+  background: linear-gradient(rgba(248, 246, 241, .9), rgba(248, 246, 241, .95)),
+    var(--bg) url("../images/account-travel.jpg") center / cover no-repeat;
 }
 .fare-card {
   border-radius: 16px;
@@ -837,8 +892,8 @@ body {
   .hero-grid {
     padding: 40px 16px 24px;
   }
-  .hero-visual {
-    display: none;
+  .hero-editorial .hero-visual {
+    max-height: 180px;
   }
   .hero h1 {
     font-size: 2rem;
@@ -887,21 +942,26 @@ body {
   min-height: auto;
 }
 .hero-editorial .hero-grid {
-  padding-top: 120px;
+  padding-top: clamp(40px, 5vw, 72px);
   padding-bottom: 40px;
 }
 .hero-editorial .hero-inner h1 {
-  color: var(--navy-900);
+  color: var(--pure-white);
   max-width: 12ch;
 }
-.hero-editorial .hero-sub {
-  color: var(--ink-700);
-}
+.hero-editorial .hero-sub,
 .hero-editorial .hero-supporting {
-  color: var(--ink-700);
+  color: #dce6ee;
+}
+.hero-editorial .eyebrow {
+  color: var(--gold);
+}
+.hero-editorial .eyebrow::before,
+.hero-supporting li::before {
+  background: var(--gold);
 }
 .hero-editorial .hero-visual {
-  border: 1px solid #d9e5f2;
+  border: 1px solid rgba(255, 255, 255, 0.2);
 }
 .trust-strip {
   gap: 24px 40px;
@@ -914,20 +974,9 @@ body {
 }
 @media (max-width: 575px) {
   .hero-editorial .hero-grid {
-    padding-top: 100px;
+    padding-top: 36px;
     padding-bottom: 24px;
   }
-}
-.btn-primary {
-  background: var(--navy-900);
-  color: #fff;
-  border-color: var(--navy-900);
-}
-.btn-primary:hover,
-.btn-primary:focus {
-  background: var(--blue-600);
-  border-color: var(--blue-600);
-  color: #fff;
 }
 .btn-light {
   background: #fff;
@@ -935,20 +984,40 @@ body {
   border-color: #fff;
 }
 .btn-light:hover {
-  background: #f4f7fb;
+  background: #f8f6f1;
   color: var(--navy-900);
 }
-.hero-ctas .btn-primary {
-  background: var(--navy-900);
+.btn-primary {
+  background: var(--btn-primary);
+  color: #fff;
+  border-color: var(--btn-primary);
+}
+.btn-primary:hover,
+.btn-primary:focus {
+  background: var(--btn-primary-hover);
+  border-color: var(--btn-primary-hover);
   color: #fff;
 }
-.hero-ctas .btn-ghost {
-  border-color: #c9d8e8;
+
+.hero-editorial .hero-ctas .btn-light {
+  background: var(--gold);
   color: var(--navy-900);
-  background: transparent;
+  border-color: var(--gold);
 }
-.hero-ctas .btn-ghost:hover {
-  background: #edf4fb;
+.hero-editorial .hero-ctas .btn-light:hover {
+  background: var(--gold-soft);
+  border-color: var(--gold-soft);
+}
+.hero-editorial .hero-ctas .btn-ghost {
+  color: var(--pure-white);
+  border-color: rgba(255, 255, 255, 0.55);
+}
+.hero-editorial .hero-ctas .btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.badge-soft {
+  background: var(--sky-50);
+  color: var(--navy-900);
 }
 .eyebrow {
   color: var(--blue-600);
@@ -963,10 +1032,37 @@ body {
   color: #fff;
 }
 .search-tab:hover {
-  border-color: #bfd3e8;
-  color: var(--navy-900);
+  border-color: #a0b5c5;
 }
-.badge-soft {
-  background: #edf4fb;
-  color: var(--navy-900);
+.av-top-inner nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.admin-brand .brand-logo {
+  background: var(--sky-50);
+}
+
+/* Keep anchored sections clear of the sticky navigation. */
+html {
+  scroll-padding-top: calc(var(--nav-h) + 12px);
+}
+.admin-sidebar :focus-visible,
+.site-footer :focus-visible,
+.hero-editorial :focus-visible {
+  outline-color: var(--gold);
+}
+@media (max-width: 575px) {
+  .page,
+  .admin-panel .panel-head,
+  .admin-panel .panel-body {
+    padding-inline: 16px;
+  }
+  .search-tab,
+  .admin-topbar .menu-btn {
+    min-height: 44px;
+  }
+  .admin-topbar .menu-btn {
+    min-width: 44px;
+  }
 }

@@ -411,6 +411,20 @@
   });
 
   /* Admin table search + filter */
+  var emptyAdminTables = {
+    bookingsTable: "No bookings yet. Customer bookings will appear here.",
+    promoTable: "No promo codes yet. Select Add Promo Code to create one.",
+  };
+  Object.keys(emptyAdminTables).forEach(function (id) {
+    var table = document.getElementById(id);
+    if (!table || table.querySelector("tbody tr")) return;
+    var message = document.createElement("p");
+    message.className = "admin-table-empty";
+    message.textContent = emptyAdminTables[id];
+    table.hidden = true;
+    table.after(message);
+  });
+
   $$("[data-table-filter]").forEach(function (inp) {
     var t = $(inp.dataset.tableFilter);
     if (!t) return;
@@ -522,6 +536,12 @@
   if (adminDesktop.addEventListener)
     adminDesktop.addEventListener("change", onAdminDesktop);
   else if (adminDesktop.addListener) adminDesktop.addListener(onAdminDesktop);
+
+  /* Remove literal fallback text from previously compiled Flight Status views. */
+  $$(".status-route .pt > b + small").forEach(function (label) {
+    label.textContent = label.textContent.replace(/\s*\?\? f\.(?:Origin|Destination)City\?\.CityName$/, "");
+    label.hidden = !label.textContent.trim();
+  });
 
   /* Cabin filter on search results */
   var cabinSel = $("[data-cabin-filter]");

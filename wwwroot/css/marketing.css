@@ -15,6 +15,14 @@
 .dest-card:hover{transform:translateY(-6px);box-shadow:var(--shadow-lg)}
 .dest-img{position:absolute;inset:0;background-color:var(--navy-900,#0b1f3a);background-size:cover;background-position:center;transition:transform .6s cubic-bezier(.22,.61,.36,1)}
 .dest-card:hover .dest-img{transform:scale(1.07)}
+
+/* Local photos also override the inline URLs in already compiled views. */
+.dest-grid > .dest-card:nth-child(1) .dest-img{background-image:url("../images/new-york.jpg") !important}
+.dest-grid > .dest-card:nth-child(2) .dest-img{background-image:url("../images/los-angeles.jpg") !important}
+.dest-grid > .dest-card:nth-child(3) .dest-img{background-image:url("../images/chicago.jpg") !important}
+.dest-grid > .dest-card:nth-child(4) .dest-img{background-image:url("../images/miami.jpg") !important}
+.experience-media{background-image:url("../images/cabin-experience.jpg") !important}
+.offer-grid > .offer-card:not(.offer-solid){background-image:url("../images/premium-offer.jpg") !important}
 .dest-card::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(17,30,43,0) 35%,rgba(17,30,43,.9) 100%)}
 .dest-body{position:absolute;z-index:2;inset:auto 0 0 0;padding:var(--s3);color:#fff}
 .dest-body .pill{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.16);backdrop-filter:blur(6px);padding:4px 10px;border-radius:99px;font-size:.62rem;font-weight:700;letter-spacing:.1em;margin-bottom:8px}

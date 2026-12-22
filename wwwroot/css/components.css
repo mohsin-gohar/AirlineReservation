@@ -9,6 +9,7 @@ select.input,select.form-control{background-image:url("data:image/svg+xml,%3Csvg
 .field-validation-error,.text-danger{color:var(--burnished-copper)!important;font-size:.84rem}
 .validation-summary-errors{padding:12px 16px;background:var(--soft-copper);border:1px solid #d4c4b8;border-radius:var(--r-md);margin-bottom:var(--s2);color:var(--burnished-copper)!important;font-size:.88rem}
 .validation-summary-errors ul{margin:0;padding-left:18px}
+.validation-summary-valid{display:none}
 .hint{font-size:.8rem;color:var(--muted-text)}
 .input-group{display:flex;gap:12px;flex-wrap:wrap}
 .badge-status{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:var(--r-md);font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}

@@ -54,7 +54,7 @@
             <div class="status-route">
                 <div class="pt">
                     <b>@(f.OriginAirport?.Code ?? f.OriginCity?.CityName)</b>
-                    <small>@f.OriginAirport?.Name ?? f.OriginCity?.CityName</small>
+                    <small>@(f.OriginAirport?.Name ?? f.OriginCity?.CityName)</small>
                     <small class="sub-line">Scheduled departure</small>
                     <strong>@f.DepartureTime.ToString(@"hh\:mm")</strong>
                 </div>
@@ -65,7 +65,7 @@
                 </div>
                 <div class="pt" style="text-align:right">
                     <b>@(f.DestinationAirport?.Code ?? f.DestinationCity?.CityName)</b>
-                    <small>@f.DestinationAirport?.Name ?? f.DestinationCity?.CityName</small>
+                    <small>@(f.DestinationAirport?.Name ?? f.DestinationCity?.CityName)</small>
                     <small class="sub-line">Scheduled arrival</small>
                     <strong>@f.ArrivalTime.ToString(@"hh\:mm")</strong>
                 </div>
